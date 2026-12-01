@@ -1,0 +1,221 @@
+// The Social Responsibility page: a locked whole-page layout built from the plugin's section blocks.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+
+const ADMIN_USER = process.env.WP_ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'admin';
+const SHOTS = path.join(__dirname, '..', 'test-results', 'social-responsibility');
+
+async function signIn(browser, user, pass) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('/wp-login.php', { timeout: 60_000 });
+  await page.fill('#user_login', user);
+  await page.fill('#user_pass', pass);
+  await page.click('#wp-submit');
+  await page.waitForURL(/wp-admin/, { waitUntil: 'commit', timeout: 60_000 });
+  const nonce = await (await context.request.get('/wp-admin/admin-ajax.php?action=rest-nonce')).text();
+  return { context, page, headers: { 'X-WP-Nonce': nonce } };
+}
+
+test.describe.serial('Social Responsibility page', () => {
+  let admin;
+  let pageId;
+  let blocksContent = '';
+
+  test.beforeAll(async ({ browser }) => {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    admin = await signIn(browser, ADMIN_USER, ADMIN_PASS);
+
+    // The layout is offered as a block pattern.
+    const patterns = await admin.context.request.get('/wp-json/wp/v2/block-patterns/patterns', { headers: admin.headers });
+    expect(patterns.ok()).toBeTruthy();
+    const pattern = (await patterns.json()).find((p) => p.name === 'hiraste/page-social-responsibility');
+    expect(pattern, 'the layout is in the pattern inserter').toBeTruthy();
+    blocksContent = pattern.content;
+
+    // A new page made from it stays a draft.
+    const made = await admin.context.request.post('/wp-json/wp/v2/pages', {
+      headers: admin.headers,
+      data: { title: 'Social Responsibility', status: 'draft', content: blocksContent },
+    });
+    expect(made.ok()).toBeTruthy();
+    const body = await made.json();
+    pageId = body.id;
+    expect(body.status).toBe('draft');
+  });
+
+  test.afterAll(async () => {
+    if (admin && pageId) {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${pageId}?force=true`, { headers: admin.headers });
+    }
+    if (admin) {
+      await admin.context.close();
+    }
+  });
+
+  const open = async () => {
+    await admin.page.goto(`/?page_id=${pageId}&preview=true`, { waitUntil: 'load' });
+    // Pictures load only as they near the screen, so ask for them all and wait.
+    await admin.page.evaluate(async () => {
+      document.querySelectorAll('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; });
+      await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; setTimeout(r, 40000); }))));
+      window.scrollTo(0, 0);
+    });
+  };
+
+  test('has the sections, words and headings from the design', async () => {
+    await open();
+    const p = admin.page;
+
+    await expect(p.locator('h1')).toHaveCount(1);
+    await expect(p.locator('.hiraste-sr h1')).toHaveText('Social Responsibility');
+    await expect(p.locator('.hiraste-sr h2')).toHaveText([
+      'Good stays should do good things.',
+      'Supporting the people behind the places.',
+      'Celebrating the places that make a stay special.',
+      'Making better choices, one stay at a time.',
+      'Hirasté is still growing, and we see that as an opportunity.',
+    ]);
+    await expect(p.locator('.hiraste-sr__eyebrow')).toHaveText([
+      'People. Places. Planet.',
+      'People',
+      'Places',
+      'Planet',
+      'Looking ahead',
+    ]);
+    await expect(p.getByText('Our approach is centred on three things: People, Places and Planet.')).toBeVisible();
+    await expect(p.getByText('The best places to visit are also the places worth looking after.')).toBeVisible();
+    await expect(p.locator('.hiraste-sr-feature__list li')).toHaveCount(9);
+    // One orange line before every section except the hero.
+    await expect(p.locator('.hiraste-sr__line')).toHaveCount(6);
+    // Every picture has a description.
+    const imgs = await p.locator('.hiraste-sr img').evaluateAll((list) => list.map((i) => i.getAttribute('alt')));
+    expect(imgs).toHaveLength(5);
+    imgs.forEach((alt) => expect(alt && alt.length).toBeGreaterThan(5));
+  });
+
+  test('matches the design at desktop 1440', async () => {
+    const p = admin.page;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await open();
+
+    const hero = await p.locator('.hiraste-sr-hero').boundingBox();
+    expect(Math.round(hero.height)).toBe(445);
+    expect(Math.round(hero.width)).toBe(1440);
+
+    const css = (sel, prop) => p.locator(sel).first().evaluate((el, pr) => getComputedStyle(el)[pr], prop);
+    expect(await css('.hiraste-sr-hero__title', 'fontSize')).toBe('72px');
+    expect(await css('.hiraste-sr-hero__title', 'color')).toBe('rgb(255, 255, 255)');
+    expect(await css('.hiraste-sr__eyebrow', 'fontSize')).toBe('48px');
+    expect(await css('.hiraste-sr__eyebrow', 'letterSpacing')).toBe('2.4px');
+    expect(await css('.hiraste-sr__eyebrow', 'color')).toBe('rgb(228, 158, 72)');
+    expect(await css('.hiraste-sr__eyebrow', 'textTransform')).toBe('uppercase');
+    expect(await css('.hiraste-sr__heading', 'fontSize')).toBe('36px');
+    expect(await css('.hiraste-sr__heading', 'color')).toBe('rgb(37, 90, 107)');
+    expect(await css('.hiraste-sr-intro__text p', 'fontSize')).toBe('16px');
+    expect(await css('.hiraste-sr__lead', 'fontSize')).toBe('20px');
+    expect(await css('.hiraste-sr__line', 'width')).toBe('2px');
+    expect(await css('.hiraste-sr__line', 'height')).toBe('160px');
+    expect(await css('.hiraste-sr__line', 'backgroundColor')).toBe('rgb(231, 163, 73)');
+    expect(await css('.hiraste-sr-feature--band .hiraste-sr-feature__band', 'backgroundColor')).toBe('rgb(250, 236, 220)');
+
+    const wide = await p.locator('.hiraste-sr-photo__image').boundingBox();
+    expect(Math.round(wide.width)).toBe(1280);
+    expect(Math.round(wide.height)).toBe(493);
+
+    // People: photo on the left, 616 x 442. Places: photo on the right, 616 x 416. Planet: photo on the left, 616 x 400.
+    const sizes = [[442, 'left'], [416, 'right'], [400, 'left']];
+    const features = p.locator('.hiraste-sr-feature');
+    for (let i = 0; i < sizes.length; i++) {
+      const photo = await features.nth(i).locator('.hiraste-sr-feature__photo').boundingBox();
+      const text = await features.nth(i).locator('.hiraste-sr-feature__text').boundingBox();
+      expect(Math.round(photo.width)).toBe(616);
+      expect(Math.round(photo.height)).toBe(sizes[i][0]);
+      if (sizes[i][1] === 'left') {
+        expect(photo.x).toBeLessThan(text.x);
+      } else {
+        expect(photo.x).toBeGreaterThan(text.x);
+      }
+    }
+
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await p.screenshot({ path: path.join(SHOTS, 'desktop-1440.png'), fullPage: true });
+  });
+
+  for (const [name, width] of [['tablet', 768], ['mobile', 375]]) {
+    test(`stacks to one column with no sideways scrolling on ${name} ${width}`, async () => {
+      const p = admin.page;
+      await p.setViewportSize({ width, height: 900 });
+      await open();
+
+      // Nothing sticks out past the right edge of the screen.
+      const overflow = await p.evaluate((w) => {
+        const out = [];
+        document.querySelectorAll('.hiraste-sr, .hiraste-sr *').forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && (r.right > w + 1 || r.left < -1)) {
+            out.push(el.className || el.tagName);
+          }
+        });
+        return out;
+      }, width);
+      expect(overflow).toEqual([]);
+
+      const features = p.locator('.hiraste-sr-feature');
+      for (let i = 0; i < 3; i++) {
+        const photo = await features.nth(i).locator('.hiraste-sr-feature__photo').boundingBox();
+        const text = await features.nth(i).locator('.hiraste-sr-feature__text').boundingBox();
+        // One column: one above the other, both the full width of the content.
+        expect(Math.abs(photo.x - text.x)).toBeLessThan(2);
+        expect(photo.y + photo.height <= text.y + 1 || text.y + text.height <= photo.y + 1).toBe(true);
+      }
+      const hero = await p.locator('.hiraste-sr-hero__title').evaluate((el) => getComputedStyle(el).fontSize);
+      expect(parseFloat(hero)).toBeLessThan(72);
+
+      await p.screenshot({ path: path.join(SHOTS, `${name}-${width}.png`), fullPage: true });
+    });
+  }
+
+  test('is locked: words can change, the layout cannot', async ({ browser }) => {
+    // The page was locked the moment it was made.
+    const full = await admin.context.request.get(`/wp-json/wp/v2/pages/${pageId}?context=edit`, { headers: admin.headers });
+    expect((await full.json()).meta._blueworx_page_lock).toBe(true);
+
+    // A client login: an editor.
+    const stamp = Date.now();
+    const made = await admin.context.request.post('/wp-json/wp/v2/users', {
+      headers: admin.headers,
+      data: { username: `hiraste-${stamp}`, email: `hiraste-${stamp}@example.com`, password: `Pw-${stamp}-xYz!`, roles: ['editor'] },
+    });
+    expect(made.ok()).toBeTruthy();
+    const editorId = (await made.json()).id;
+    const client = await signIn(browser, `hiraste-${stamp}`, `Pw-${stamp}-xYz!`);
+    try {
+      const url = `/wp-json/wp/v2/pages/${pageId}`;
+
+      // Changing words is allowed.
+      const reworded = blocksContent.replace('Good stays should do good things.', 'Good stays do good things.');
+      expect(reworded).not.toBe(blocksContent);
+      const ok = await client.context.request.post(url, { headers: client.headers, data: { content: reworded } });
+      expect(ok.ok()).toBeTruthy();
+      const afterWords = await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json();
+      expect(afterWords.content.raw).toContain('Good stays do good things.');
+
+      // Moving, removing or adding a section is refused.
+      const blocks = afterWords.content.raw.split('\n\n');
+      const moved = [blocks[1], blocks[0], ...blocks.slice(2)].join('\n\n');
+      const removed = blocks.slice(0, -1).join('\n\n');
+      const added = afterWords.content.raw + '\n\n<!-- wp:paragraph --><p>Extra</p><!-- /wp:paragraph -->';
+      for (const content of [moved, removed, added]) {
+        await client.context.request.post(url, { headers: client.headers, data: { content } });
+        const now = await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json();
+        expect(now.content.raw).toBe(afterWords.content.raw);
+      }
+    } finally {
+      await client.context.close();
+      await admin.context.request.delete(`/wp-json/wp/v2/users/${editorId}?force=true&reassign=1`, { headers: admin.headers });
+    }
+  });
+});

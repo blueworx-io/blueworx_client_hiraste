@@ -1,0 +1,43 @@
+/*
+ * The named colours, fonts and text sizes the section blocks use. Sections only ever use these
+ * names (var(--color-text) and friends) and never type a colour, font or size of their own.
+ *
+ * This is the only place in the plugin that defines them. Scoped to the sections themselves (and
+ * :where keeps specificity at zero) so nothing reaches the rest of the site.
+ * Values come from the Hiraste website design in Figma, page "5.10 · Social Responsibility".
+ */
+:where([class*="wp-block-hiraste-section-"]) {
+	--color-text: #255a6b;
+	--color-heading: #e49e48;
+	--color-line: #e7a349;
+	--color-background: #f7f2ec;
+	--color-surface: #faecdc;
+	--color-on-image: #fff;
+	--color-shade: rgba(0, 0, 0, 0.4);
+
+	--font-heading: "Merriweather", Georgia, "Times New Roman", serif;
+	--font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+	--text-body: 16px;
+	--text-lead: 20px;
+	--text-subheading: 36px;
+	--text-eyebrow: 48px;
+	--text-hero: 72px;
+}
+
+@media (width <= 899px) {
+	:where([class*="wp-block-hiraste-section-"]) {
+		--text-subheading: 30px;
+		--text-eyebrow: 38px;
+		--text-hero: 56px;
+	}
+}
+
+@media (width <= 599px) {
+	:where([class*="wp-block-hiraste-section-"]) {
+		--text-lead: 18px;
+		--text-subheading: 26px;
+		--text-eyebrow: 28px;
+		--text-hero: 38px;
+	}
+}

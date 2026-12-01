@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,7 @@ Current enhancements include:
 * Unit popup that loads the clicked unit's Elementor template.
 * Read more toggle for long text blocks.
 * Ad-free property map on search results and property pages.
+* Locked Social Responsibility page layout built from section blocks.
 * One-off fill-in of each unit's Property field from its property.
 * Active Enhancements admin information page.
 * Automatic updates from GitHub releases.
@@ -40,6 +41,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.12.0 =
+* New locked Social Responsibility page layout. Add a new page from "Social Responsibility page" in the pattern inserter (or open a new page with ?hiraste_layout=social-responsibility). Hirasté can change the words, images and links, but cannot add, move or remove sections. The wording at the end of the "Looking ahead" section is still to come.
 
 = 0.11.0 =
 * The name box and destination dropdown are now one "Where would you like to go?" box. After 3 letters it lists matching destinations and properties; picking one goes straight to its page. Pressing Search shows properties whose name matches plus every property in a matching destination.

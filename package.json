@@ -1,0 +1,14 @@
+{
+  "name": "blueworx-client-hiraste",
+  "version": "0.12.0",
+  "private": true,
+  "description": "BlueWorx Labs | Hiraste Travel — custom WordPress plugin.",
+  "scripts": {
+    "test": "playwright test --reporter=list",
+    "wp:up": "node ../bluegroup_core_foundation/scripts/wp-test-env.mjs up --plugin .",
+    "wp:down": "node ../bluegroup_core_foundation/scripts/wp-test-env.mjs down"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

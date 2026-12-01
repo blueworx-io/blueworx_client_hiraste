@@ -1,0 +1,35 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/section-feature",
+	"title": "Photo and text section",
+	"category": "design",
+	"icon": "columns",
+	"description": "A centred label and heading, then a photo beside the words and a short list.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"eyebrow": { "type": "string", "default": "" },
+		"heading": { "type": "string", "default": "" },
+		"paragraphs": { "type": "array", "items": { "type": "string" }, "default": [] },
+		"highlight": { "type": "string", "default": "" },
+		"listLabel": { "type": "string", "default": "" },
+		"bullets": { "type": "array", "items": { "type": "string" }, "default": [] },
+		"imageId": { "type": "integer", "default": 0 },
+		"imageUrl": { "type": "string", "default": "" },
+		"imageAlt": { "type": "string", "default": "" },
+		"photoSide": { "type": "string", "enum": [ "left", "right" ], "default": "left" },
+		"band": { "type": "boolean", "default": false },
+		"photoHeight": { "type": "integer", "default": 442 }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-block-section",
+	"render": "file:./render.php"
+}
