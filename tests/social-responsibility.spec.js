@@ -145,7 +145,7 @@ test.describe.serial('Social Responsibility page', () => {
     const ids = [];
     try {
       // Extra spaces in the block comment: still the same block, still locked.
-      const spaced = await make(`<!--   wp:hiraste/section-photo {"imageUrl":"${baseURL}/custom-plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->`);
+      const spaced = await make(`<!--   wp:hiraste/section-photo {"imageUrl":"${baseURL}/wp-content/plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->`);
       ids.push(spaced);
       const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
       expect(full.meta._blueworx_page_lock).toBe(true);
@@ -161,7 +161,7 @@ test.describe.serial('Social Responsibility page', () => {
       const src = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
       expect(src).toContain('/assets/images/social-responsibility/wide.jpg');
       expect(src).toContain('/wp-content/plugins/');
-      expect(src).not.toContain('custom-plugins');
+      expect(src).not.toContain('old-folder');
 
       // Somebody else's picture in a similarly named folder is left exactly as it is.
       const external = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/other.jpg","imageAlt":"Elsewhere"} /-->');
@@ -174,6 +174,12 @@ test.describe.serial('Social Responsibility page', () => {
       ids.push(sameName);
       await admin.page.goto(`/?page_id=${sameName}&preview=true`, { waitUntil: 'load' });
       expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe('https://cdn.example.com/assets/images/social-responsibility/wide.jpg');
+
+      // An unrelated picture on this same site, outside the plugins folder, is left alone too.
+      const sameSite = await make(`<!-- wp:hiraste/section-photo {"imageUrl":"${baseURL}/wp-content/uploads/assets/images/social-responsibility/wide.jpg","imageAlt":"Ours, not the plugin's"} /-->`);
+      ids.push(sameSite);
+      await admin.page.goto(`/?page_id=${sameSite}&preview=true`, { waitUntil: 'load' });
+      expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe(`${baseURL}/wp-content/uploads/assets/images/social-responsibility/wide.jpg`);
 
       // A hero with no title leaves the page its own heading (the theme's title); a hero with one carries it.
       const noTitle = await make('<!-- wp:hiraste/section-hero {"imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->');
@@ -346,6 +352,10 @@ test.describe.serial('Social Responsibility page', () => {
         const cards = await p.locator('.hiraste-sr-cards__card').evaluateAll((list) => list.map((a) => a.getBoundingClientRect().toJSON()));
         expect(cards[1].y).toBeGreaterThanOrEqual(cards[0].y + cards[0].height - 1);
         expect(Math.abs(cards[1].x - cards[0].x)).toBeLessThan(2);
+      }
+      // Labels keep the tighter letter spacing on a phone.
+      if (width < 600) {
+        expect(await p.locator('.hiraste-sr__eyebrow').first().evaluate((el) => getComputedStyle(el).letterSpacing)).toBe('1.2px');
       }
       const hero = await p.locator('.hiraste-sr-hero__title').evaluate((el) => getComputedStyle(el).fontSize);
       expect(parseFloat(hero)).toBeLessThan(72);

@@ -21,10 +21,11 @@
 		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
 		// A full address into the plugin's pictures, saved in another plugin folder on this site, is read from here
 		// instead. A picture on any other site is somebody else's and is left alone.
-		var old = /^https?:\/\/([^\/?#:]+)(?::\d+)?\/.*assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( u );
+		var plugins = ( ( window.slEsfBlocks && window.slEsfBlocks.pluginsUrl ) || '' ).toLowerCase();
+		var rest = u.replace( /^https?:/i, '' ).toLowerCase();
+		var old = /^[^\/]+\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( plugins && rest.indexOf( plugins ) === 0 ? rest.slice( plugins.length ) : '' );
 		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
-		var hosts = ( window.slEsfBlocks && window.slEsfBlocks.hosts ) || [];
-		if ( old && base && bundled.indexOf( old[ 2 ] ) !== -1 && hosts.indexOf( old[ 1 ].toLowerCase() ) !== -1 ) { return base + old[ 2 ]; }
+		if ( old && base && bundled.indexOf( old[ 1 ] ) !== -1 ) { return base + old[ 1 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
 

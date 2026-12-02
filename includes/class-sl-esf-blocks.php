@@ -212,9 +212,9 @@ final class SL_ESF_Blocks {
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
 		// A page saved by an earlier build holds a full address into the plugin's pictures (wherever the plugins
-		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures, on this
-		// site, are repaired: never somebody else's picture that happens to share a filename or a folder name.
-		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) && self::is_site_address( $url ) ) {
+		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures, in a plugin
+		// folder on this site, are repaired: never somebody else's picture that happens to share a filename.
+		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) && self::is_plugin_address( $url ) ) {
 			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
 		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
@@ -225,33 +225,27 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * The host names this site is served from (its own address, its site address and its content folder's).
+	 * The start of every address in this site's plugins folder, with no http or https (a site that has moved to
+	 * https still owns its old http addresses). A picture is the plugin's own only when it sits in a plugin
+	 * folder here: an unrelated picture on the same site, or anywhere else, is never repaired.
 	 *
-	 * @return string[]
+	 * @return string
 	 */
-	public static function site_hosts(): array {
-		$hosts = array();
-		foreach ( array( home_url(), site_url(), content_url() ) as $address ) {
-			$host = wp_parse_url( (string) $address, PHP_URL_HOST );
-			if ( is_string( $host ) && '' !== $host ) {
-				$hosts[] = strtolower( $host );
-			}
-		}
-
-		return array_values( array_unique( $hosts ) );
+	public static function plugins_base(): string {
+		return preg_replace( '#^https?:#i', '', trailingslashit( plugins_url() ) );
 	}
 
 	/**
-	 * Whether an address is on this site, which is the evidence that a picture in the plugin's folder is the
-	 * plugin's own.
+	 * Whether an address is inside one of this site's plugin folders, directly under the plugins folder.
 	 *
 	 * @param string $url Full address.
 	 * @return bool
 	 */
-	private static function is_site_address( string $url ): bool {
-		$host = wp_parse_url( $url, PHP_URL_HOST );
+	private static function is_plugin_address( string $url ): bool {
+		$base = strtolower( self::plugins_base() );
+		$rest = strtolower( preg_replace( '#^https?:#i', '', $url ) );
 
-		return is_string( $host ) && in_array( strtolower( $host ), self::site_hosts(), true );
+		return 0 === strpos( $rest, $base ) && 1 === preg_match( '#^[^/]+/assets/images/#', substr( $rest, strlen( $base ) ) );
 	}
 
 	/**
@@ -283,9 +277,9 @@ final class SL_ESF_Blocks {
 			'sl-esf-blocks-editor',
 			'window.slEsfBlocks = ' . wp_json_encode(
 				array(
-					'imagesUrl' => SL_ESF_PLUGIN_URL . 'assets/images/',
-					'bundled'   => self::BUNDLED_IMAGES,
-					'hosts'     => self::site_hosts(),
+					'imagesUrl'  => SL_ESF_PLUGIN_URL . 'assets/images/',
+					'bundled'    => self::BUNDLED_IMAGES,
+					'pluginsUrl' => self::plugins_base(),
 				)
 			) . ';',
 			'before'

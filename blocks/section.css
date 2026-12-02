@@ -79,7 +79,7 @@ body:has(.hiraste-sr) {
 }
 
 @media (width <= 599px) {
-	.hiraste-sr__eyebrow {
+	.hiraste-sr .hiraste-sr__eyebrow {
 		letter-spacing: var(--letter-spacing-eyebrow-small);
 	}
 }
