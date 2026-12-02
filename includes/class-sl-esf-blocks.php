@@ -58,6 +58,8 @@ final class SL_ESF_Blocks {
 	public function __construct() {
 		$this->query_depth = 0;
 		add_action( 'init', array( $this, 'register' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'load_fonts_for_page' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'load_fonts_in_editor' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
@@ -68,6 +70,26 @@ final class SL_ESF_Blocks {
 		// After the page lock's own check (priority 10), which keeps the sections themselves in place.
 		add_filter( 'wp_insert_post_data', array( $this, 'keep_layout_settings' ), 20, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
+	}
+
+	/**
+	 * Loads the section fonts early on a page whose content holds a section. A section drawn anywhere else loads
+	 * them when it is drawn, so no other page waits for the fonts.
+	 */
+	public function load_fonts_for_page(): void {
+		$post = is_singular() ? get_queried_object() : null;
+		if ( $post instanceof WP_Post && false !== strpos( (string) $post->post_content, 'wp:hiraste/section-' ) ) {
+			wp_enqueue_style( 'sl-esf-fonts' );
+		}
+	}
+
+	/**
+	 * Loads the section fonts in the block editor, where the previews are drawn.
+	 */
+	public function load_fonts_in_editor(): void {
+		if ( is_admin() ) {
+			wp_enqueue_style( 'sl-esf-fonts' );
+		}
 	}
 
 	/**
@@ -84,8 +106,48 @@ final class SL_ESF_Blocks {
 			return false;
 		}
 
+		// Where the BlueWorx theme or another plugin carries the page lock, it sets the site's policy: leave it alone.
+		if ( ! self::is_sole_lock_provider() ) {
+			return true;
+		}
+
 		// Read the way WordPress reads blocks, so spacing in the comments changes nothing and a stray closing comment is not a section.
 		return '' !== self::requested_layout( $post ) || self::holds_section( parse_blocks( (string) $post->post_content ) );
+	}
+
+	/**
+	 * Whether this plugin is the only provider of the page lock on the site: the copy that runs is this plugin's
+	 * own, and neither the active theme nor another active plugin carries one. Only then is the lock's
+	 * lock-everything default narrowed to this plugin's layouts.
+	 *
+	 * @return bool
+	 */
+	private static function is_sole_lock_provider(): bool {
+		static $sole = null;
+		if ( null !== $sole ) {
+			return $sole;
+		}
+
+		$running = '';
+		if ( class_exists( '\Blueworx\PageLock\v1\Lock' ) ) {
+			$file    = ( new ReflectionClass( '\Blueworx\PageLock\v1\Lock' ) )->getFileName();
+			$running = is_string( $file ) ? wp_normalize_path( $file ) : '';
+		}
+		$ours = wp_normalize_path( SL_ESF_PLUGIN_DIR . 'blueworx-page-lock/' );
+		$sole = '' !== $running && 0 === strpos( $running, $ours );
+
+		$others = array( get_stylesheet_directory(), get_template_directory() );
+		$active = array_merge( (array) get_option( 'active_plugins', array() ), is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) : array() );
+		foreach ( $active as $plugin ) {
+			$others[] = WP_PLUGIN_DIR . '/' . dirname( (string) $plugin );
+		}
+		foreach ( array_unique( $others ) as $dir ) {
+			if ( wp_normalize_path( trailingslashit( (string) realpath( $dir ) ) ) !== wp_normalize_path( trailingslashit( (string) realpath( SL_ESF_PLUGIN_DIR ) ) ) && file_exists( trailingslashit( $dir ) . 'blueworx-page-lock/blueworx-page-lock.php' ) ) {
+				$sole = false;
+			}
+		}
+
+		return $sole;
 	}
 
 	/**
@@ -176,15 +238,33 @@ final class SL_ESF_Blocks {
 	 */
 	private static function keep_card_slots( array $before, array &$after ): bool {
 		$has_saved = array_key_exists( 'cards', $before ) && is_array( $before['cards'] );
-		$slots     = $has_saved ? count( $before['cards'] ) : 0;
+		$kept      = $has_saved ? $before['cards'] : array();
 		if ( ! $has_saved ) {
-			$type  = WP_Block_Type_Registry::get_instance()->get_registered( 'hiraste/section-cards' );
-			$slots = ( $type && is_array( $type->attributes['cards']['default'] ?? null ) ) ? count( $type->attributes['cards']['default'] ) : 0;
+			$type = WP_Block_Type_Registry::get_instance()->get_registered( 'hiraste/section-cards' );
+			$kept = ( $type && is_array( $type->attributes['cards']['default'] ?? null ) ) ? $type->attributes['cards']['default'] : array();
 		}
+		$slots = count( $kept );
 
 		$cards = $after['cards'] ?? null;
 		$fine  = is_array( $cards ) && count( $cards ) === $slots && array_keys( $cards ) === range( 0, max( 0, $slots - 1 ) ) && count( array_filter( $cards, 'is_array' ) ) === $slots;
-		if ( $fine || ( ! array_key_exists( 'cards', $after ) && ! $has_saved ) ) {
+		if ( $fine ) {
+			// A card with no words or no link would drop out of the page: keep the last good ones.
+			$fixed = false;
+			foreach ( $cards as $i => $card ) {
+				foreach ( array( 'label', 'url' ) as $field ) {
+					if ( '' === trim( self::text_value( $card[ $field ] ?? '' ) ) ) {
+						$cards[ $i ][ $field ] = $kept[ $i ][ $field ] ?? '';
+						$fixed                 = true;
+					}
+				}
+			}
+			if ( $fixed ) {
+				$after['cards'] = $cards;
+			}
+
+			return $fixed;
+		}
+		if ( ! array_key_exists( 'cards', $after ) && ! $has_saved ) {
 			return false;
 		}
 
@@ -326,7 +406,7 @@ final class SL_ESF_Blocks {
 			null // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- Deliberately unversioned: Google serves its own cache headers.
 		);
 		// The one file that defines the theme's named colours, fonts and text sizes. Sections only ever use the names.
-		wp_register_style( 'sl-esf-theme-names', SL_ESF_PLUGIN_URL . 'assets/sl-esf-theme-names.css', array( 'sl-esf-fonts' ), $ver );
+		wp_register_style( 'sl-esf-theme-names', SL_ESF_PLUGIN_URL . 'assets/sl-esf-theme-names.css', array(), $ver );
 		wp_register_style( 'sl-esf-block-tokens', $url . 'tokens.css', array( 'sl-esf-theme-names' ), $ver );
 		wp_register_style( 'sl-esf-block-section', $url . 'section.css', array( 'sl-esf-block-tokens' ), $ver );
 		wp_register_script(
@@ -450,7 +530,15 @@ final class SL_ESF_Blocks {
 		$post = is_singular() ? get_queried_object() : null;
 
 		// A password-protected page shows only the password form until it is unlocked, with no hero, so the theme's title stays.
-		return $post instanceof WP_Post && ! post_password_required( $post ) && self::blocks_show_hero_title( parse_blocks( $post->post_content ) );
+		if ( ! ( $post instanceof WP_Post ) || post_password_required( $post ) ) {
+			return false;
+		}
+
+		// A page broken into parts shows one at a time: only the part being shown counts.
+		$parts = explode( '<!--nextpage-->', (string) $post->post_content );
+		$shown = $parts[ max( 1, (int) get_query_var( 'page' ) ) - 1 ] ?? end( $parts );
+
+		return self::blocks_show_hero_title( parse_blocks( (string) $shown ) );
 	}
 
 	/**
@@ -688,6 +776,9 @@ final class SL_ESF_Blocks {
 	 * @return string
 	 */
 	public static function wrapper( string $classes ): string {
+		// Every section is drawn through here, so the fonts load wherever a section is and nowhere else.
+		wp_enqueue_style( 'sl-esf-fonts' );
+
 		return get_block_wrapper_attributes( array( 'class' => $classes ) );
 	}
 }

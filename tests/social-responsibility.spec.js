@@ -237,6 +237,20 @@ test.describe.serial('Social Responsibility page', () => {
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
       await expect(admin.page.locator('.wp-block-post-title a')).toHaveCount(1);
 
+      // When a page break puts the hero on another part of the page, the part being shown keeps the theme's main heading.
+      const paged = await make(
+        '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
+        '<!--nextpage-->\n<!-- wp:paragraph --><p>Second part</p><!-- /wp:paragraph -->'
+      );
+      ids.push(paged);
+      await admin.page.goto(`/?page_id=${paged}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
+      await admin.page.goto(`/?page_id=${paged}&page=2&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.hiraste-sr h1')).toHaveCount(0);
+      await expect(admin.page.locator('h1')).toHaveText('Odd page');
+
       // A password-protected page shows only the password form, so the theme's title stays.
       const locked = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Locked away', status: 'publish', password: 'secret', content: '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->' } });
       expect(locked.ok()).toBeTruthy();
@@ -267,6 +281,17 @@ test.describe.serial('Social Responsibility page', () => {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
       }
     }
+  });
+
+  test('the Google fonts load only on pages with a section, and previews fit the editor canvas', async () => {
+    const fontsOn = async (address) => (await (await admin.context.request.get(address)).text()).includes('fonts.googleapis.com/css2?family=Merriweather');
+    expect(await fontsOn(`/?page_id=${pageId}&preview=true`), 'the layout page').toBe(true);
+    for (const address of ['/', '/?s=test']) {
+      expect(await fontsOn(address), address).toBe(false);
+    }
+    // In the editor the preview takes the canvas's width; only the public page spans the browser window.
+    const css = fs.readFileSync(path.join(__dirname, '..', 'blocks', 'section.css'), 'utf8');
+    expect(css).toMatch(/\.editor-styles-wrapper\s+\.hiraste-sr\s*\{[^}]*width:\s*100%/);
   });
 
   test('section previews are asked for with POST, so long copy still renders', async () => {
@@ -477,7 +502,14 @@ test.describe.serial('Social Responsibility page', () => {
       const editedNow = await readCards();
       expect(editedNow.attrs.cards).toEqual(edited);
       expect(editedNow.raw).not.toContain('my-extra-class');
-      const afterCards = editedNow.raw;
+      // A card cannot be emptied of its words or link: the last good ones are kept, so no card drops out of the page.
+      const emptied = [{ ...edited[0], label: '', url: '  ' }, { ...edited[1], label: 'Collections now' }];
+      expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(emptied) } })).ok()).toBeTruthy();
+      const emptiedNow = await readCards();
+      expect(emptiedNow.attrs.cards[0].label).toBe('Where to stay');
+      expect(emptiedNow.attrs.cards[0].url).toBe('/stay/');
+      expect(emptiedNow.attrs.cards[1].label).toBe('Collections now');
+      const afterCards = emptiedNow.raw;
       // The blocks themselves offer no extra-classes box.
       for (const name of ['hero', 'intro', 'photo', 'feature', 'cards']) {
         const type = await (await admin.context.request.get(`/wp-json/wp/v2/block-types/hiraste/section-${name}`, { headers: admin.headers })).json();

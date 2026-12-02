@@ -27,6 +27,13 @@ body:has(.hiraste-sr) {
 	line-height: 1.6;
 }
 
+/* In the block editor a preview fills the editing canvas: 100vw there would be the whole browser window. */
+.editor-styles-wrapper .hiraste-sr {
+	width: 100%;
+	max-width: 100%;
+	margin-left: 0;
+}
+
 .hiraste-sr *,
 .hiraste-sr *::before,
 .hiraste-sr *::after {
