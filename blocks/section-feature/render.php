@@ -15,7 +15,7 @@ $sl_highlight  = SL_ESF_Blocks::text_value( $attributes['highlight'] ?? '' );
 $sl_list_label = SL_ESF_Blocks::text_value( $attributes['listLabel'] ?? '' );
 $sl_paragraphs = SL_ESF_Blocks::text_list( $attributes['paragraphs'] ?? array() );
 $sl_bullets    = SL_ESF_Blocks::text_list( $attributes['bullets'] ?? array() );
-$sl_image_url  = SL_ESF_Blocks::text_value( $attributes['imageUrl'] ?? '' );
+$sl_image_url  = SL_ESF_Blocks::image_url( $attributes['imageUrl'] ?? '' );
 $sl_image_alt  = SL_ESF_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 $sl_photo_side = 'right' === ( $attributes['photoSide'] ?? '' ) ? 'right' : 'left';
 $sl_band       = ! empty( $attributes['band'] );

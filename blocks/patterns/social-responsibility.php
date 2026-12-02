@@ -8,7 +8,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$sl_images = SL_ESF_PLUGIN_URL . 'assets/images/social-responsibility/';
+// Saved as a path inside the plugin's images folder, not a full address: the sections work out the address
+// when they draw, so the page still works if the site's address or the plugin's folder name changes.
+$sl_images = 'social-responsibility/';
 $sl_list   = 'What this means in practice:';
 
 return SL_ESF_Blocks::block_markup(

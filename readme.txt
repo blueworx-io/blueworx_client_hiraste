@@ -43,7 +43,7 @@ Current enhancements include:
 == Changelog ==
 
 = 0.12.0 =
-* New locked Social Responsibility page layout. Add a new page from "Social Responsibility page" in the pattern inserter (or open a new page with ?hiraste_layout=social-responsibility). Hirasté can change the words, images and links, but cannot add, move or remove sections.
+* New locked Social Responsibility page layout. Start it from Pages > Add New with ?hiraste_layout=social-responsibility added to the address (the pattern inserter also offers it, but a page started that way is not locked until an administrator locks it). Hirasté can change the words, images and links, but cannot add, move or remove sections. Only pages made from this layout are locked; every other page on the site works as before.
 
 = 0.11.0 =
 * The name box and destination dropdown are now one "Where would you like to go?" box. After 3 letters it lists matching destinations and properties; picking one goes straight to its page. Pressing Search shows properties whose name matches plus every property in a matching destination.

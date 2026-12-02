@@ -9,7 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$sl_image_url = SL_ESF_Blocks::text_value( $attributes['imageUrl'] ?? '' );
+$sl_image_url = SL_ESF_Blocks::image_url( $attributes['imageUrl'] ?? '' );
 $sl_image_alt = SL_ESF_Blocks::text_value( $attributes['imageAlt'] ?? '' );
 
 if ( '' === $sl_image_url ) {

@@ -355,7 +355,7 @@ final class SL_ESF_Plugin {
 			],
 			[
 				'title' => __( 'Social Responsibility Page Layout', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'A locked whole-page layout (five section blocks). Add a new page with ?hiraste_layout=social-responsibility, or pick "Social Responsibility page" in the pattern inserter. Words, images and links can be changed; the sections cannot be moved, added or removed.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'A locked whole-page layout (five section blocks). Start a new page with ?hiraste_layout=social-responsibility on the Add New page address. Words, images and links can be changed; the sections cannot be moved, added or removed. Only pages made from this layout are locked; other pages are not affected.', 'blueworx-hiraste-enhancements' ),
 			],
 		];
 		?>

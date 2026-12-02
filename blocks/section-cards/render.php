@@ -18,7 +18,7 @@ foreach ( is_array( $attributes['cards'] ?? null ) ? $attributes['cards'] : arra
 	$sl_card = array(
 		'label'    => SL_ESF_Blocks::text_value( $sl_raw['label'] ?? '' ),
 		'url'      => SL_ESF_Blocks::text_value( $sl_raw['url'] ?? '' ),
-		'imageUrl' => SL_ESF_Blocks::text_value( $sl_raw['imageUrl'] ?? '' ),
+		'imageUrl' => SL_ESF_Blocks::image_url( $sl_raw['imageUrl'] ?? '' ),
 		'imageAlt' => SL_ESF_Blocks::text_value( $sl_raw['imageAlt'] ?? '' ),
 	);
 	if ( '' !== $sl_card['label'] && '' !== $sl_card['url'] ) {

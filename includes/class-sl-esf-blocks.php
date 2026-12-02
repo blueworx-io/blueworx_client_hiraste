@@ -39,6 +39,41 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ) );
+		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
+	}
+
+	/**
+	 * The shared page lock locks every new page unless told otherwise. Only pages made from this plugin's
+	 * layouts are locked: ones started from a layout (?hiraste_layout=...), or created already holding its
+	 * section blocks (a REST or connected-tool write). Every other page on the site is left as it was.
+	 *
+	 * @param mixed $lock Whether to lock the new page.
+	 * @param mixed $post The new page.
+	 * @return bool
+	 */
+	public function lock_layout_pages_only( $lock, $post = null ): bool {
+		if ( ! $lock || ! ( $post instanceof WP_Post ) ) {
+			return false;
+		}
+
+		return '' !== self::requested_layout( $post ) || false !== strpos( (string) $post->post_content, '<!-- wp:hiraste/section-' );
+	}
+
+	/**
+	 * A picture address as the page should load it: a full or site address is used as it is, and a path
+	 * (as the starting layout saves) is read from this plugin's images folder, so the page follows the
+	 * plugin wherever the site lives.
+	 *
+	 * @param mixed $value Attribute value.
+	 * @return string
+	 */
+	public static function image_url( $value ): string {
+		$url = self::text_value( $value );
+		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
+			return $url;
+		}
+
+		return SL_ESF_PLUGIN_URL . 'assets/images/' . ltrim( $url, '/' );
 	}
 
 	/**
@@ -64,6 +99,12 @@ final class SL_ESF_Blocks {
 			array( 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-element', 'wp-i18n', 'wp-server-side-render' ),
 			$ver,
 			true
+		);
+		// Where the plugin's own pictures live, so the editor can show a picture saved as a path.
+		wp_add_inline_script(
+			'sl-esf-blocks-editor',
+			'window.slEsfBlocks = ' . wp_json_encode( array( 'imagesUrl' => SL_ESF_PLUGIN_URL . 'assets/images/' ) ) . ';',
+			'before'
 		);
 
 		foreach ( self::SECTIONS as $name ) {

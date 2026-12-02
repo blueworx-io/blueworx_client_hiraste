@@ -99,6 +99,42 @@ test.describe.serial('Social Responsibility page', () => {
     await expect(p.locator('.hiraste-sr__signoff')).toHaveText('Emma and the Hirasté Team xx');
     await expect(p.getByRole('link', { name: 'Destinations' })).toHaveAttribute('href', '/destinations/');
     await expect(p.getByRole('link', { name: 'Collections' })).toHaveAttribute('href', '/collections/');
+    // The layout saves picture paths, not full addresses; every one still loads from the plugin.
+    expect(blocksContent).not.toContain('http');
+    const loaded = await p.locator('.hiraste-sr img').evaluateAll((list) => list.map((i) => i.naturalWidth));
+    loaded.forEach((w) => expect(w).toBeGreaterThan(0));
+  });
+
+  test('a new page started from the layout opens with its sections; other new pages are plain', async () => {
+    const start = async (query) => {
+      const res = await admin.context.request.get(`/wp-admin/post-new.php?post_type=page${query}`, { timeout: 60_000 });
+      expect(res.ok()).toBeTruthy();
+      return res.text();
+    };
+
+    const withLayout = await start('&hiraste_layout=social-responsibility');
+    // The editor is handed the title and the sections as the page's starting content.
+    expect(withLayout).toMatch(/"title":"Social Responsibility","content":"[^"]*wp:hiraste\\?\/section-hero/);
+    expect(withLayout).toMatch(/wp:hiraste\\?\/section-cards/);
+
+    // An unknown layout name, or none, gives an ordinary empty page.
+    expect(await start('&hiraste_layout=nope')).not.toMatch(/"title":"Social Responsibility"/);
+    expect(await start('')).not.toMatch(/"title":"Social Responsibility"/);
+  });
+
+  test('only layout pages are locked; an ordinary new page is left alone', async () => {
+    const plain = await admin.context.request.post('/wp-json/wp/v2/pages', {
+      headers: admin.headers,
+      data: { title: 'Plain page', status: 'draft', content: '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' },
+    });
+    expect(plain.ok()).toBeTruthy();
+    const plainId = (await plain.json()).id;
+    try {
+      const full = await admin.context.request.get(`/wp-json/wp/v2/pages/${plainId}?context=edit`, { headers: admin.headers });
+      expect((await full.json()).meta._blueworx_page_lock).toBeFalsy();
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${plainId}?force=true`, { headers: admin.headers });
+    }
   });
 
   test('matches the design at desktop 1440', async () => {

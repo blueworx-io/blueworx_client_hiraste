@@ -15,6 +15,13 @@
 	var be = wp.blockEditor;
 	var D = 'blueworx-hiraste-enhancements';
 
+	// A picture kept as a path inside the plugin's images folder (as the starting layout saves it) shows from
+	// there; a picture chosen from the media library is already a full address.
+	function imageSrc( u ) {
+		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
+		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
+	}
+
 	function text( v ) { return typeof v === 'string' || typeof v === 'number' ? String( v ) : ''; }
 
 	// A list of words in the panel: one text box for each, with move up, move down and remove, and an add button.
@@ -81,7 +88,7 @@
 					},
 				} )
 			),
-			a.imageUrl ? el( 'img', { src: a.imageUrl, alt: '', style: { display: 'block', maxWidth: '100%', margin: '12px 0' } } ) : null,
+			a.imageUrl ? el( 'img', { src: imageSrc( a.imageUrl ), alt: '', style: { display: 'block', maxWidth: '100%', margin: '12px 0' } } ) : null,
 			el( c.TextControl, {
 				__nextHasNoMarginBottom: true,
 				label: __( 'Image description (alt text)', D ),
