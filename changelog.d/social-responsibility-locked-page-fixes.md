@@ -1,0 +1,2 @@
+### Fixed
+- Social Responsibility page (0.13.0): extra CSS classes can no longer be added to the page's sections, and a save cannot change them on a locked page. The two photo cards stay at two (their words, links and pictures can still be edited). A linked page title elsewhere on a page with a titled hero is no longer hidden: only the page's own plain heading is replaced. Section previews in the editor are now requested with POST, so long copy still previews.

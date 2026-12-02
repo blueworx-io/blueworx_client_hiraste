@@ -15,6 +15,7 @@
 	},
 	"supports": {
 		"html": false,
+		"customClassName": false,
 		"align": [ "full" ],
 		"color": false,
 		"typography": false,

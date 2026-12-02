@@ -96,11 +96,11 @@ final class SL_ESF_Blocks {
 	 * @var array<string, string[]>
 	 */
 	const LAYOUT_SETTINGS = array(
-		'hiraste/section-hero'    => array( 'align' ),
-		'hiraste/section-intro'   => array( 'align' ),
-		'hiraste/section-photo'   => array( 'align' ),
-		'hiraste/section-feature' => array( 'align', 'photoSide', 'band', 'photoHeight' ),
-		'hiraste/section-cards'   => array( 'align' ),
+		'hiraste/section-hero'    => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-intro'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
+		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
 	);
 
 	/**
@@ -153,6 +153,9 @@ final class SL_ESF_Blocks {
 					$block['attrs'][ $setting ] = $before;
 				}
 			}
+			if ( 'hiraste/section-cards' === $block['blockName'] && self::keep_card_slots( $was[ $i ]['attrs'], $block['attrs'] ) ) {
+				$changed = true;
+			}
 		}
 		unset( $block );
 
@@ -161,6 +164,37 @@ final class SL_ESF_Blocks {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Keeps a photo cards section to the cards it had: each card's words, link and picture can change, but a save
+	 * cannot add a card, take one away or empty the list.
+	 *
+	 * @param array $before The saved section's attributes.
+	 * @param array $after  The attributes being saved, put right in place.
+	 * @return bool Whether they had to be put right.
+	 */
+	private static function keep_card_slots( array $before, array &$after ): bool {
+		$has_saved = array_key_exists( 'cards', $before ) && is_array( $before['cards'] );
+		$slots     = $has_saved ? count( $before['cards'] ) : 0;
+		if ( ! $has_saved ) {
+			$type  = WP_Block_Type_Registry::get_instance()->get_registered( 'hiraste/section-cards' );
+			$slots = ( $type && is_array( $type->attributes['cards']['default'] ?? null ) ) ? count( $type->attributes['cards']['default'] ) : 0;
+		}
+
+		$cards = $after['cards'] ?? null;
+		$fine  = is_array( $cards ) && count( $cards ) === $slots && array_keys( $cards ) === range( 0, max( 0, $slots - 1 ) ) && count( array_filter( $cards, 'is_array' ) ) === $slots;
+		if ( $fine || ( ! array_key_exists( 'cards', $after ) && ! $has_saved ) ) {
+			return false;
+		}
+
+		if ( $has_saved ) {
+			$after['cards'] = $before['cards'];
+		} else {
+			unset( $after['cards'] );
+		}
+
+		return true;
 	}
 
 	/**
@@ -483,8 +517,8 @@ final class SL_ESF_Blocks {
 	 * A block theme prints the page title as its own heading above the content. A page with a hero
 	 * already has its main heading there, so the second one is dropped.
 	 *
-	 * Only the page's own title is dropped: titles inside a list of posts (a Query Loop) are other posts' titles
-	 * and stay.
+	 * Only the page's own, unlinked main title is dropped: titles inside a list of posts (a Query Loop) are other
+	 * posts' titles, and a linked title is a link rather than the main heading; both stay.
 	 *
 	 * @param mixed         $html  The title block's markup.
 	 * @param mixed         $block The parsed block.
@@ -494,6 +528,17 @@ final class SL_ESF_Blocks {
 	public function hide_block_theme_title( $html, $block = null, $instance = null ) {
 		// Inside a list of posts every title is a list entry's, this page's own included.
 		if ( $this->query_depth > 0 ) {
+			return $html;
+		}
+
+		// A linked title (a link to this page in a header, say) is a link, not the page's main heading: it stays.
+		if ( is_array( $block ) && ! empty( $block['attrs']['isLink'] ) ) {
+			return $html;
+		}
+
+		// Only this page's own title: a title block showing some other post stays.
+		$shown_id = ( $instance instanceof WP_Block && isset( $instance->context['postId'] ) ) ? (int) $instance->context['postId'] : 0;
+		if ( $shown_id > 0 && get_queried_object_id() !== $shown_id ) {
 			return $html;
 		}
 

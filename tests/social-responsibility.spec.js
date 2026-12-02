@@ -226,6 +226,17 @@ test.describe.serial('Social Responsibility page', () => {
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
       expect(await admin.page.locator('.wp-block-query .wp-block-post-title').count()).toBeGreaterThan(0);
 
+      // A linked title that is not the page's own heading (a link to this page, say) stays: only the unlinked main title goes.
+      const withLink = await make(
+        '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
+        '<!-- wp:post-title {"level":3,"isLink":true} /-->'
+      );
+      ids.push(withLink);
+      await admin.page.goto(`/?page_id=${withLink}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
+      await expect(admin.page.locator('.wp-block-post-title a')).toHaveCount(1);
+
       // A password-protected page shows only the password form, so the theme's title stays.
       const locked = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Locked away', status: 'publish', password: 'secret', content: '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->' } });
       expect(locked.ok()).toBeTruthy();
@@ -256,6 +267,15 @@ test.describe.serial('Social Responsibility page', () => {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
       }
     }
+  });
+
+  test('section previews are asked for with POST, so long copy still renders', async () => {
+    // The preview carries all the section's words: in a GET they would sit in the address and could pass a server's limit.
+    expect(fs.readFileSync(path.join(__dirname, '..', 'blocks', 'editor.js'), 'utf8')).toMatch(/httpMethod:\s*'POST'/);
+    const long = 'Long copy. '.repeat(1500);
+    const res = await admin.context.request.post('/wp-json/wp/v2/block-renderer/hiraste/section-intro?context=edit', { headers: admin.headers, data: { attributes: { heading: 'A heading', paragraphs: [long, long] } } });
+    expect(res.ok()).toBeTruthy();
+    expect((await res.json()).rendered).toContain('A heading');
   });
 
   test('a photo cards section added on its own starts with two editable cards', async () => {
@@ -432,7 +452,38 @@ test.describe.serial('Social Responsibility page', () => {
       expect(afterLayout).not.toContain('"photoHeight":900');
       expect(afterLayout).toContain('"band":true');
       expect(afterLayout).toContain('"photoSide":"right"');
-      afterWords.content.raw = afterLayout;
+      // Extra CSS classes are layout too, and the two photo cards can be edited but not added to or taken away.
+      const cardsTag = /<!-- wp:hiraste\/section-cards (\{.*\}) \/-->/.exec(afterLayout);
+      expect(cardsTag).toBeTruthy();
+      const cardsAttrs = JSON.parse(cardsTag[1]);
+      expect(cardsAttrs.cards.length).toBe(2);
+      const withCards = (cards) => afterLayout
+        .replace(cardsTag[0], '<!-- wp:hiraste/section-cards ' + JSON.stringify({ ...cardsAttrs, cards }) + ' /-->')
+        .replace('<!-- wp:hiraste/section-hero {', '<!-- wp:hiraste/section-hero {"className":"my-extra-class",');
+      const readCards = async () => {
+        const raw = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
+        return { raw, attrs: JSON.parse(/<!-- wp:hiraste\/section-cards (\{.*\}) \/-->/.exec(raw)[1]) };
+      };
+      for (const cards of [[cardsAttrs.cards[0]], [], [...cardsAttrs.cards, cardsAttrs.cards[0]]]) {
+        const cardSave = await client.context.request.post(url, { headers: client.headers, data: { content: withCards(cards) } });
+        expect(cardSave.ok()).toBeTruthy();
+        const after = await readCards();
+        expect(after.attrs.cards, 'cards kept at two').toEqual(cardsAttrs.cards);
+        expect(after.raw).not.toContain('my-extra-class');
+      }
+      // Each card's words, link and picture can still be changed.
+      const edited = [{ ...cardsAttrs.cards[0], label: 'Where to stay', url: '/stay/' }, { ...cardsAttrs.cards[1], imageAlt: 'A new description' }];
+      expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(edited) } })).ok()).toBeTruthy();
+      const editedNow = await readCards();
+      expect(editedNow.attrs.cards).toEqual(edited);
+      expect(editedNow.raw).not.toContain('my-extra-class');
+      const afterCards = editedNow.raw;
+      // The blocks themselves offer no extra-classes box.
+      for (const name of ['hero', 'intro', 'photo', 'feature', 'cards']) {
+        const type = await (await admin.context.request.get(`/wp-json/wp/v2/block-types/hiraste/section-${name}`, { headers: admin.headers })).json();
+        expect(type.supports.customClassName, name).toBe(false);
+      }
+      afterWords.content.raw = afterCards;
 
       // Moving, removing or adding a section is refused.
       const blocks = afterWords.content.raw.split('\n\n');

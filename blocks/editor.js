@@ -150,7 +150,7 @@
 					wp.element.Fragment,
 					null,
 					el.apply( null, [ be.InspectorControls, null ].concat( panels( props.attributes, props.setAttributes ) ) ),
-					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes } ) )
+					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes, httpMethod: 'POST' } ) )
 				);
 			},
 			// Nothing is saved but the attributes: render.php draws the section.
