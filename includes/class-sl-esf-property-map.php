@@ -23,12 +23,14 @@ final class SL_ESF_Property_Map {
 	const META_FOUND   = '_sl_esf_map_found';
 	const NONCE_ACTION = 'sl_esf_map_location';
 	const ZOOM         = 14;
+	const CRON_HOOK    = 'sl_esf_resolve_map_location';
 
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', [ $this, 'register_assets' ] );
 		add_shortcode( 'property_map', [ $this, 'render_shortcode' ] );
 		add_action( 'add_meta_boxes_property', [ $this, 'add_meta_box' ] );
 		add_action( 'save_post_property', [ $this, 'save_meta_box' ], 10, 2 );
+		add_action( self::CRON_HOOK, [ __CLASS__, 'resolve_in_background' ] );
 	}
 
 	public function register_assets() {
@@ -170,8 +172,14 @@ final class SL_ESF_Property_Map {
 	 * Coordinates read from the property's Google Maps link, remembered against
 	 * that link so a changed link is looked up again. Short links are followed
 	 * once to where they point, which holds the coordinates.
+	 *
+	 * Following a link is a web request to Google. While a page is being built
+	 * (search results show twelve of these cards) that would hold the whole page
+	 * up, so there it is left to a background job and the card simply has no map
+	 * until it has run. $allow_remote is true only in the background job and on
+	 * the property edit screen.
 	 */
-	private static function find_from_google_link( $post_id ) {
+	private static function find_from_google_link( $post_id, $allow_remote = false ) {
 		$link = self::get_google_link( $post_id );
 		if ( $link === '' ) {
 			return null;
@@ -186,6 +194,13 @@ final class SL_ESF_Property_Map {
 		if ( ! $coords && preg_match( '#^https?://(maps\.app\.goo\.gl|goo\.gl/maps)/#i', $link ) ) {
 			$retry_key = 'sl_esf_map_retry_' . $post_id;
 			if ( get_transient( $retry_key ) ) {
+				return null;
+			}
+
+			if ( ! $allow_remote ) {
+				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
+					wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] );
+				}
 				return null;
 			}
 
@@ -204,6 +219,16 @@ final class SL_ESF_Property_Map {
 		);
 
 		return $coords;
+	}
+
+	/**
+	 * Background job: look up the coordinates a short link points to.
+	 */
+	public static function resolve_in_background( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id && get_post_type( $post_id ) === 'property' ) {
+			self::find_from_google_link( $post_id, true );
+		}
 	}
 
 	/**
@@ -259,7 +284,7 @@ final class SL_ESF_Property_Map {
 	public function render_meta_box( $post ) {
 		wp_nonce_field( self::NONCE_ACTION, 'sl_esf_map_nonce' );
 
-		$found = self::find_from_google_link( $post->ID );
+		$found = self::find_from_google_link( $post->ID, true );
 		$fields = [
 			self::META_AREA => [
 				'label'       => __( 'Area shown under the map', 'blueworx-hiraste-enhancements' ),

@@ -226,15 +226,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 	}
 
 	private function get_template_id_by_slug( $slug ) {
-		$templates = get_posts([
-			'name'           => $slug,
-			'post_type'      => 'elementor_library',
-			'post_status'    => [ 'publish', 'private' ],
-			'posts_per_page' => 1,
-			'fields'         => 'ids',
-		]);
-
-		return ! empty( $templates ) ? absint( $templates[0] ) : 0;
+		return sl_esf_get_template_id_by_slug( $slug );
 	}
 
 	private function get_query_args( $posts_per_page ) {
@@ -377,14 +369,10 @@ class SL_ESF_Results_Widget extends Widget_Base {
 	}
 
 	private function render_loop_item_template( $template_id ) {
-		if ( ! class_exists( '\Elementor\Plugin' ) || empty( \Elementor\Plugin::$instance->frontend ) ) {
-			return '';
-		}
-
 		$with_css = empty( $this->rendered_template_css[ $template_id ] );
 		$this->rendered_template_css[ $template_id ] = true;
 
-		return \Elementor\Plugin::$instance->frontend->get_builder_content_for_display( $template_id, $with_css );
+		return sl_esf_render_elementor_template( $template_id, $with_css );
 	}
 
 	private function render_pagination( $query ) {
