@@ -193,10 +193,14 @@ final class SL_ESF_Property_Map {
 		$coords = self::parse_coordinates( $link );
 		if ( ! $coords && preg_match( '#^https?://(maps\.app\.goo\.gl|goo\.gl/maps)/#i', $link ) ) {
 			$retry_key = 'sl_esf_map_retry_' . $post_id;
-			if ( get_transient( $retry_key ) ) {
+			$retry_after = (int) get_transient( $retry_key );
+			if ( $retry_after ) {
 				// Waiting to try again: this page has no map yet either.
 				if ( ! $allow_remote ) {
 					self::keep_page_out_of_cache();
+				} elseif ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
+					// A queued job ran during the wait: set up the retry it would have made.
+					wp_schedule_single_event( max( $retry_after, time() ) + MINUTE_IN_SECONDS, self::CRON_HOOK, [ $post_id ] );
 				}
 				return null;
 			}
@@ -213,7 +217,7 @@ final class SL_ESF_Property_Map {
 			$response = wp_remote_head( $link, [ 'redirection' => 0, 'timeout' => 5 ] );
 			if ( is_wp_error( $response ) ) {
 				// Google could not be reached: try again later rather than on every page view.
-				set_transient( $retry_key, 1, HOUR_IN_SECONDS );
+				set_transient( $retry_key, time() + HOUR_IN_SECONDS, HOUR_IN_SECONDS );
 				// Try again by itself once the wait is over, so it does not depend on a page view.
 				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
 					wp_schedule_single_event( time() + HOUR_IN_SECONDS + MINUTE_IN_SECONDS, self::CRON_HOOK, [ $post_id ] );
