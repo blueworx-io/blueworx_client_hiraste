@@ -360,36 +360,6 @@ test.describe.serial('List With Us page', () => {
     expect(html).toMatch(/wp:hiraste\\?\/section-form/);
   });
 
-  test('a form that was trashed or unpublished is left as it is, not made again', async () => {
-    const listForms = async () => {
-      const res = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=any&context=edit', { headers: admin.headers });
-      expect(res.ok()).toBeTruthy();
-      return (await res.json()).filter((f) => f.title && f.title.raw === 'List With Us enquiry');
-    };
-    const before = await listForms();
-    expect(before).toHaveLength(1);
-    const id = before[0].id;
-
-    try {
-      // Unpublished: still one form, and the page tells a signed-in editor what to check.
-      await admin.context.request.post(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers, data: { status: 'draft' } });
-      await admin.page.goto('/wp-admin/', { timeout: 60_000 });
-      expect(await listForms()).toHaveLength(1);
-      await admin.page.goto(`/?page_id=${pageId}&preview=true`, { waitUntil: 'load' });
-      await expect(admin.page.locator('.hiraste-sr-form__notice')).toContainText('published in SureForms');
-
-      // Trashed: not brought back by the next dashboard visit.
-      await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers });
-      await admin.page.goto('/wp-admin/', { timeout: 60_000 });
-      // No new form among the live ones; the old one is still in the Trash.
-      expect(await listForms()).toHaveLength(0);
-      const trashed = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=trash&context=edit', { headers: admin.headers });
-      expect((await trashed.json()).map((f) => f.id)).toEqual([id]);
-    } finally {
-      await admin.context.request.post(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers, data: { status: 'publish' } });
-    }
-  });
-
   test('the fonts are in the head when a section has only its points or only its form', async () => {
     const make = async (title, content) => {
       const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title, status: 'draft', content } });
@@ -409,6 +379,49 @@ test.describe.serial('List With Us page', () => {
     } finally {
       for (const id of [pointsOnly, formOnly]) {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
+  // Last: it deletes the form for good, so no test after it can use the form.
+  test('a form that was trashed or unpublished is left as it is, not made again', async () => {
+    const listForms = async () => {
+      const res = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=any&context=edit', { headers: admin.headers });
+      expect(res.ok()).toBeTruthy();
+      return (await res.json()).filter((f) => f.title && f.title.raw === 'List With Us enquiry');
+    };
+    const before = await listForms();
+    expect(before).toHaveLength(1);
+    const id = before[0].id;
+    let deleted = false;
+
+    try {
+      // Unpublished: still one form, and the page tells a signed-in editor what to check.
+      await admin.context.request.post(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers, data: { status: 'draft' } });
+      await admin.page.goto('/wp-admin/', { timeout: 60_000 });
+      expect(await listForms()).toHaveLength(1);
+      await admin.page.goto(`/?page_id=${pageId}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr-form__notice')).toContainText('published in SureForms');
+
+      // Trashed: not brought back by the next dashboard visit.
+      await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers });
+      await admin.page.goto('/wp-admin/', { timeout: 60_000 });
+      // No new form among the live ones; the old one is still in the Trash.
+      expect(await listForms()).toHaveLength(0);
+      const trashed = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=trash&context=edit', { headers: admin.headers });
+      expect((await trashed.json()).map((f) => f.id)).toEqual([id]);
+
+      // Deleted for good: still not made again.
+      const gone = await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${id}?force=true`, { headers: admin.headers });
+      expect(gone.ok()).toBeTruthy();
+      await admin.page.goto('/wp-admin/', { timeout: 60_000 });
+      expect(await listForms()).toHaveLength(0);
+      const emptyTrash = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=trash&context=edit', { headers: admin.headers });
+      expect(await emptyTrash.json()).toHaveLength(0);
+      deleted = true;
+    } finally {
+      if (!deleted) {
+        await admin.context.request.post(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers, data: { status: 'publish' } });
       }
     }
   });

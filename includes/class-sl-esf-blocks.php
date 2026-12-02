@@ -137,12 +137,15 @@ final class SL_ESF_Blocks {
 		}
 		if ( 'hiraste/section-form' === $name ) {
 			// The form alone is enough to draw the section.
-			$form = (int) ( $attrs['formId'] ?? 0 );
-			if ( $form > 0 && SL_ESF_List_With_Us_Form::POST_TYPE === get_post_type( $form ) && 'publish' === get_post_status( $form ) ) {
-				return SL_ESF_List_With_Us_Form::is_available();
-			}
-			if ( SL_ESF_List_With_Us_Form::is_available() && SL_ESF_List_With_Us_Form::form_id() > 0 ) {
-				return true;
+			// With SureForms off there is no form, so the words decide, as they do in render.php.
+			if ( SL_ESF_List_With_Us_Form::is_available() ) {
+				$form = (int) ( $attrs['formId'] ?? 0 );
+				if ( $form > 0 && SL_ESF_List_With_Us_Form::POST_TYPE === get_post_type( $form ) && 'publish' === get_post_status( $form ) ) {
+					return true;
+				}
+				if ( SL_ESF_List_With_Us_Form::form_id() > 0 ) {
+					return true;
+				}
 			}
 		}
 

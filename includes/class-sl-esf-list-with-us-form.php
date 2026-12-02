@@ -75,7 +75,7 @@ final class SL_ESF_List_With_Us_Form {
 			return 0;
 		}
 
-		// Made once. A form that was made, whatever has happened to it since (unpublished, in the Trash), is never
+		// Made once. A form that was made, whatever has happened to it since (unpublished, in the Trash, deleted for good), is never
 		// made again: what an administrator did to it stands.
 		if ( self::was_made() ) {
 			return self::form_id();
@@ -132,15 +132,13 @@ final class SL_ESF_List_With_Us_Form {
 	}
 
 	/**
-	 * Whether the form has been made: its ID is remembered and the post is still there, in any state (the Trash
-	 * included).
+	 * Whether the form has ever been made: its ID is remembered, whether or not the post is still there (it may be
+	 * unpublished, in the Trash, or deleted for good).
 	 *
 	 * @return bool
 	 */
 	private static function was_made(): bool {
-		$id = (int) get_option( self::OPTION, 0 );
-
-		return $id > 0 && self::POST_TYPE === get_post_type( $id );
+		return (int) get_option( self::OPTION, 0 ) > 0;
 	}
 
 	/**
