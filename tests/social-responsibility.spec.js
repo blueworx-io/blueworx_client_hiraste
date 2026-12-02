@@ -309,13 +309,17 @@ test.describe.serial('Social Responsibility page', () => {
   test('the Google fonts load only on pages with a section, and previews fit the editor canvas', async () => {
     const fontsOn = async (address) => (await (await admin.context.request.get(address)).text()).includes('fonts.googleapis.com/css2?family=Merriweather');
     expect(await fontsOn(`/?page_id=${pageId}&preview=true`), 'the layout page').toBe(true);
+    // They arrive with the page's head, not after the content, so the text does not shift when they load.
+    const layoutHtml = await (await admin.context.request.get(`/?page_id=${pageId}&preview=true`)).text();
+    expect(layoutHtml.indexOf('fonts.googleapis.com/css2?family=Merriweather')).toBeLessThan(layoutHtml.indexOf('</head>'));
     for (const address of ['/', '/?s=test']) {
       expect(await fontsOn(address), address).toBe(false);
     }
     // The editor canvas gets the fonts by an @import with no semicolon in the address, which WordPress 6.2's style reader accepts.
     const editor = await (await admin.context.request.get(`/wp-admin/post.php?post=${pageId}&action=edit`)).text();
     expect(editor).toContain('fonts.googleapis.com/css?family=Merriweather');
-    expect(editor).not.toMatch(/@import url\([^)]*css2[^)]*\)/);
+    // ...and only that way, so the editor does not ask for the same fonts twice.
+    expect(editor).not.toMatch(/css2\?family=Merriweather/);
     // In the editor the preview takes the canvas's width; only the public page spans the browser window.
     const css = fs.readFileSync(path.join(__dirname, '..', 'blocks', 'section.css'), 'utf8');
     expect(css).toMatch(/\.editor-styles-wrapper\s+\.hiraste-sr\s*\{[^}]*width:\s*100%/);
@@ -540,15 +544,15 @@ test.describe.serial('Social Responsibility page', () => {
       const typo = [{ ...edited[0], label: 'Where to stay', url: 'htps://example.com/stay/' }, edited[1]];
       expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(typo) } })).ok()).toBeTruthy();
       expect((await readCards()).attrs.cards[0].url).toBe('/stay/');
-      for (const half of ['https://', 'http:///x', 'mailto:']) {
+      for (const half of ['https://', 'http:///x', 'mailto:', 'https://example com/', 'https://exa mple.com', '/stay here/']) {
         const incomplete = [{ ...edited[0], url: half }, edited[1]];
         expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(incomplete) } })).ok()).toBeTruthy();
         expect((await readCards()).attrs.cards[0].url, half).toBe('/stay/');
       }
       // Relative and full addresses are fine.
-      const fine = [{ ...edited[0], url: 'https://example.com/stay/' }, { ...edited[1], url: 'mailto:hello@example.com' }];
+      const fine = [{ ...edited[0], url: 'https://example.com/stay/' }, { ...edited[1], url: 'webcal://calendar.example.org' }];
       expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(fine) } })).ok()).toBeTruthy();
-      expect((await readCards()).attrs.cards.map((c) => c.url)).toEqual(['https://example.com/stay/', 'mailto:hello@example.com']);
+      expect((await readCards()).attrs.cards.map((c) => c.url)).toEqual(['https://example.com/stay/', 'webcal://calendar.example.org']);
       const afterCards = (await readCards()).raw;
       // The blocks themselves offer no extra-classes box.
       for (const name of ['hero', 'intro', 'photo', 'feature', 'cards']) {

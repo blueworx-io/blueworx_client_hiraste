@@ -66,7 +66,7 @@ final class SL_ESF_Blocks {
 	public function __construct() {
 		$this->query_depth = 0;
 		add_action( 'init', array( $this, 'register' ) );
-		add_action( 'enqueue_block_assets', array( $this, 'load_fonts_in_editor' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'load_fonts_for_page' ) );
 		add_filter( 'block_editor_settings_all', array( $this, 'add_editor_fonts' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
@@ -81,17 +81,85 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Loads the section fonts in the block editor, where the previews are drawn.
+	 * Loads the section fonts in the page's head when the part of the page on show draws a section, so the text
+	 * does not shift when they arrive. A section drawn anywhere else loads them when it is drawn.
 	 */
-	public function load_fonts_in_editor(): void {
-		if ( is_admin() ) {
+	public function load_fonts_for_page(): void {
+		$post = is_singular() ? get_queried_object() : null;
+		if ( $post instanceof WP_Post && ! post_password_required( $post ) && self::blocks_draw_section( parse_blocks( self::shown_part( $post ) ) ) ) {
 			wp_enqueue_style( 'sl-esf-fonts' );
 		}
 	}
 
 	/**
-	 * Gives the editor canvas (the post editor and the Site Editor, which on older WordPress does not read
-	 * enqueued block assets) the section fonts too.
+	 * Whether any of these blocks, at any depth, is a section with something to draw (a photo with no picture, or
+	 * a section with every field empty, draws nothing).
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function blocks_draw_section( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			$name  = (string) ( $block['blockName'] ?? '' );
+			$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+			if ( isset( self::LAYOUT_SETTINGS[ $name ] ) && self::section_draws( $name, $attrs ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_draw_section( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a section, as saved, has anything to draw: each section draws nothing when the fields it shows are all empty.
+	 *
+	 * @param string $name  The section's block name.
+	 * @param array  $attrs The section's attributes.
+	 * @return bool
+	 */
+	private static function section_draws( string $name, array $attrs ): bool {
+		if ( 'hiraste/section-cards' === $name ) {
+			// The cards start with two of their own, so they draw unless the saved ones are all incomplete.
+			return ! array_key_exists( 'cards', $attrs ) || self::has_complete_card( $attrs['cards'] );
+		}
+
+		$shown = array(
+			'hiraste/section-hero'    => array( 'title', 'imageUrl' ),
+			'hiraste/section-photo'   => array( 'imageUrl' ),
+			'hiraste/section-intro'   => array( 'eyebrow', 'heading', 'lead', 'signoff' ),
+			'hiraste/section-feature' => array( 'eyebrow', 'heading', 'imageUrl', 'highlight', 'listLabel' ),
+		);
+		foreach ( $shown[ $name ] ?? array() as $key ) {
+			if ( '' !== self::text_value( $attrs[ $key ] ?? '' ) ) {
+				return true;
+			}
+		}
+
+		return array() !== self::text_list( $attrs['paragraphs'] ?? array() ) || array() !== self::text_list( $attrs['bullets'] ?? array() );
+	}
+
+	/**
+	 * Whether any of these cards has both its words and its link, as a card needs to be drawn.
+	 *
+	 * @param mixed $cards The saved cards.
+	 * @return bool
+	 */
+	private static function has_complete_card( $cards ): bool {
+		foreach ( is_array( $cards ) ? $cards : array() as $card ) {
+			if ( is_array( $card ) && '' !== self::text_value( $card['label'] ?? '' ) && '' !== self::text_value( $card['url'] ?? '' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Gives the editor canvas (the post editor and the Site Editor, on every WordPress version) the section
+	 * fonts, once: this is the only place the editor gets them.
 	 *
 	 * @param mixed $settings Editor settings.
 	 * @return mixed
@@ -248,7 +316,8 @@ final class SL_ESF_Blocks {
 	 */
 	private static function is_working_link( string $link ): bool {
 		$link = trim( $link );
-		if ( '' === $link || '' === esc_url_raw( $link ) ) {
+		// No spaces or other blanks: a link with one is a typo, not an address.
+		if ( '' === $link || '' === esc_url_raw( $link ) || 1 === preg_match( '/[[:space:]]/u', $link ) ) {
 			return false;
 		}
 		$parts = wp_parse_url( $link );
@@ -258,12 +327,19 @@ final class SL_ESF_Blocks {
 		if ( ! isset( $parts['scheme'] ) ) {
 			return true;
 		}
-		if ( ! in_array( strtolower( (string) $parts['scheme'] ), wp_allowed_protocols(), true ) ) {
+		$scheme = strtolower( (string) $parts['scheme'] );
+		if ( ! in_array( $scheme, wp_allowed_protocols(), true ) ) {
 			return false;
 		}
 
-		// A web address needs a site name (https:// alone goes nowhere); mailto: and tel: need what follows them.
-		return in_array( strtolower( (string) $parts['scheme'] ), array( 'http', 'https', 'ftp', 'ftps', 'sftp' ), true ) ? '' !== (string) ( $parts['host'] ?? '' ) : '' !== (string) ( $parts['path'] ?? '' );
+		// A site name, when there is one, is made of letters, numbers, dots and dashes (or is an IPv6 address in brackets).
+		$host = (string) ( $parts['host'] ?? '' );
+		if ( '' !== $host && 1 !== preg_match( '/^([\p{L}\p{N}.-]+|\[[0-9a-fA-F:.]+\])$/u', $host ) ) {
+			return false;
+		}
+
+		// A web address needs a site name (https:// alone goes nowhere); any other kind (mailto:, tel:, webcal://) needs a site name or something after it.
+		return in_array( $scheme, array( 'http', 'https', 'ftp', 'ftps', 'sftp' ), true ) ? '' !== $host : '' !== $host . (string) ( $parts['path'] ?? '' );
 	}
 
 	/**
@@ -586,6 +662,15 @@ final class SL_ESF_Blocks {
 	 * @return string The part's content.
 	 */
 	private static function shown_part( WP_Post $post ): string {
+		// Inside the loop WordPress has already split this page, filters and all: use the part it chose.
+		$current = $GLOBALS['post'] ?? null;
+		$chosen  = $GLOBALS['pages'] ?? null;
+		if ( $current instanceof WP_Post && $current->ID === $post->ID && is_array( $chosen ) && $chosen ) {
+			$chosen = array_values( $chosen );
+
+			return (string) $chosen[ max( 1, min( count( $chosen ), (int) ( $GLOBALS['page'] ?? 1 ) ) ) - 1 ];
+		}
+
 		$content = (string) $post->post_content;
 		$pages   = array( $content );
 		if ( false !== strpos( $content, '<!--nextpage-->' ) ) {
