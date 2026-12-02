@@ -164,6 +164,24 @@ test.describe.serial('Social Responsibility page', () => {
       await admin.page.waitForFunction(() => { const i = document.querySelector('.hiraste-sr-photo__image'); return i && i.complete; });
       expect(await admin.page.locator('.hiraste-sr-photo__image').evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
 
+      // A page saved on another domain, under another plugins folder, or before the plugin folder was renamed still
+      // finds its bundled pictures here: the address is worked out when the page is shown, never kept from the old site.
+      for (const old of [
+        'https://old-site.example/wp-content/plugins/blueworx_hiraste_enhancements/assets/images/social-responsibility/wide.jpg',
+        'http://old-site.example:8080/custom-plugins/Blueworx_Hiraste_Enhancements/assets/images/social-responsibility/wide.jpg',
+        '//old-site.example/wp-content/mu/blueworx_hiraste_enhancements/assets/images/social-responsibility/wide.jpg',
+        '/old-folder/blueworx_hiraste_enhancements/assets/images/social-responsibility/wide.jpg',
+      ]) {
+        const moved = await make(`<!-- wp:hiraste/section-photo {"imageUrl":"${old}","imageAlt":"A lodge by a lake"} /-->`);
+        ids.push(moved);
+        await admin.page.goto(`/?page_id=${moved}&preview=true`, { waitUntil: 'load' });
+        const movedSrc = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
+        expect(movedSrc, old).toContain(new URL(baseURL).host);
+        expect(movedSrc, old).toMatch(/\/assets\/images\/social-responsibility\/wide\.jpg$/);
+        await admin.page.waitForFunction(() => { const i = document.querySelector('.hiraste-sr-photo__image'); return i && i.complete; });
+        expect(await admin.page.locator('.hiraste-sr-photo__image').evaluate((i) => i.naturalWidth), old).toBeGreaterThan(0);
+      }
+
       // Somebody else's picture in a similarly named folder is left exactly as it is.
       const external = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/other.jpg","imageAlt":"Elsewhere"} /-->');
       ids.push(external);

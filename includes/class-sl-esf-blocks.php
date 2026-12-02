@@ -200,22 +200,25 @@ final class SL_ESF_Blocks {
 
 		return false;
 	}
+	/**
+	 * Option that remembers the folder names this plugin has been installed under on this site.
+	 */
+	const FOLDERS_OPTION = 'sl_esf_plugin_folders';
 
 	/**
-	 * A picture address as the page should load it: a full or site address is used as it is, and a path
-	 * (as the starting layout saves) is read from this plugin's images folder, so the page follows the
-	 * plugin wherever the site lives.
+	 * A picture address as the page should load it. A path (as the starting layout saves it) is read from this
+	 * plugin's images folder. So is a full address an earlier build saved into one of the plugin's own pictures:
+	 * whichever domain, plugins folder or plugin folder name it was saved under, it is worked out again here, so
+	 * the page follows the plugin wherever it now lives. Any other full address is used as it is.
 	 *
 	 * @param mixed $value Attribute value.
 	 * @return string
 	 */
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
-		// A page saved by an earlier build holds a full address into the plugin's pictures (wherever the plugins
-		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures, in a plugin
-		// folder on this site, are repaired: never somebody else's picture that happens to share a filename.
-		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) && self::is_plugin_address( $url ) ) {
-			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
+		$own = self::bundled_picture( $url );
+		if ( '' !== $own ) {
+			return SL_ESF_PLUGIN_URL . 'assets/images/' . $own;
 		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
 			return $url;
@@ -225,40 +228,52 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * The start of every address in this site's plugins folder, with no http or https (a site that has moved to
-	 * https still owns its old http addresses). A picture is the plugin's own only when it sits in a plugin
-	 * folder here: an unrelated picture on the same site, or anywhere else, is never repaired.
+	 * The path inside the images folder (for example social-responsibility/hero.jpg) when an address points at one
+	 * of this plugin's own bundled pictures, in a folder this plugin goes by, on any site or plugins folder;
+	 * otherwise an empty string. Somebody else's picture that only shares a filename is never matched: the folder
+	 * must be ours and the filename one we ship, exactly.
 	 *
+	 * @param string $url Saved address.
 	 * @return string
 	 */
-	public static function plugins_base(): string {
-		return preg_replace( '#^https?:#i', '', trailingslashit( plugins_url() ) );
+	public static function bundled_picture( string $url ): string {
+		if ( ! preg_match( '#^(?:(?:https?:)?//[^/]+)?/(?:[^?\#]*/)?([^/?\#]+)/assets/images/(social-responsibility/[^/?\#]+)$#i', $url, $found ) ) {
+			return '';
+		}
+		// The folder is matched without regard to capitals; the picture's own filename must match exactly.
+		if ( ! in_array( strtolower( $found[1] ), self::plugin_folders(), true ) || ! in_array( $found[2], self::BUNDLED_IMAGES, true ) ) {
+			return '';
+		}
+
+		return $found[2];
 	}
 
 	/**
-	 * The folder names this plugin goes by: the one it is in now and the one it is released under. A picture
-	 * in any other plugin's folder is that plugin's, even when its path and filename match one of ours.
+	 * The folder names this plugin goes by: the one it is in now, the one it is released under, and any it has
+	 * been in before on this site. A picture in any other plugin's folder is that plugin's, even when its path
+	 * and filename match one of ours.
 	 *
 	 * @return string[]
 	 */
 	public static function plugin_folders(): array {
-		return array_values( array_unique( array( strtolower( basename( untrailingslashit( SL_ESF_PLUGIN_DIR ) ) ), 'blueworx_hiraste_enhancements' ) ) );
+		$now  = strtolower( basename( untrailingslashit( SL_ESF_PLUGIN_DIR ) ) );
+		$past = get_option( self::FOLDERS_OPTION, array() );
+		$past = is_array( $past ) ? array_map( 'strval', $past ) : array();
+
+		return array_values( array_unique( array_merge( array( $now, 'blueworx_hiraste_enhancements' ), $past ) ) );
 	}
 
 	/**
-	 * Whether an address is inside this plugin's folder on this site (the folder it is in now, or the one it is
-	 * released under), however the site's address has changed from http to https since.
-	 *
-	 * @param string $url Full address.
-	 * @return bool
+	 * Remembers this plugin's folder name, so pages saved under it still find their pictures if it is renamed.
 	 */
-	private static function is_plugin_address( string $url ): bool {
-		$base = self::plugins_base();
-		$rest = preg_replace( '#^https?:#i', '', $url );
-
-		return 0 === stripos( $rest, $base )
-			&& 1 === preg_match( '#^([^/]+)/assets/images/#', substr( $rest, strlen( $base ) ), $folder )
-			&& in_array( strtolower( $folder[1] ), self::plugin_folders(), true );
+	public static function remember_folder(): void {
+		$now  = strtolower( basename( untrailingslashit( SL_ESF_PLUGIN_DIR ) ) );
+		$past = get_option( self::FOLDERS_OPTION, array() );
+		$past = is_array( $past ) ? $past : array();
+		if ( ! in_array( $now, $past, true ) ) {
+			$past[] = $now;
+			update_option( self::FOLDERS_OPTION, array_slice( $past, -10 ) );
+		}
 	}
 
 	/**
@@ -267,6 +282,8 @@ final class SL_ESF_Blocks {
 	public function register(): void {
 		$url = SL_ESF_PLUGIN_URL . 'blocks/';
 		$ver = SL_ESF_VERSION;
+
+		self::remember_folder();
 
 		wp_register_style(
 			'sl-esf-fonts',
@@ -292,7 +309,6 @@ final class SL_ESF_Blocks {
 				array(
 					'imagesUrl'  => SL_ESF_PLUGIN_URL . 'assets/images/',
 					'bundled'    => self::BUNDLED_IMAGES,
-					'pluginsUrl' => self::plugins_base(),
 					'folders'    => self::plugin_folders(),
 				)
 			) . ';',

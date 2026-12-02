@@ -16,19 +16,16 @@
 	var D = 'blueworx-hiraste-enhancements';
 
 	// A picture kept as a path inside the plugin's images folder (as the starting layout saves it) shows from
-	// there; a picture chosen from the media library is already a full address.
+	// there; so does a full address into one of the plugin's own pictures saved under another domain, plugins
+	// folder or plugin folder name, exactly as the page works it out. A picture chosen from the media library, or
+	// from anywhere else, is already a full address and is left alone.
 	function imageSrc( u ) {
 		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
-		// A full address into the plugin's pictures, saved in another plugin folder on this site, is read from here
-		// instead. A picture on any other site is somebody else's and is left alone.
-		var plugins = ( window.slEsfBlocks && window.slEsfBlocks.pluginsUrl ) || '';
 		var folders = ( window.slEsfBlocks && window.slEsfBlocks.folders ) || [];
-		var rest = u.replace( /^https?:/i, '' );
-		// The folder is matched without regard to capitals; the picture's own filename must match exactly, as it does on the page.
-		var tail = plugins && rest.toLowerCase().indexOf( plugins.toLowerCase() ) === 0 ? rest.slice( plugins.length ) : '';
-		var old = /^([^\/]+)\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( tail );
 		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
-		if ( old && base && folders.indexOf( old[ 1 ].toLowerCase() ) !== -1 && bundled.indexOf( old[ 2 ] ) !== -1 ) { return base + old[ 2 ]; }
+		// The folder is matched without regard to capitals; the picture's own filename must match exactly, as it does on the page.
+		var own = /^(?:(?:https?:)?\/\/[^\/]+)?\/(?:[^?#]*\/)?([^\/?#]+)\/assets\/images\/(social-responsibility\/[^\/?#]+)$/i.exec( u );
+		if ( own && base && folders.indexOf( own[ 1 ].toLowerCase() ) !== -1 && bundled.indexOf( own[ 2 ] ) !== -1 ) { return base + own[ 2 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
 
