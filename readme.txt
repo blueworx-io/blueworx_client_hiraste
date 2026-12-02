@@ -29,7 +29,7 @@ Current enhancements include:
 * Unit popup that loads the clicked unit's Elementor template.
 * Read more toggle for long text blocks.
 * Ad-free property map on search results and property pages.
-* Locked Social Responsibility page layout built from section blocks.
+* Locked Social Responsibility page layout built from section blocks (with Destinations and Collections cards).
 * One-off fill-in of each unit's Property field from its property.
 * Active Enhancements admin information page.
 * Automatic updates from GitHub releases.
@@ -43,7 +43,7 @@ Current enhancements include:
 == Changelog ==
 
 = 0.12.0 =
-* New locked Social Responsibility page layout. Add a new page from "Social Responsibility page" in the pattern inserter (or open a new page with ?hiraste_layout=social-responsibility). Hirasté can change the words, images and links, but cannot add, move or remove sections. The wording at the end of the "Looking ahead" section is still to come.
+* New locked Social Responsibility page layout. Add a new page from "Social Responsibility page" in the pattern inserter (or open a new page with ?hiraste_layout=social-responsibility). Hirasté can change the words, images and links, but cannot add, move or remove sections.
 
 = 0.11.0 =
 * The name box and destination dropdown are now one "Where would you like to go?" box. After 3 letters it lists matching destinations and properties; picking one goes straight to its page. Pressing Search shows properties whose name matches plus every property in a matching destination.

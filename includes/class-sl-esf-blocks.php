@@ -21,14 +21,14 @@ final class SL_ESF_Blocks {
 	 *
 	 * @var string[]
 	 */
-	const SECTIONS = array( 'section-hero', 'section-intro', 'section-photo', 'section-feature' );
+	const SECTIONS = array( 'section-hero', 'section-intro', 'section-photo', 'section-feature', 'section-cards' );
 
 	/**
 	 * Where the brand typefaces come from (Google Fonts; there are no local font files).
 	 *
 	 * @var string
 	 */
-	const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Nunito+Sans:wght@400;700&display=swap';
+	const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Nunito+Sans:wght@400;700&family=Square+Peg&display=swap';
 
 	/**
 	 * Hooks registration.

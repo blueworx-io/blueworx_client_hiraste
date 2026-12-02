@@ -89,11 +89,16 @@ test.describe.serial('Social Responsibility page', () => {
     await expect(p.getByText('The best places to visit are also the places worth looking after.')).toBeVisible();
     await expect(p.locator('.hiraste-sr-feature__list li')).toHaveCount(9);
     // One orange line before every section except the hero.
-    await expect(p.locator('.hiraste-sr__line')).toHaveCount(6);
-    // Every picture has a description.
+    await expect(p.locator('.hiraste-sr__line')).toHaveCount(7);
+    // Every content picture has a description; the two card pictures are decoration, named by their link.
     const imgs = await p.locator('.hiraste-sr img').evaluateAll((list) => list.map((i) => i.getAttribute('alt')));
-    expect(imgs).toHaveLength(5);
-    imgs.forEach((alt) => expect(alt && alt.length).toBeGreaterThan(5));
+    expect(imgs).toHaveLength(7);
+    imgs.slice(0, 5).forEach((alt) => expect(alt && alt.length).toBeGreaterThan(5));
+    // Looking ahead: four paragraphs, then the sign-off, then the two cards (whole card is the link).
+    await expect(p.locator('.hiraste-sr-intro').last().locator('.hiraste-sr-intro__text p')).toHaveCount(4);
+    await expect(p.locator('.hiraste-sr__signoff')).toHaveText('Emma and the Hirasté Team xx');
+    await expect(p.getByRole('link', { name: 'Destinations' })).toHaveAttribute('href', '/destinations/');
+    await expect(p.getByRole('link', { name: 'Collections' })).toHaveAttribute('href', '/collections/');
   });
 
   test('matches the design at desktop 1440', async () => {
@@ -120,6 +125,20 @@ test.describe.serial('Social Responsibility page', () => {
     expect(await css('.hiraste-sr__line', 'height')).toBe('160px');
     expect(await css('.hiraste-sr__line', 'backgroundColor')).toBe('rgb(231, 163, 73)');
     expect(await css('.hiraste-sr-feature--band .hiraste-sr-feature__band', 'backgroundColor')).toBe('rgb(250, 236, 220)');
+
+    expect(await css('.hiraste-sr__signoff', 'fontSize')).toBe('60px');
+    expect(await css('.hiraste-sr__signoff', 'letterSpacing')).toBe('-2.4px');
+    expect(await css('.hiraste-sr__signoff', 'color')).toBe('rgb(37, 90, 107)');
+    expect(await css('.hiraste-sr-cards__label', 'fontSize')).toBe('32px');
+    expect(await css('.hiraste-sr-cards__label', 'letterSpacing')).toBe('-1.28px');
+    expect(await css('.hiraste-sr-cards__label', 'color')).toBe('rgb(228, 158, 72)');
+    expect(await css('.hiraste-sr-cards__band', 'backgroundColor')).toBe('rgb(250, 236, 220)');
+    expect(Math.round((await p.locator('.hiraste-sr-cards__band').boundingBox()).height)).toBeGreaterThanOrEqual(720);
+    const cardBoxes = await p.locator('.hiraste-sr-cards__card').evaluateAll((list) => list.map((a) => { const r = a.getBoundingClientRect(); const ph = a.querySelector('.hiraste-sr-cards__photo').getBoundingClientRect(); const lb = a.querySelector('.hiraste-sr-cards__label').getBoundingClientRect(); return { x: r.x, w: r.width, photoH: ph.height, gapToLabel: lb.top - ph.bottom }; }));
+    expect(cardBoxes.map((b) => Math.round(b.w))).toEqual([620, 620]);
+    expect(cardBoxes.map((b) => Math.round(b.photoH))).toEqual([322, 322]);
+    expect(Math.round(cardBoxes[1].x - cardBoxes[0].x - cardBoxes[0].w)).toBe(40);
+    expect(Math.round(cardBoxes[0].gapToLabel)).toBe(24);
 
     const wide = await p.locator('.hiraste-sr-photo__image').boundingBox();
     expect(Math.round(wide.width)).toBe(1280);
@@ -170,6 +189,11 @@ test.describe.serial('Social Responsibility page', () => {
         // One column: one above the other, both the full width of the content.
         expect(Math.abs(photo.x - text.x)).toBeLessThan(2);
         expect(photo.y + photo.height <= text.y + 1 || text.y + text.height <= photo.y + 1).toBe(true);
+      }
+      if (width < 600) {
+        const cards = await p.locator('.hiraste-sr-cards__card').evaluateAll((list) => list.map((a) => a.getBoundingClientRect().toJSON()));
+        expect(cards[1].y).toBeGreaterThanOrEqual(cards[0].y + cards[0].height - 1);
+        expect(Math.abs(cards[1].x - cards[0].x)).toBeLessThan(2);
       }
       const hero = await p.locator('.hiraste-sr-hero__title').evaluate((el) => getComputedStyle(el).fontSize);
       expect(parseFloat(hero)).toBeLessThan(72);

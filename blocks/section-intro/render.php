@@ -12,9 +12,10 @@ defined( 'ABSPATH' ) || exit;
 $sl_eyebrow    = SL_ESF_Blocks::text_value( $attributes['eyebrow'] ?? '' );
 $sl_heading    = SL_ESF_Blocks::text_value( $attributes['heading'] ?? '' );
 $sl_lead       = SL_ESF_Blocks::text_value( $attributes['lead'] ?? '' );
+$sl_signoff    = SL_ESF_Blocks::text_value( $attributes['signoff'] ?? '' );
 $sl_paragraphs = SL_ESF_Blocks::text_list( $attributes['paragraphs'] ?? array() );
 
-if ( '' === $sl_eyebrow . $sl_heading . $sl_lead && ! $sl_paragraphs ) {
+if ( '' === $sl_eyebrow . $sl_heading . $sl_lead . $sl_signoff && ! $sl_paragraphs ) {
 	return;
 }
 ?>
@@ -36,6 +37,9 @@ if ( '' === $sl_eyebrow . $sl_heading . $sl_lead && ! $sl_paragraphs ) {
 					<p class="hiraste-sr__lead"><?php echo SL_ESF_Blocks::inline_html( $sl_lead ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></p>
 				<?php endif; ?>
 			</div>
+		<?php endif; ?>
+		<?php if ( '' !== $sl_signoff ) : ?>
+			<p class="hiraste-sr__signoff"><?php echo esc_html( $sl_signoff ); ?></p>
 		<?php endif; ?>
 	</div>
 </section>

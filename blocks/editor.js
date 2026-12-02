@@ -69,11 +69,9 @@
 	}
 
 	// Picks an image from the media library. Reports imageId, imageUrl and imageAlt; a newly chosen image
-	// brings its own description, never the old image's.
-	function imageControl( a, set ) {
-		return el(
-			c.PanelBody,
-			{ title: __( 'Image', D ), initialOpen: false, key: 'image' },
+	// brings its own description, never the old image's. Returns the fields; imageControl() puts them in a panel.
+	function imageFields( a, set ) {
+		return [
 			el( be.MediaUploadCheck, null,
 				el( be.MediaUpload, {
 					allowedTypes: [ 'image' ],
@@ -91,7 +89,11 @@
 				value: a.imageAlt || '',
 				onChange: function ( v ) { set( { imageAlt: v } ); },
 			} )
-		);
+		];
+	}
+
+	function imageControl( a, set ) {
+		return el.apply( null, [ c.PanelBody, { title: __( 'Image', D ), initialOpen: false, key: 'image' } ].concat( imageFields( a, set ) ) );
 	}
 
 	// A panel of plain text boxes, each bound to one attribute: [ { key, label, multiline } ].
@@ -155,6 +157,7 @@
 				{ key: 'eyebrow', label: __( 'Label', D ) },
 				{ key: 'heading', label: __( 'Heading', D ), multiline: true },
 				{ key: 'lead', label: __( 'Bold closing line', D ), multiline: true },
+				{ key: 'signoff', label: __( 'Sign-off (handwritten, optional)', D ) },
 			] ),
 			paragraphs( a, set ),
 		];
@@ -185,5 +188,32 @@
 			} ),
 			imageControl( a, set ),
 		];
+	} );
+
+	// The two photo cards: each one's words, address and picture. The cards themselves are fixed.
+	serverBlock( 'hiraste/section-cards', function ( a, set ) {
+		var cards = Array.isArray( a.cards ) ? a.cards : [];
+		function change( i, patch ) {
+			set( { cards: cards.map( function ( card, n ) { return n === i ? Object.assign( {}, card, patch ) : card; } ) } );
+		}
+		return cards.map( function ( card, i ) {
+			return el.apply( null, [
+				c.PanelBody,
+				{ title: __( 'Card', D ) + ' ' + ( i + 1 ) + ( card.label ? ': ' + card.label : '' ), initialOpen: 0 === i, key: i },
+				el( c.TextControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Words under the photo', D ),
+					value: text( card.label ),
+					onChange: function ( v ) { change( i, { label: v } ); },
+				} ),
+				el( c.TextControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Link address', D ),
+					type: 'url',
+					value: text( card.url ),
+					onChange: function ( v ) { change( i, { url: v } ); },
+				} ),
+			].concat( imageFields( card, function ( patch ) { change( i, patch ); } ) ) );
+		} );
 	} );
 }() );

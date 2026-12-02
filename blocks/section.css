@@ -212,3 +212,89 @@ body:has(.hiraste-sr) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* Sign-off under the closing words. */
+.hiraste-sr .hiraste-sr__signoff {
+	margin: var(--space-3) 0 0;
+	color: var(--color-text);
+	font-family: var(--font-script);
+	font-size: var(--text-signoff);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: var(--letter-spacing-signoff);
+	text-align: center;
+}
+
+/* Two photo cards on the sand band. The whole card is the link. */
+.hiraste-sr-cards__band {
+	display: flex;
+	align-items: center;
+	min-height: var(--cards-band-height);
+	background: var(--color-surface);
+}
+
+.hiraste-sr-cards__band .hiraste-sr__inner {
+	padding-bottom: var(--space-6);
+}
+
+.hiraste-sr-cards__list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--card-gap);
+	max-width: 1280px;
+	margin: 0 auto;
+	padding: 0;
+	list-style: none;
+}
+
+.hiraste-sr .hiraste-sr-cards__card {
+	display: block;
+	text-decoration: none;
+}
+
+.hiraste-sr-cards__photo {
+	display: block;
+	width: 100%;
+	height: var(--card-photo-height);
+	overflow: hidden;
+}
+
+.hiraste-sr-cards__photo img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.hiraste-sr-cards__label {
+	display: block;
+	margin-top: var(--space-3);
+	color: var(--color-heading);
+	font-family: var(--font-heading);
+	font-size: var(--text-card-label);
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-card);
+	text-align: center;
+}
+
+.hiraste-sr .hiraste-sr-cards__card:hover .hiraste-sr-cards__label,
+.hiraste-sr .hiraste-sr-cards__card:focus-visible .hiraste-sr-cards__label {
+	text-decoration: underline;
+}
+
+.hiraste-sr .hiraste-sr-cards__card:focus-visible {
+	outline: 2px solid var(--color-text);
+	outline-offset: 4px;
+}
+
+/* Cards stack on a phone. */
+@media (width <= 599px) {
+	.hiraste-sr-cards__band {
+		min-height: 0;
+	}
+
+	.hiraste-sr-cards__list {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

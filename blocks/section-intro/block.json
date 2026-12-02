@@ -12,7 +12,8 @@
 		"eyebrow": { "type": "string", "default": "" },
 		"heading": { "type": "string", "default": "" },
 		"paragraphs": { "type": "array", "items": { "type": "string" }, "default": [] },
-		"lead": { "type": "string", "default": "" }
+		"lead": { "type": "string", "default": "" },
+		"signoff": { "type": "string", "default": "" }
 	},
 	"supports": {
 		"html": false,

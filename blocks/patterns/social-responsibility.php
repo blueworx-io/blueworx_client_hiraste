@@ -3,9 +3,6 @@
  * The Social Responsibility page: every section, with the wording and sizes from the approved design
  * (Figma file OWDHiiWviwy7Bx4MsV6kLz, page "5.10 · Social Responsibility", node 8:5366).
  *
- * The last section ("Looking ahead") holds only the words that were in the written-out design; the rest
- * of its text, and the Destinations / Collections row, are still to come.
- *
  * @package BlueWorx_Hiraste
  */
 
@@ -108,7 +105,30 @@ return SL_ESF_Blocks::block_markup(
 		'eyebrow'    => 'Looking ahead',
 		'heading'    => 'Hirasté is still growing, and we see that as an opportunity.',
 		'paragraphs' => array(
-			'As our community of properties and guests expands, so does our potential to make a difference.',
+			'As our community of properties and guests expands, so does our potential to make a difference. We want to use our platform to share good ideas, celebrate businesses doing things differently and make it easier for guests to make more considered choices about where they stay.',
+			'Over time, we\'d love to do more: find new ways to support independent businesses, encourage more responsible practices across our community and make thoughtful travel choices a more natural part of the experience.',
+			'We don\'t have all the answers, and we\'re not going to pretend we do. But we can make thoughtful decisions, be honest about where we are and keep looking for ways to do better.',
+			'Because we believe the best stays leave you with wonderful memories. And we\'d like them to leave something positive behind, too.',
+		),
+		'signoff'    => 'Emma and the Hirasté Team xx',
+	)
+) . "\n\n" . SL_ESF_Blocks::block_markup(
+	'hiraste/section-cards',
+	array(
+		'cards' => array(
+			array(
+				'label'    => 'Destinations',
+				'url'      => '/destinations/',
+				'imageUrl' => $sl_images . 'destinations.jpg',
+				// The label already names the link, so the picture is decoration.
+				'imageAlt' => '',
+			),
+			array(
+				'label'    => 'Collections',
+				'url'      => '/collections/',
+				'imageUrl' => $sl_images . 'collections.jpg',
+				'imageAlt' => '',
+			),
 		),
 	)
 );

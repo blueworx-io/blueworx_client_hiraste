@@ -17,12 +17,15 @@
 
 	--font-heading: "Merriweather", Georgia, "Times New Roman", serif;
 	--font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--font-script: "Square Peg", "Brush Script MT", cursive;
 
 	--text-body: 16px;
 	--text-lead: 20px;
 	--text-subheading: 36px;
 	--text-eyebrow: 48px;
 	--text-hero: 72px;
+	--text-signoff: 60px;
+	--text-card-label: 32px;
 }
 
 @media (width <= 899px) {
@@ -30,6 +33,8 @@
 		--text-subheading: 30px;
 		--text-eyebrow: 38px;
 		--text-hero: 56px;
+		--text-signoff: 52px;
+		--text-card-label: 28px;
 	}
 }
 
@@ -39,5 +44,7 @@
 		--text-subheading: 26px;
 		--text-eyebrow: 28px;
 		--text-hero: 38px;
+		--text-signoff: 44px;
+		--text-card-label: 24px;
 	}
 }
