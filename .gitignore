@@ -2,3 +2,4 @@ node_modules/
 .wp-test/
 test-results/
 playwright-report/
+playwright-report.json

@@ -1,0 +1,1 @@
+- Faster search results, archives and related items (0.12.0): matching by guests and units reads its data in bulk, map lookups run in the background and never hold a page up, each template is looked up once per page, and a template can no longer render itself.

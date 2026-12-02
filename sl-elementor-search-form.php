@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.12.1
+ * Version: 0.13.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.12.1' );
+define( 'SL_ESF_VERSION', '0.13.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -56,6 +56,7 @@ final class SL_ESF_Plugin {
 	}
 
 	public function init() {
+		require_once SL_ESF_PLUGIN_DIR . 'includes/sl-esf-template-helpers.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-favourites.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-count.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-popup.php';
@@ -110,6 +111,12 @@ final class SL_ESF_Plugin {
 	}
 
 	private function get_property_admin_caps() {
+		// Asked on every capability check, which Elementor's editor makes thousands of times.
+		static $caps_cache = null;
+		if ( $caps_cache !== null ) {
+			return $caps_cache;
+		}
+
 		$cap_names = [
 			'edit_posts',
 			'edit_others_posts',
@@ -149,7 +156,14 @@ final class SL_ESF_Plugin {
 			'create_properties',
 		] );
 
-		return array_values( array_unique( array_filter( array_map( 'sanitize_key', $caps ) ) ) );
+		$caps = array_values( array_unique( array_filter( array_map( 'sanitize_key', $caps ) ) ) );
+
+		// Only remember the list once the property post type exists, so an early call cannot freeze a short one.
+		if ( $post_type ) {
+			$caps_cache = $caps;
+		}
+
+		return $caps;
 	}
 
 	public function enqueue_term_order_admin_assets( $hook_suffix ) {
@@ -596,8 +610,10 @@ function sl_esf_get_property_unit_ids( $property_id ) {
 	return array_values( array_filter( array_map( 'intval', $unit_ids ) ) );
 }
 
-function sl_esf_property_matches_unit_filters( $property_id, $requirements, $min_units, $guests ) {
-	$unit_ids = sl_esf_get_property_unit_ids( $property_id );
+function sl_esf_property_matches_unit_filters( $property_id, $requirements, $min_units, $guests, $unit_ids = null ) {
+	if ( $unit_ids === null ) {
+		$unit_ids = sl_esf_get_property_unit_ids( $property_id );
+	}
 
 	if ( $min_units && count( $unit_ids ) < $min_units ) {
 		return false;
@@ -742,10 +758,32 @@ function sl_esf_find_matching_property_ids( $requirements, $min_units, $guests )
 		'update_post_term_cache' => false,
 	]);
 
+	// Read every property's meta in one query, then every unit's in one more. Reading them
+	// one by one is a query per property plus two per unit, which is what made this slow.
+	update_meta_cache( 'post', $property_ids );
+
+	$min_units = absint( $min_units );
+	$units_by_property = [];
+	$all_unit_ids = [];
+	foreach ( $property_ids as $property_id ) {
+		$unit_ids = sl_esf_get_property_unit_ids( $property_id );
+		$units_by_property[ $property_id ] = $unit_ids;
+
+		// Properties with too few units are rejected without reading their units.
+		if ( $min_units && count( $unit_ids ) < $min_units ) {
+			continue;
+		}
+
+		foreach ( $unit_ids as $unit_id ) {
+			$all_unit_ids[ $unit_id ] = true;
+		}
+	}
+	update_meta_cache( 'post', array_keys( $all_unit_ids ) );
+
 	$matching_ids = [];
 
 	foreach ( $property_ids as $property_id ) {
-		if ( sl_esf_property_matches_unit_filters( $property_id, $requirements, $min_units, $guests ) ) {
+		if ( sl_esf_property_matches_unit_filters( $property_id, $requirements, $min_units, $guests, $units_by_property[ $property_id ] ) ) {
 			$matching_ids[] = intval( $property_id );
 		}
 	}
