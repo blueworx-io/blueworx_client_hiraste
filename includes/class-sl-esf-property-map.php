@@ -198,6 +198,10 @@ final class SL_ESF_Property_Map {
 			}
 
 			if ( ! $allow_remote ) {
+				// This page has no map yet, so page caches must not keep it once the lookup has run.
+				if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+					define( 'DONOTCACHEPAGE', true );
+				}
 				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
 					wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] );
 				}
@@ -227,7 +231,13 @@ final class SL_ESF_Property_Map {
 	public static function resolve_in_background( $post_id ) {
 		$post_id = absint( $post_id );
 		if ( $post_id && get_post_type( $post_id ) === 'property' ) {
-			self::find_from_google_link( $post_id, true );
+			$found = self::find_from_google_link( $post_id, true );
+
+			if ( $found ) {
+				// Lets page caches drop the pages that were saved without this map.
+				clean_post_cache( $post_id );
+				do_action( 'sl_esf_map_location_found', $post_id );
+			}
 		}
 	}
 

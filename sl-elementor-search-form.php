@@ -752,13 +752,23 @@ function sl_esf_find_matching_property_ids( $requirements, $min_units, $guests )
 	// one by one is a query per property plus two per unit, which is what made this slow.
 	update_meta_cache( 'post', $property_ids );
 
+	$min_units = absint( $min_units );
 	$units_by_property = [];
 	$all_unit_ids = [];
 	foreach ( $property_ids as $property_id ) {
-		$units_by_property[ $property_id ] = sl_esf_get_property_unit_ids( $property_id );
-		$all_unit_ids = array_merge( $all_unit_ids, $units_by_property[ $property_id ] );
+		$unit_ids = sl_esf_get_property_unit_ids( $property_id );
+		$units_by_property[ $property_id ] = $unit_ids;
+
+		// Properties with too few units are rejected without reading their units.
+		if ( $min_units && count( $unit_ids ) < $min_units ) {
+			continue;
+		}
+
+		foreach ( $unit_ids as $unit_id ) {
+			$all_unit_ids[ $unit_id ] = true;
+		}
 	}
-	update_meta_cache( 'post', array_values( array_unique( $all_unit_ids ) ) );
+	update_meta_cache( 'post', array_keys( $all_unit_ids ) );
 
 	$matching_ids = [];
 
