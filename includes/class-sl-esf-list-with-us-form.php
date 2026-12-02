@@ -54,7 +54,7 @@ final class SL_ESF_List_With_Us_Form {
 	}
 
 	/**
-	 * The form's ID, or 0 when there is none (SureForms is off, or the form has not been made or has been deleted).
+	 * The form's ID, or 0 when there is none to show (the form has not been made, or is not published).
 	 *
 	 * @return int
 	 */
@@ -75,45 +75,108 @@ final class SL_ESF_List_With_Us_Form {
 			return 0;
 		}
 
-		$existing = self::form_id();
-		if ( $existing > 0 ) {
-			return $existing;
-		}
-
-		// A form this plugin made before the option was lost (a restored site, say) is found again, not doubled.
-		$found = get_posts(
-			array(
-				'post_type'      => self::POST_TYPE,
-				'post_status'    => array( 'publish', 'draft', 'private' ),
-				'meta_key'       => '_sl_esf_list_with_us_form', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One lookup, on an administrator's request, only when the form is missing.
-				'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'posts_per_page' => 1,
-				'fields'         => 'ids',
-			)
-		);
-		if ( $found ) {
-			update_option( self::OPTION, (int) $found[0], false );
-
+		// Made once. A form that was made, whatever has happened to it since (unpublished, in the Trash), is never
+		// made again: what an administrator did to it stands.
+		if ( self::was_made() ) {
 			return self::form_id();
 		}
 
-		$id = wp_insert_post(
-			array(
-				'post_type'    => self::POST_TYPE,
-				'post_status'  => 'publish',
-				'post_title'   => 'List With Us enquiry',
-				'post_content' => self::fields(),
-				'meta_input'   => self::settings(),
-			),
-			true
-		);
-		if ( is_wp_error( $id ) || ! $id ) {
+		// Several dashboard requests can arrive together: only one makes the form.
+		if ( ! self::take_lock() ) {
 			return 0;
 		}
 
-		update_option( self::OPTION, (int) $id, false );
+		try {
+			// Another request may have made it while this one waited.
+			if ( self::was_made() ) {
+				return self::form_id();
+			}
 
-		return (int) $id;
+			// A form this plugin made before the option was lost (a restored site, say) is found again, not doubled.
+			$found = get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ),
+					'meta_key'       => '_sl_esf_list_with_us_form', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One lookup, on an administrator's request, only until the form has been made.
+					'meta_value'     => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+				)
+			);
+			if ( $found ) {
+				update_option( self::OPTION, (int) $found[0], false );
+
+				return self::form_id();
+			}
+
+			$id = wp_insert_post(
+				array(
+					'post_type'    => self::POST_TYPE,
+					'post_status'  => 'publish',
+					'post_title'   => 'List With Us enquiry',
+					'post_content' => self::fields(),
+					'meta_input'   => self::settings(),
+				),
+				true
+			);
+			if ( is_wp_error( $id ) || ! $id ) {
+				return 0;
+			}
+
+			update_option( self::OPTION, (int) $id, false );
+
+			return (int) $id;
+		} finally {
+			self::release_lock();
+		}
+	}
+
+	/**
+	 * Whether the form has been made: its ID is remembered and the post is still there, in any state (the Trash
+	 * included).
+	 *
+	 * @return bool
+	 */
+	private static function was_made(): bool {
+		$id = (int) get_option( self::OPTION, 0 );
+
+		return $id > 0 && self::POST_TYPE === get_post_type( $id );
+	}
+
+	/**
+	 * Takes the "making the form" lock the way WordPress core takes its own update lock: a row that can only be
+	 * inserted once. A lock older than a minute is from a request that died, and is taken over.
+	 *
+	 * @return bool Whether this request has the lock.
+	 */
+	private static function take_lock(): bool {
+		global $wpdb;
+
+		$name = self::OPTION . '_lock';
+		$now  = time();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Same atomic insert core uses for its own locks.
+		$taken = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO `$wpdb->options` ( `option_name`, `option_value`, `autoload` ) VALUES ( %s, %s, 'no' ) /* LOCK */", $name, (string) $now ) );
+		if ( $taken ) {
+			return true;
+		}
+
+		wp_cache_delete( $name, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		$since = (int) get_option( $name, 0 );
+		if ( $since > 0 && $now - $since > MINUTE_IN_SECONDS ) {
+			update_option( $name, (string) $now, false );
+
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Gives the lock back.
+	 */
+	private static function release_lock(): void {
+		delete_option( self::OPTION . '_lock' );
 	}
 
 	/**

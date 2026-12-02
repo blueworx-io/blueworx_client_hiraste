@@ -128,6 +128,24 @@ final class SL_ESF_Blocks {
 			return ! array_key_exists( 'cards', $attrs ) || self::has_complete_card( $attrs['cards'] );
 		}
 
+		if ( 'hiraste/section-criteria' === $name ) {
+			foreach ( is_array( $attrs['items'] ?? null ) ? $attrs['items'] : array() as $item ) {
+				if ( is_array( $item ) && '' !== self::text_value( $item['title'] ?? '' ) . self::text_value( $item['body'] ?? '' ) ) {
+					return true;
+				}
+			}
+		}
+		if ( 'hiraste/section-form' === $name ) {
+			// The form alone is enough to draw the section.
+			$form = (int) ( $attrs['formId'] ?? 0 );
+			if ( $form > 0 && SL_ESF_List_With_Us_Form::POST_TYPE === get_post_type( $form ) && 'publish' === get_post_status( $form ) ) {
+				return SL_ESF_List_With_Us_Form::is_available();
+			}
+			if ( SL_ESF_List_With_Us_Form::is_available() && SL_ESF_List_With_Us_Form::form_id() > 0 ) {
+				return true;
+			}
+		}
+
 		$shown = array(
 			'hiraste/section-hero'    => array( 'title', 'imageUrl' ),
 			'hiraste/section-photo'   => array( 'imageUrl' ),

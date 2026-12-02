@@ -37,7 +37,7 @@ if ( '' === $sl_heading . $sl_intro . $sl_form ) {
 			<?php if ( '' !== $sl_form ) : ?>
 				<div class="hiraste-sr-form__form"><?php echo $sl_form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SureForms' own markup. ?></div>
 			<?php elseif ( current_user_can( 'edit_pages' ) ) : ?>
-				<p class="hiraste-sr-form__notice"><?php echo esc_html__( 'The enquiry form is not showing: switch on the SureForms plugin, then open any page in the dashboard to make the form.', 'blueworx-hiraste-enhancements' ); ?></p>
+				<p class="hiraste-sr-form__notice"><?php echo esc_html__( 'The enquiry form is not showing. Check that the SureForms plugin is switched on and that the "List With Us enquiry" form is published in SureForms.', 'blueworx-hiraste-enhancements' ); ?></p>
 			<?php endif; ?>
 		</div>
 	</div>
