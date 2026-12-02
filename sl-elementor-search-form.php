@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.13.0
+ * Version: 0.14.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.13.0' );
+define( 'SL_ESF_VERSION', '0.14.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -63,6 +63,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-read-more.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-property-backfill.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-map.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-list-with-us-form.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
@@ -70,6 +71,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Read_More();
 		new SL_ESF_Unit_Property_Backfill();
 		new SL_ESF_Property_Map();
+		new SL_ESF_List_With_Us_Form();
 		new SL_ESF_Blocks();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
@@ -366,6 +368,10 @@ final class SL_ESF_Plugin {
 			[
 				'title' => __( 'Property Map', 'blueworx-hiraste-enhancements' ),
 				'body'  => __( 'Shows an ad-free OpenStreetMap of each property, located from its Google Maps link. Opens under search results from "View on map"; add [property_map] to the property page.', 'blueworx-hiraste-enhancements' ),
+			],
+			[
+				'title' => __( 'List With Us Page Layout', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'A locked whole-page layout with the enquiry form (SureForms). Start a new page with ?hiraste_layout=list-with-us on the Add New page address. Words, images and links can be changed; the sections cannot be moved, added or removed. Enquiries are emailed to hello@hiraste.com and kept in SureForms Entries.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'Social Responsibility Page Layout', 'blueworx-hiraste-enhancements' ),

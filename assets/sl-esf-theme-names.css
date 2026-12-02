@@ -26,6 +26,9 @@
 	--text-hero: 72px;
 	--text-signoff: 60px;
 	--text-card-label: 32px;
+	--text-point-title: 26px;
+	--text-form-heading: 40px;
+	--text-button: 14px;
 }
 
 @media (width <= 899px) {
@@ -35,6 +38,7 @@
 		--text-hero: 56px;
 		--text-signoff: 52px;
 		--text-card-label: 28px;
+		--text-form-heading: 32px;
 	}
 }
 
@@ -46,5 +50,7 @@
 		--text-hero: 38px;
 		--text-signoff: 44px;
 		--text-card-label: 24px;
+		--text-point-title: 24px;
+		--text-form-heading: 28px;
 	}
 }

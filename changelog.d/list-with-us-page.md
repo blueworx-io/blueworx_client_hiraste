@@ -1,0 +1,2 @@
+### Added
+- New locked List With Us page layout and enquiry form (0.14.0). Start it from Pages > Add New with `?hiraste_layout=list-with-us` added to the address. Hirasté can change the words, images and links but not the layout. The enquiry form (eight fields, five required) is made in SureForms the first time an administrator opens the dashboard with SureForms on; entries are kept in SureForms and each one is emailed to hello@hiraste.com. Two new section blocks (three points, enquiry form) join the ones used by Social Responsibility.

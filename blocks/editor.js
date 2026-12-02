@@ -24,7 +24,7 @@
 		var folders = ( window.slEsfBlocks && window.slEsfBlocks.folders ) || [];
 		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
 		// The folder is matched without regard to capitals; the picture's own filename must match exactly, as it does on the page.
-		var own = /^(?:(?:https?:)?\/\/[^\/]+)?\/(?:[^?#]*\/)?([^\/?#]+)\/assets\/images\/(social-responsibility\/[^\/?#]+)$/i.exec( u );
+		var own = /^(?:(?:https?:)?\/\/[^\/]+)?\/(?:[^?#]*\/)?([^\/?#]+)\/assets\/images\/((?:social-responsibility|list-with-us)\/[^\/?#]+)$/i.exec( u );
 		if ( own && base && folders.indexOf( own[ 1 ].toLowerCase() ) !== -1 && bundled.indexOf( own[ 2 ] ) !== -1 ) { return base + own[ 2 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
@@ -229,5 +229,48 @@
 				} ),
 			].concat( imageFields( card, function ( patch ) { change( i, patch ); } ) ) );
 		} );
+	} );
+
+	// The three points: each one's title and words. The three points themselves are fixed.
+	serverBlock( 'hiraste/section-criteria', function ( a, set ) {
+		var items = Array.isArray( a.items ) ? a.items : [];
+		function change( i, patch ) {
+			set( { items: items.map( function ( item, n ) { return n === i ? Object.assign( {}, item, patch ) : item; } ) } );
+		}
+		return [
+			fieldsPanel( a, set, [
+				{ key: 'heading', label: __( 'Heading', D ), multiline: true },
+				{ key: 'closing', label: __( 'Closing line', D ), multiline: true },
+				{ key: 'signoff', label: __( 'Sign-off (handwritten, optional)', D ) },
+			] ),
+		].concat( items.map( function ( item, i ) {
+			return el(
+				c.PanelBody,
+				{ title: __( 'Point', D ) + ' ' + ( i + 1 ) + ( item.title ? ': ' + item.title : '' ), initialOpen: 0 === i, key: 'item' + i },
+				el( c.TextControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Title', D ),
+					value: text( item.title ),
+					onChange: function ( v ) { change( i, { title: v } ); },
+				} ),
+				el( c.TextareaControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Words', D ),
+					rows: 5,
+					value: text( item.body ),
+					onChange: function ( v ) { change( i, { body: v } ); },
+				} )
+			);
+		} ) );
+	} );
+
+	// The enquiry form's heading and the words above it. The form itself is a SureForms form.
+	serverBlock( 'hiraste/section-form', function ( a, set ) {
+		return [
+			fieldsPanel( a, set, [
+				{ key: 'heading', label: __( 'Heading', D ), multiline: true },
+				{ key: 'intro', label: __( 'Words above the form', D ), multiline: true },
+			] ),
+		];
 	} );
 }() );

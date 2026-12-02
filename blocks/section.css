@@ -305,3 +305,270 @@ body:has(.hiraste-sr) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/*
+ * List With Us: the three points, then the enquiry form box.
+ */
+
+/* Three open columns, no cards: a short orange bar, a title and some words, all centred. */
+.hiraste-sr-criteria__list {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--point-gap);
+	max-width: 1280px;
+	margin: 0 auto var(--space-5);
+	padding: 0;
+	list-style: none;
+	text-align: center;
+}
+
+.hiraste-sr-criteria__item {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hiraste-sr-criteria__bar {
+	display: block;
+	width: var(--bar-width);
+	height: var(--bar-height);
+	margin: 0 auto var(--space-3);
+	background: var(--color-heading);
+}
+
+.hiraste-sr .hiraste-sr-criteria__title {
+	margin: 0 0 var(--space-2);
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-point-title);
+	font-weight: 400;
+	line-height: 1.25;
+	text-align: center;
+}
+
+.hiraste-sr .hiraste-sr-criteria__closing {
+	max-width: var(--measure);
+	margin: 0 auto;
+	text-align: center;
+}
+
+.hiraste-sr-criteria__inner,
+.hiraste-sr-form__inner {
+	padding-bottom: var(--space-6);
+}
+
+/* The form box: sand, with a thin teal edge. */
+.hiraste-sr-form__box {
+	max-width: 1280px;
+	min-height: var(--form-box-height);
+	margin-inline: auto;
+	padding: var(--space-6) var(--form-padding);
+	border: 1px solid var(--color-text);
+	background: var(--color-surface);
+}
+
+.hiraste-sr .hiraste-sr-form__heading {
+	margin-bottom: var(--space-2);
+	font-size: var(--text-form-heading);
+}
+
+.hiraste-sr .hiraste-sr-form__intro {
+	margin: 0 0 var(--space-5);
+	text-align: center;
+}
+
+.hiraste-sr .hiraste-sr-form__notice {
+	font-weight: 700;
+	text-align: center;
+}
+
+/* SureForms draws the form. Its own colours are pointed at the named ones, then its fields are laid out in
+ * two short columns and one tall answer box. */
+.hiraste-sr-form .srfm-form-container,
+.hiraste-sr-form .srfm-form-container.srfm-bg-color {
+	--srfm-color-scheme-primary: var(--color-text);
+	--srfm-color-scheme-text-on-primary: var(--color-on-image);
+	--srfm-color-scheme-text: var(--color-text);
+	--srfm-color-input-label: var(--color-text);
+	--srfm-color-input-text: var(--color-text);
+	--srfm-color-input-background: var(--color-background);
+	--srfm-color-input-background-hover: var(--color-background);
+	--srfm-color-input-border: var(--color-text);
+	--srfm-color-input-border-hover: var(--color-text);
+	--srfm-btn-color-hover: var(--color-text);
+	--srfm-instant-form-padding-top: 0;
+	--srfm-instant-form-padding-right: 0;
+	--srfm-instant-form-padding-bottom: 0;
+	--srfm-instant-form-padding-left: 0;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+}
+
+/* The form's own title is the section's heading, and its edit link is for the SureForms screen. */
+.hiraste-sr-form .srfm-form-title,
+.hiraste-sr-form .srfm-edit-form-btn-wrap {
+	display: none;
+}
+
+.hiraste-sr-form .srfm-form-container .srfm-form {
+	display: grid;
+	grid-template-columns: 308fr 308fr 494fr;
+	grid-template-rows: repeat(4, auto) auto;
+	gap: var(--space-1) var(--space-2);
+	max-width: 1150px;
+	margin-inline: auto;
+	font-family: var(--font-body);
+}
+
+/* The hidden helper fields and the error notes take no room. */
+.hiraste-sr-form .srfm-form > input[type="hidden"],
+.hiraste-sr-form .srfm-form > .srfm-error-message {
+	display: none;
+}
+
+.hiraste-sr-form .srfm-form .hiraste-lwu-field {
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--property-name { grid-column: 1; grid-row: 1; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--website { grid-column: 2; grid-row: 1; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--location { grid-column: 1; grid-row: 2; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--capacity { grid-column: 2; grid-row: 2; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--name { grid-column: 1; grid-row: 3; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--email { grid-column: 2; grid-row: 3; }
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--telephone { grid-column: 1; grid-row: 4; }
+
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--special {
+	display: flex;
+	flex-direction: column;
+	grid-column: 3;
+	grid-row: 1 / span 4;
+}
+
+.hiraste-sr-form .srfm-form .hiraste-lwu-field--special .srfm-block-wrap {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.hiraste-sr-form .srfm-form .srfm-block-label {
+	display: block;
+	margin-bottom: var(--space-1);
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-body);
+	font-weight: 400;
+	line-height: 1.6;
+}
+
+.hiraste-sr-form .srfm-form .srfm-block input.srfm-input-common,
+.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: var(--field-height);
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--color-text);
+	border-radius: 0;
+	background: var(--color-background);
+	box-shadow: none;
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-body);
+}
+
+.hiraste-sr-form .srfm-form .srfm-input-content {
+	min-height: var(--field-height);
+}
+
+.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+	flex: 1;
+	min-height: var(--textarea-height);
+	resize: vertical;
+}
+
+.hiraste-sr-form .srfm-form .srfm-required {
+	color: var(--color-text);
+}
+
+.hiraste-sr-form .srfm-form .iti {
+	width: 100%;
+}
+
+.hiraste-sr-form .srfm-form .srfm-input-common:focus-visible,
+.hiraste-sr-form .srfm-form .srfm-submit-button:focus-visible {
+	outline: 2px solid var(--color-text);
+	outline-offset: 2px;
+}
+
+.hiraste-sr-form .srfm-form .srfm-error-message {
+	color: var(--color-text);
+	font-weight: 700;
+}
+
+/* Submit sits under the fields, centred. */
+.hiraste-sr-form .srfm-form .srfm-submit-container {
+	display: flex;
+	grid-column: 1 / -1;
+	grid-row: 5;
+	justify-content: center;
+	margin-top: var(--space-2);
+}
+
+.hiraste-sr-form .srfm-form .srfm-submit-container .wp-block-button {
+	width: var(--button-width) !important;
+	max-width: 100%;
+	text-align: center !important;
+}
+
+.hiraste-sr-form .srfm-form .srfm-submit-button {
+	width: 100%;
+	min-height: var(--field-height);
+	border: 1px solid var(--color-text);
+	border-radius: 0;
+	background: var(--color-text);
+	color: var(--color-on-image);
+	font-family: var(--font-body);
+	font-size: var(--text-button);
+	font-weight: 600;
+	letter-spacing: var(--letter-spacing-button);
+	line-height: 1.2;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+.hiraste-sr-form .srfm-form .srfm-submit-button:hover {
+	opacity: 0.9;
+}
+
+/* The thank-you note after sending. */
+.hiraste-sr-form .srfm-success-box {
+	color: var(--color-text);
+	text-align: center;
+}
+
+/* One column on a tablet or phone: every field full width, one to a row, the long answer last before Submit. */
+@media (width <= 899px) {
+	.hiraste-sr-criteria__list {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hiraste-sr-form .srfm-form-container .srfm-form {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: none;
+	}
+
+	.hiraste-sr-form .srfm-form .hiraste-lwu-field,
+	.hiraste-sr-form .srfm-form .hiraste-lwu-field--special,
+	.hiraste-sr-form .srfm-form .srfm-submit-container {
+		grid-column: 1;
+		grid-row: auto;
+	}
+
+	.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+		min-height: var(--textarea-height-small);
+	}
+}

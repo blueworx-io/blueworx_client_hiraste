@@ -26,6 +26,16 @@
 	--cards-band-height: 720px;
 	--card-photo-height: 322px;
 	--card-gap: 40px;
+	--point-gap: 64px;
+	--bar-width: 40px;
+	--bar-height: 3px;
+	--form-box-height: 760px;
+	--form-padding: 65px;
+	--field-height: 54px;
+	--textarea-height: 399px;
+	--textarea-height-small: 200px;
+	--button-width: 257px;
+	--letter-spacing-button: 1.4px;
 }
 
 @media (width <= 899px) {
@@ -36,6 +46,9 @@
 		--column-gap: 32px;
 		--card-gap: 32px;
 		--card-photo-height: 260px;
+		--point-gap: 40px;
+		--form-padding: 40px;
+		--form-box-height: 0px;
 	}
 }
 
@@ -47,5 +60,6 @@
 		--column-gap: 24px;
 		--card-gap: 32px;
 		--card-photo-height: 220px;
+		--form-padding: 20px;
 	}
 }
