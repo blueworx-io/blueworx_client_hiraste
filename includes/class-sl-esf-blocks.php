@@ -31,14 +31,39 @@ final class SL_ESF_Blocks {
 	const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Nunito+Sans:wght@400;700&family=Square+Peg&display=swap';
 
 	/**
+	 * The pictures that ship with the plugin, as paths inside its images folder.
+	 *
+	 * @var string[]
+	 */
+	const BUNDLED_IMAGES = array(
+		'social-responsibility/hero.jpg',
+		'social-responsibility/wide.jpg',
+		'social-responsibility/people.jpg',
+		'social-responsibility/places.jpg',
+		'social-responsibility/planet.jpg',
+		'social-responsibility/destinations.jpg',
+		'social-responsibility/collections.jpg',
+	);
+
+	/**
+	 * How many lists of posts (Query Loops) are being drawn right now.
+	 *
+	 * @var int
+	 */
+	private $query_depth = 0;
+
+	/**
 	 * Hooks registration.
 	 */
 	public function __construct() {
+		$this->query_depth = 0;
 		add_action( 'init', array( $this, 'register' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
+		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
+		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
 		add_filter( 'wp_insert_post_data', array( $this, 'seed_new_page' ), 5, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
 	}
@@ -57,8 +82,27 @@ final class SL_ESF_Blocks {
 			return false;
 		}
 
-		// Block comments may carry extra spaces and still be the same blocks, as WordPress's own parser reads them.
-		return '' !== self::requested_layout( $post ) || 1 === preg_match( '/<!--\s+\/?wp:hiraste\/section-/', (string) $post->post_content );
+		// Read the way WordPress reads blocks, so spacing in the comments changes nothing and a stray closing comment is not a section.
+		return '' !== self::requested_layout( $post ) || self::holds_section( parse_blocks( (string) $post->post_content ) );
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is one of this plugin's sections.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function holds_section( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			if ( 0 === strpos( (string) ( $block['blockName'] ?? '' ), 'hiraste/section-' ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::holds_section( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -72,8 +116,9 @@ final class SL_ESF_Blocks {
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
 		// A page saved by an earlier build holds a full address into the plugin's pictures (wherever the plugins
-		// folder was on that site); read it from where the plugin is now.
-		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) ) {
+		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures are
+		// repaired, never somebody else's picture that happens to sit in a similar folder.
+		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) ) {
 			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
 		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
@@ -110,7 +155,12 @@ final class SL_ESF_Blocks {
 		// Where the plugin's own pictures live, so the editor can show a picture saved as a path.
 		wp_add_inline_script(
 			'sl-esf-blocks-editor',
-			'window.slEsfBlocks = ' . wp_json_encode( array( 'imagesUrl' => SL_ESF_PLUGIN_URL . 'assets/images/' ) ) . ';',
+			'window.slEsfBlocks = ' . wp_json_encode(
+				array(
+					'imagesUrl' => SL_ESF_PLUGIN_URL . 'assets/images/',
+					'bundled'   => self::BUNDLED_IMAGES,
+				)
+			) . ';',
 			'before'
 		);
 
@@ -290,17 +340,42 @@ final class SL_ESF_Blocks {
 	 * @return mixed
 	 */
 	public function hide_block_theme_title( $html, $block = null, $instance = null ) {
-		$context = $instance instanceof WP_Block && is_array( $instance->context ) ? $instance->context : array();
-		if ( isset( $context['queryId'] ) ) {
-			return $html;
-		}
-		if ( isset( $context['postId'] ) && (int) $context['postId'] !== (int) get_queried_object_id() ) {
+		// Inside a list of posts every title is a list entry's, this page's own included.
+		if ( $this->query_depth > 0 ) {
 			return $html;
 		}
 
 		if ( self::hero_title_shown() ) {
 			return '';
 		}
+
+		return $html;
+	}
+
+	/**
+	 * Notes that a list of posts (a Query Loop) is about to be drawn. WordPress hands the titles inside it a post
+	 * but not the list, so the only way to tell them from the page's own title is to know the list is open.
+	 *
+	 * @param mixed $pre   Whether something already drew the block.
+	 * @param mixed $block The parsed block.
+	 * @return mixed
+	 */
+	public function enter_query( $pre, $block = null ) {
+		if ( null === $pre && is_array( $block ) && 'core/query' === ( $block['blockName'] ?? '' ) ) {
+			++$this->query_depth;
+		}
+
+		return $pre;
+	}
+
+	/**
+	 * Notes that a list of posts has been drawn.
+	 *
+	 * @param mixed $html The list's markup.
+	 * @return mixed
+	 */
+	public function leave_query( $html ) {
+		$this->query_depth = max( 0, $this->query_depth - 1 );
 
 		return $html;
 	}

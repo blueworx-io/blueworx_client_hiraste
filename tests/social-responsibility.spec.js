@@ -137,8 +137,8 @@ test.describe.serial('Social Responsibility page', () => {
   });
 
   test('pages written by tools: spaced block markup is still locked, old picture addresses still load, a cleared hero title keeps the page heading', async () => {
-    const make = async (content) => {
-      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Odd page', status: 'draft', content } });
+    const make = async (content, status = 'draft') => {
+      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Odd page', status: status, content } });
       expect(res.ok()).toBeTruthy();
       return (await res.json()).id;
     };
@@ -150,17 +150,23 @@ test.describe.serial('Social Responsibility page', () => {
       const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
       expect(full.meta._blueworx_page_lock).toBe(true);
 
-      // A section comment written with a leading slash is still a section, so the page is still locked.
-      const slashed = await make('<!-- /wp:hiraste/section-photo {"imageUrl":"social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
-      ids.push(slashed);
-      const slashedFull = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${slashed}?context=edit`, { headers: admin.headers })).json();
-      expect(slashedFull.meta._blueworx_page_lock).toBe(true);
+      // A stray closing comment is not a section: an ordinary page holding one is not locked.
+      const stray = await make('<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->\n<!-- /wp:hiraste/section-photo -->');
+      ids.push(stray);
+      const strayFull = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${stray}?context=edit`, { headers: admin.headers })).json();
+      expect(strayFull.meta._blueworx_page_lock).toBeFalsy();
 
       // A picture saved by an earlier build with a full address loads from where the plugin is now.
       await admin.page.goto(`/?page_id=${spaced}&preview=true`, { waitUntil: 'load' });
       const src = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
       expect(src).toContain('/assets/images/social-responsibility/wide.jpg');
       expect(src).not.toContain('old.example.com');
+
+      // Somebody else's picture in a similarly named folder is left exactly as it is.
+      const external = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/other.jpg","imageAlt":"Elsewhere"} /-->');
+      ids.push(external);
+      await admin.page.goto(`/?page_id=${external}&preview=true`, { waitUntil: 'load' });
+      expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe('https://cdn.example.com/assets/images/social-responsibility/other.jpg');
 
       // A hero with no title leaves the page its own heading (the theme's title); a hero with one carries it.
       const noTitle = await make('<!-- wp:hiraste/section-hero {"imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->');
@@ -179,6 +185,17 @@ test.describe.serial('Social Responsibility page', () => {
       await expect(admin.page.locator('h1')).toHaveCount(1);
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
       expect(await admin.page.locator('.wp-block-query .wp-block-post-title').count()).toBeGreaterThan(0);
+
+      // A list that includes the page being viewed keeps that page's entry, title and link too.
+      const listsItself = await make(
+        '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
+        '<!-- wp:query {"query":{"perPage":20,"postType":"page","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+        'publish'
+      );
+      ids.push(listsItself);
+      await admin.page.goto(`/?page_id=${listsItself}`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.wp-block-query .wp-block-post-title a', { hasText: 'Odd page' })).toHaveCount(1);
     } finally {
       for (const id of ids) {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
