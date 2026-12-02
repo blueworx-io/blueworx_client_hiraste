@@ -19,10 +19,12 @@
 	// there; a picture chosen from the media library is already a full address.
 	function imageSrc( u ) {
 		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
-		// A full address into the plugin's pictures, saved on another site or folder, is read from here instead.
-		var old = /^https?:\/\/.+\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( u );
+		// A full address into the plugin's pictures, saved in another plugin folder on this site, is read from here
+		// instead. A picture on any other site is somebody else's and is left alone.
+		var old = /^https?:\/\/([^\/?#:]+)(?::\d+)?\/.*assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( u );
 		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
-		if ( old && base && bundled.indexOf( old[ 1 ] ) !== -1 ) { return base + old[ 1 ]; }
+		var hosts = ( window.slEsfBlocks && window.slEsfBlocks.hosts ) || [];
+		if ( old && base && bundled.indexOf( old[ 2 ] ) !== -1 && hosts.indexOf( old[ 1 ].toLowerCase() ) !== -1 ) { return base + old[ 2 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
 

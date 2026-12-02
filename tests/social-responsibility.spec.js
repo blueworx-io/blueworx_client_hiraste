@@ -136,7 +136,7 @@ test.describe.serial('Social Responsibility page', () => {
     }
   });
 
-  test('pages written by tools: spaced block markup is still locked, old picture addresses still load, a cleared hero title keeps the page heading', async () => {
+  test('pages written by tools: spaced block markup is still locked, old picture addresses still load, a cleared hero title keeps the page heading', async ({ baseURL }) => {
     const make = async (content, status = 'draft') => {
       const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Odd page', status: status, content } });
       expect(res.ok()).toBeTruthy();
@@ -145,7 +145,7 @@ test.describe.serial('Social Responsibility page', () => {
     const ids = [];
     try {
       // Extra spaces in the block comment: still the same block, still locked.
-      const spaced = await make('<!--   wp:hiraste/section-photo {"imageUrl":"https://old.example.com/custom-plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
+      const spaced = await make(`<!--   wp:hiraste/section-photo {"imageUrl":"${baseURL}/custom-plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->`);
       ids.push(spaced);
       const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
       expect(full.meta._blueworx_page_lock).toBe(true);
@@ -160,13 +160,20 @@ test.describe.serial('Social Responsibility page', () => {
       await admin.page.goto(`/?page_id=${spaced}&preview=true`, { waitUntil: 'load' });
       const src = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
       expect(src).toContain('/assets/images/social-responsibility/wide.jpg');
-      expect(src).not.toContain('old.example.com');
+      expect(src).toContain('/wp-content/plugins/');
+      expect(src).not.toContain('custom-plugins');
 
       // Somebody else's picture in a similarly named folder is left exactly as it is.
       const external = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/other.jpg","imageAlt":"Elsewhere"} /-->');
       ids.push(external);
       await admin.page.goto(`/?page_id=${external}&preview=true`, { waitUntil: 'load' });
       expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe('https://cdn.example.com/assets/images/social-responsibility/other.jpg');
+
+      // Even when it shares a bundled picture's filename.
+      const sameName = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/wide.jpg","imageAlt":"Elsewhere"} /-->');
+      ids.push(sameName);
+      await admin.page.goto(`/?page_id=${sameName}&preview=true`, { waitUntil: 'load' });
+      expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe('https://cdn.example.com/assets/images/social-responsibility/wide.jpg');
 
       // A hero with no title leaves the page its own heading (the theme's title); a hero with one carries it.
       const noTitle = await make('<!-- wp:hiraste/section-hero {"imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->');
@@ -186,6 +193,21 @@ test.describe.serial('Social Responsibility page', () => {
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
       expect(await admin.page.locator('.wp-block-query .wp-block-post-title').count()).toBeGreaterThan(0);
 
+      // A password-protected page shows only the password form, so the theme's title stays.
+      const locked = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Locked away', status: 'publish', password: 'secret', content: '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->' } });
+      expect(locked.ok()).toBeTruthy();
+      const lockedId = (await locked.json()).id;
+      ids.push(lockedId);
+      const visitor = await admin.page.context().browser().newContext();
+      try {
+        const vp = await visitor.newPage();
+        await vp.goto(`${baseURL}/?page_id=${lockedId}`, { waitUntil: 'load' });
+        await expect(vp.locator('form.post-password-form, form[action*="postpass"]')).toHaveCount(1);
+        await expect(vp.locator('h1', { hasText: 'Locked away' })).toHaveCount(1);
+      } finally {
+        await visitor.close();
+      }
+
       // A list that includes the page being viewed keeps that page's entry, title and link too.
       const listsItself = await make(
         '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
@@ -201,6 +223,15 @@ test.describe.serial('Social Responsibility page', () => {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
       }
     }
+  });
+
+  test('a photo cards section added on its own starts with two editable cards', async () => {
+    const res = await admin.context.request.post('/wp-json/wp/v2/block-renderer/hiraste/section-cards?context=edit', { headers: admin.headers, data: { attributes: {} } });
+    expect(res.ok()).toBeTruthy();
+    const html = (await res.json()).rendered;
+    expect(html).toContain('Destinations');
+    expect(html).toContain('Collections');
+    expect((html.match(/hiraste-sr-cards__card/g) || []).length).toBeGreaterThanOrEqual(2);
   });
 
   test('only layout pages are locked; an ordinary new page is left alone', async () => {
@@ -234,6 +265,10 @@ test.describe.serial('Social Responsibility page', () => {
     expect(await css('.hiraste-sr__eyebrow', 'letterSpacing')).toBe('2.4px');
     expect(await css('.hiraste-sr__eyebrow', 'color')).toBe('rgb(228, 158, 72)');
     expect(await css('.hiraste-sr__eyebrow', 'textTransform')).toBe('uppercase');
+    // The label sits centred over its heading.
+    const centres = await p.locator('.hiraste-sr-feature').first().evaluate((sec) => { const mid = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }; return [mid(sec.querySelector('.hiraste-sr__eyebrow')), mid(sec.querySelector('.hiraste-sr__heading'))]; });
+    expect(Math.abs(centres[0] - centres[1])).toBeLessThan(2);
+    expect(Math.abs(centres[0] - 720)).toBeLessThan(2);
     expect(await css('.hiraste-sr__heading', 'fontSize')).toBe('36px');
     expect(await css('.hiraste-sr__heading', 'color')).toBe('rgb(37, 90, 107)');
     expect(await css('.hiraste-sr-intro__text p', 'fontSize')).toBe('16px');
@@ -343,6 +378,24 @@ test.describe.serial('Social Responsibility page', () => {
       expect(ok.ok()).toBeTruthy();
       const afterWords = await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json();
       expect(afterWords.content.raw).toContain('Good stays do good things.');
+
+      // The photo side, sand band and photo height are layout: a save that changes them keeps the words and drops the rest.
+      const layoutTry = afterWords.content.raw
+        .replace('Good stays do good things.', 'Good stays do kind things.')
+        .replace(/"photoHeight":442/, '"photoHeight":900')
+        .replace(/"band":true/, '"band":false')
+        .replace(/"photoSide":"right"/, '"photoSide":"left"');
+      expect(layoutTry).toContain('"photoHeight":900');
+      expect(layoutTry).toContain('"band":false');
+      const layoutSave = await client.context.request.post(url, { headers: client.headers, data: { content: layoutTry } });
+      expect(layoutSave.ok()).toBeTruthy();
+      const afterLayout = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
+      expect(afterLayout).toContain('Good stays do kind things.');
+      expect(afterLayout).toContain('"photoHeight":442');
+      expect(afterLayout).not.toContain('"photoHeight":900');
+      expect(afterLayout).toContain('"band":true');
+      expect(afterLayout).toContain('"photoSide":"right"');
+      afterWords.content.raw = afterLayout;
 
       // Moving, removing or adding a section is refused.
       const blocks = afterWords.content.raw.split('\n\n');

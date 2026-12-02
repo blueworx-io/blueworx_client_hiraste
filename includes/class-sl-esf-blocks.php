@@ -65,6 +65,8 @@ final class SL_ESF_Blocks {
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
 		add_filter( 'wp_insert_post_data', array( $this, 'seed_new_page' ), 5, 2 );
+		// After the page lock's own check (priority 10), which keeps the sections themselves in place.
+		add_filter( 'wp_insert_post_data', array( $this, 'keep_layout_settings' ), 20, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
 	}
 
@@ -84,6 +86,100 @@ final class SL_ESF_Blocks {
 
 		// Read the way WordPress reads blocks, so spacing in the comments changes nothing and a stray closing comment is not a section.
 		return '' !== self::requested_layout( $post ) || self::holds_section( parse_blocks( (string) $post->post_content ) );
+	}
+
+	/**
+	 * The settings that shape a section's layout rather than its words, by block. The editor has no controls
+	 * for them; on a locked page they stay as the layout set them, whoever saves (including a save made
+	 * straight to the WordPress API).
+	 *
+	 * @var array<string, string[]>
+	 */
+	const LAYOUT_SETTINGS = array(
+		'hiraste/section-hero'    => array( 'align' ),
+		'hiraste/section-intro'   => array( 'align' ),
+		'hiraste/section-photo'   => array( 'align' ),
+		'hiraste/section-feature' => array( 'align', 'photoSide', 'band', 'photoHeight' ),
+		'hiraste/section-cards'   => array( 'align' ),
+	);
+
+	/**
+	 * On a page the lock applies to, puts each section's layout settings back to what the saved page had, so a
+	 * save can change the words, pictures and links but not the photo side, the sand band or the photo height.
+	 * Administrators, who may change the layout, are not held to it.
+	 *
+	 * @param mixed $data    Slashed post data about to be written.
+	 * @param mixed $postarr What was asked to be saved.
+	 * @return mixed
+	 */
+	public function keep_layout_settings( $data, $postarr = array() ) {
+		$post_id = is_array( $postarr ) ? (int) ( $postarr['ID'] ?? 0 ) : 0;
+		if ( ! is_array( $data ) || $post_id <= 0 || ! isset( $data['post_content'] ) || ! class_exists( '\Blueworx\PageLock\v1\Lock' ) || ! \Blueworx\PageLock\v1\Lock::applies( $post_id ) ) {
+			return $data;
+		}
+
+		$existing = get_post( $post_id );
+		if ( ! $existing ) {
+			return $data;
+		}
+
+		$new = parse_blocks( wp_unslash( (string) $data['post_content'] ) );
+		$old = parse_blocks( (string) $existing->post_content );
+		$was = array();
+		self::collect_sections( $old, $was );
+		$now = array();
+		self::collect_sections( $new, $now );
+
+		// The lock has already kept the sections in their order; if they still do not pair up, leave the rest to it.
+		if ( count( $was ) !== count( $now ) ) {
+			return $data;
+		}
+
+		$changed = false;
+		foreach ( $now as $i => &$block ) {
+			if ( $was[ $i ]['blockName'] !== $block['blockName'] ) {
+				return $data;
+			}
+			foreach ( self::LAYOUT_SETTINGS[ $block['blockName'] ] as $setting ) {
+				$before = array_key_exists( $setting, $was[ $i ]['attrs'] ) ? $was[ $i ]['attrs'][ $setting ] : null;
+				$after  = array_key_exists( $setting, $block['attrs'] ) ? $block['attrs'][ $setting ] : null;
+				if ( $before === $after ) {
+					continue;
+				}
+				$changed = true;
+				if ( null === $before ) {
+					unset( $block['attrs'][ $setting ] );
+				} else {
+					$block['attrs'][ $setting ] = $before;
+				}
+			}
+		}
+		unset( $block );
+
+		if ( $changed ) {
+			$data['post_content'] = wp_slash( serialize_blocks( $new ) );
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Gathers references to this plugin's section blocks, at any depth, in the order they appear.
+	 *
+	 * @param array $blocks   Parsed blocks.
+	 * @param array $sections Filled with references to the section blocks.
+	 */
+	private static function collect_sections( array &$blocks, array &$sections ): void {
+		foreach ( $blocks as &$block ) {
+			if ( isset( self::LAYOUT_SETTINGS[ (string) ( $block['blockName'] ?? '' ) ] ) ) {
+				$block['attrs'] = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+				$sections[]     = &$block;
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				self::collect_sections( $block['innerBlocks'], $sections );
+			}
+		}
+		unset( $block );
 	}
 
 	/**
@@ -116,9 +212,9 @@ final class SL_ESF_Blocks {
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
 		// A page saved by an earlier build holds a full address into the plugin's pictures (wherever the plugins
-		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures are
-		// repaired, never somebody else's picture that happens to sit in a similar folder.
-		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) ) {
+		// folder was on that site); read it from where the plugin is now. Only the plugin's own pictures, on this
+		// site, are repaired: never somebody else's picture that happens to share a filename or a folder name.
+		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) && in_array( $found[1], self::BUNDLED_IMAGES, true ) && self::is_site_address( $url ) ) {
 			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
 		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
@@ -126,6 +222,36 @@ final class SL_ESF_Blocks {
 		}
 
 		return SL_ESF_PLUGIN_URL . 'assets/images/' . ltrim( $url, '/' );
+	}
+
+	/**
+	 * The host names this site is served from (its own address, its site address and its content folder's).
+	 *
+	 * @return string[]
+	 */
+	public static function site_hosts(): array {
+		$hosts = array();
+		foreach ( array( home_url(), site_url(), content_url() ) as $address ) {
+			$host = wp_parse_url( (string) $address, PHP_URL_HOST );
+			if ( is_string( $host ) && '' !== $host ) {
+				$hosts[] = strtolower( $host );
+			}
+		}
+
+		return array_values( array_unique( $hosts ) );
+	}
+
+	/**
+	 * Whether an address is on this site, which is the evidence that a picture in the plugin's folder is the
+	 * plugin's own.
+	 *
+	 * @param string $url Full address.
+	 * @return bool
+	 */
+	private static function is_site_address( string $url ): bool {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+
+		return is_string( $host ) && in_array( strtolower( $host ), self::site_hosts(), true );
 	}
 
 	/**
@@ -159,6 +285,7 @@ final class SL_ESF_Blocks {
 				array(
 					'imagesUrl' => SL_ESF_PLUGIN_URL . 'assets/images/',
 					'bundled'   => self::BUNDLED_IMAGES,
+					'hosts'     => self::site_hosts(),
 				)
 			) . ';',
 			'before'
@@ -264,7 +391,8 @@ final class SL_ESF_Blocks {
 	private static function hero_title_shown(): bool {
 		$post = is_singular() ? get_queried_object() : null;
 
-		return $post instanceof WP_Post && self::blocks_show_hero_title( parse_blocks( $post->post_content ) );
+		// A password-protected page shows only the password form until it is unlocked, with no hero, so the theme's title stays.
+		return $post instanceof WP_Post && ! post_password_required( $post ) && self::blocks_show_hero_title( parse_blocks( $post->post_content ) );
 	}
 
 	/**

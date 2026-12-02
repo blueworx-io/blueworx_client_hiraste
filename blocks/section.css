@@ -63,8 +63,8 @@ body:has(.hiraste-sr) {
 	outline-offset: 2px;
 }
 
-/* The small orange label above a heading. */
-.hiraste-sr__eyebrow {
+/* The orange label above a heading. Its margin has to beat the paragraph rule above, or the label sits off-centre. */
+.hiraste-sr .hiraste-sr__eyebrow {
 	max-width: var(--measure-wide);
 	margin: 0 auto var(--space-2);
 	color: var(--color-heading);

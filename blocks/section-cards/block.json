@@ -9,7 +9,14 @@
 	"textdomain": "blueworx-hiraste-enhancements",
 	"attributes": {
 		"align": { "type": "string", "default": "full" },
-		"cards": { "type": "array", "items": { "type": "object" }, "default": [] }
+		"cards": {
+			"type": "array",
+			"items": { "type": "object" },
+			"default": [
+				{ "label": "Destinations", "url": "/destinations/", "imageUrl": "", "imageAlt": "" },
+				{ "label": "Collections", "url": "/collections/", "imageUrl": "", "imageAlt": "" }
+			]
+		}
 	},
 	"supports": {
 		"html": false,
