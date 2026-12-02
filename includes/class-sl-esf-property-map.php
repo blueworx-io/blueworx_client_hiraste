@@ -35,6 +35,27 @@ final class SL_ESF_Property_Map {
 		add_action( 'add_meta_boxes_property', [ $this, 'add_meta_box' ] );
 		add_action( 'save_post_property', [ $this, 'save_meta_box' ], 10, 2 );
 		add_action( self::CRON_HOOK, [ __CLASS__, 'resolve_in_background' ] );
+		add_action( 'template_redirect', [ $this, 'buffer_map_pages' ], 0 );
+	}
+
+	/**
+	 * Pages that show property cards (a property, search results, property and
+	 * taxonomy archives) are held in an output buffer until they are built, so a
+	 * card that finds its map still pending can still send no-store headers.
+	 * Without it the page head has usually been sent by then.
+	 */
+	public function buffer_map_pages() {
+		if ( is_admin() || is_feed() || is_robots() || is_embed() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'GET' !== $_SERVER['REQUEST_METHOD'] ) {
+			return;
+		}
+
+		$wanted = is_singular( 'property' ) || is_search() || is_post_type_archive( 'property' ) || is_tax( [ 'destinations', 'collections', 'amenities' ] );
+		if ( apply_filters( 'sl_esf_buffer_map_page', $wanted ) ) {
+			ob_start();
+		}
 	}
 
 	public function register_assets() {
@@ -260,8 +281,10 @@ final class SL_ESF_Property_Map {
 	private static function queue_lookup( $post_id ) {
 		$cron_off = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
 
-		if ( wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
-			$scheduled = true;
+		$next = wp_next_scheduled( self::CRON_HOOK, [ $post_id ] );
+		if ( $next ) {
+			// A job that is long overdue means WordPress cannot run its scheduled jobs here.
+			$scheduled = $next > time() - 5 * MINUTE_IN_SECONDS;
 		} else {
 			$scheduled = wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] ) === true;
 		}
@@ -288,10 +311,15 @@ final class SL_ESF_Property_Map {
 			return;
 		}
 
+		// Only where the visitor's connection can be closed first. Elsewhere the lookup
+		// would hold the page open, so those sites rely on WP-Cron, or on the property
+		// being opened or saved in the editor, which looks the link up too.
 		if ( function_exists( 'fastcgi_finish_request' ) ) {
 			fastcgi_finish_request();
 		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
 			litespeed_finish_request();
+		} else {
+			return;
 		}
 
 		foreach ( $ids as $post_id ) {
@@ -434,6 +462,11 @@ final class SL_ESF_Property_Map {
 			} else {
 				update_post_meta( $post_id, $key, $value );
 			}
+		}
+
+		// The editor is waiting on this save anyway, so look the link up now rather than on a visitor's page.
+		if ( 'publish' === $post->post_status && self::needs_lookup( $post_id ) ) {
+			self::find_from_google_link( $post_id, true );
 		}
 	}
 }

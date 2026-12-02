@@ -1,0 +1,14 @@
+{
+  "name": "blueworx-hiraste-enhancements",
+  "version": "0.12.0",
+  "private": true,
+  "description": "BlueWorx Labs | Hiraste Travel - WordPress plugin.",
+  "scripts": {
+    "lint": "echo \"No JS lint configured; PHP is checked with php -l.\"",
+    "build": "echo \"No build step: the plugin ships as plain PHP, JS and CSS\" && exit 0",
+    "test": "playwright test --reporter=list,json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
