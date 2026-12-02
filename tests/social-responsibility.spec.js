@@ -137,6 +137,8 @@ test.describe.serial('Social Responsibility page', () => {
   });
 
   test('pages written by tools: spaced block markup is still locked, old picture addresses still load, a cleared hero title keeps the page heading', async ({ baseURL }) => {
+    // Many pages are written and opened one after another, each waiting for its pictures.
+    test.setTimeout(240_000);
     const make = async (content, status = 'draft') => {
       const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Odd page', status: status, content } });
       expect(res.ok()).toBeTruthy();
@@ -264,6 +266,13 @@ test.describe.serial('Social Responsibility page', () => {
         }
       }
 
+      // A photo with no picture draws nothing, so it does not bring the fonts either.
+      const blank = await make('<!-- wp:hiraste/section-photo {"imageAlt":"No picture yet"} /-->');
+      ids.push(blank);
+      await admin.page.goto(`/?page_id=${blank}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr')).toHaveCount(0);
+      expect((await admin.page.content()).includes(FONTS), 'blank photo, fonts').toBe(false);
+
       // A password-protected page shows only the password form, so the theme's title stays.
       const locked = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Locked away', status: 'publish', password: 'secret', content: '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->' } });
       expect(locked.ok()).toBeTruthy();
@@ -303,6 +312,10 @@ test.describe.serial('Social Responsibility page', () => {
     for (const address of ['/', '/?s=test']) {
       expect(await fontsOn(address), address).toBe(false);
     }
+    // The editor canvas gets the fonts by an @import with no semicolon in the address, which WordPress 6.2's style reader accepts.
+    const editor = await (await admin.context.request.get(`/wp-admin/post.php?post=${pageId}&action=edit`)).text();
+    expect(editor).toContain('fonts.googleapis.com/css?family=Merriweather');
+    expect(editor).not.toMatch(/@import url\([^)]*css2[^)]*\)/);
     // In the editor the preview takes the canvas's width; only the public page spans the browser window.
     const css = fs.readFileSync(path.join(__dirname, '..', 'blocks', 'section.css'), 'utf8');
     expect(css).toMatch(/\.editor-styles-wrapper\s+\.hiraste-sr\s*\{[^}]*width:\s*100%/);
@@ -527,6 +540,11 @@ test.describe.serial('Social Responsibility page', () => {
       const typo = [{ ...edited[0], label: 'Where to stay', url: 'htps://example.com/stay/' }, edited[1]];
       expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(typo) } })).ok()).toBeTruthy();
       expect((await readCards()).attrs.cards[0].url).toBe('/stay/');
+      for (const half of ['https://', 'http:///x', 'mailto:']) {
+        const incomplete = [{ ...edited[0], url: half }, edited[1]];
+        expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(incomplete) } })).ok()).toBeTruthy();
+        expect((await readCards()).attrs.cards[0].url, half).toBe('/stay/');
+      }
       // Relative and full addresses are fine.
       const fine = [{ ...edited[0], url: 'https://example.com/stay/' }, { ...edited[1], url: 'mailto:hello@example.com' }];
       expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(fine) } })).ok()).toBeTruthy();

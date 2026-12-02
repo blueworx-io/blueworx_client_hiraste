@@ -28,6 +28,14 @@ final class SL_ESF_Blocks {
 	 *
 	 * @var string
 	 */
+	/**
+	 * The same fonts as an address with no semicolons, for the editor canvas: older WordPress (6.2) refuses an
+	 * @import whose address holds one.
+	 *
+	 * @var string
+	 */
+	const EDITOR_FONTS_URL = 'https://fonts.googleapis.com/css?family=Merriweather:400,700|Nunito+Sans:400,700|Square+Peg&display=swap';
+
 	const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Nunito+Sans:wght@400;700&family=Square+Peg&display=swap';
 
 	/**
@@ -58,7 +66,6 @@ final class SL_ESF_Blocks {
 	public function __construct() {
 		$this->query_depth = 0;
 		add_action( 'init', array( $this, 'register' ) );
-		add_action( 'wp_enqueue_scripts', array( $this, 'load_fonts_for_page' ) );
 		add_action( 'enqueue_block_assets', array( $this, 'load_fonts_in_editor' ) );
 		add_filter( 'block_editor_settings_all', array( $this, 'add_editor_fonts' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
@@ -71,18 +78,6 @@ final class SL_ESF_Blocks {
 		// After the page lock's own check (priority 10), which keeps the sections themselves in place.
 		add_filter( 'wp_insert_post_data', array( $this, 'keep_layout_settings' ), 20, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
-	}
-
-	/**
-	 * Loads the section fonts early on a page whose content holds a section. A section drawn anywhere else loads
-	 * them when it is drawn, so no other page waits for the fonts.
-	 */
-	public function load_fonts_for_page(): void {
-		$post = is_singular() ? get_queried_object() : null;
-		// A password screen, or another part of a split page, shows no section: nothing to load.
-		if ( $post instanceof WP_Post && ! post_password_required( $post ) && false !== strpos( self::shown_part( $post ), 'wp:hiraste/section-' ) ) {
-			wp_enqueue_style( 'sl-esf-fonts' );
-		}
 	}
 
 	/**
@@ -104,7 +99,7 @@ final class SL_ESF_Blocks {
 	public function add_editor_fonts( $settings ) {
 		if ( is_array( $settings ) ) {
 			$settings['styles']   = isset( $settings['styles'] ) && is_array( $settings['styles'] ) ? $settings['styles'] : array();
-			$settings['styles'][] = array( 'css' => '@import url("' . esc_url_raw( self::FONTS_URL ) . '");' );
+			$settings['styles'][] = array( 'css' => '@import url("' . esc_url_raw( self::EDITOR_FONTS_URL ) . '");' );
 		}
 
 		return $settings;
@@ -149,25 +144,16 @@ final class SL_ESF_Blocks {
 		$running = '';
 		if ( class_exists( '\Blueworx\PageLock\v1\Lock' ) ) {
 			$file    = ( new ReflectionClass( '\Blueworx\PageLock\v1\Lock' ) )->getFileName();
-			$running = is_string( $file ) ? wp_normalize_path( $file ) : '';
+			$running = is_string( $file ) ? wp_normalize_path( (string) realpath( $file ) ) : '';
 		}
-		$ours = wp_normalize_path( SL_ESF_PLUGIN_DIR . 'blueworx-page-lock/' );
+		$ours = wp_normalize_path( (string) realpath( SL_ESF_PLUGIN_DIR ) ) . '/blueworx-page-lock/';
 		$sole = '' !== $running && 0 === strpos( $running, $ours );
 
-		$others = array( get_stylesheet_directory(), get_template_directory() );
-		// Must-use plugins are not in the active list: look in their folder, and in each folder inside it.
-		if ( defined( 'WPMU_PLUGIN_DIR' ) ) {
-			$others[] = WPMU_PLUGIN_DIR;
-			foreach ( (array) glob( trailingslashit( WPMU_PLUGIN_DIR ) . '*', GLOB_ONLYDIR ) as $mu_dir ) {
-				$others[] = $mu_dir;
-			}
-		}
-		$active = array_merge( (array) get_option( 'active_plugins', array() ), is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) : array() );
-		foreach ( $active as $plugin ) {
-			$others[] = WP_PLUGIN_DIR . '/' . dirname( (string) $plugin );
-		}
-		foreach ( array_unique( $others ) as $dir ) {
-			if ( wp_normalize_path( trailingslashit( (string) realpath( $dir ) ) ) !== wp_normalize_path( trailingslashit( (string) realpath( SL_ESF_PLUGIN_DIR ) ) ) && file_exists( trailingslashit( $dir ) . 'blueworx-page-lock/blueworx-page-lock.php' ) ) {
+		// Whichever copy of the page lock has been loaded, from the theme, a plugin, a must-use plugin or a folder
+		// inside one, is another provider; a copy that was never loaded is not.
+		foreach ( get_included_files() as $included ) {
+			$included = wp_normalize_path( $included );
+			if ( 0 === substr_compare( $included, '/blueworx-page-lock/blueworx-page-lock.php', -42 ) && 0 !== strpos( $included, $ours ) ) {
 				$sole = false;
 			}
 		}
@@ -265,9 +251,19 @@ final class SL_ESF_Blocks {
 		if ( '' === $link || '' === esc_url_raw( $link ) ) {
 			return false;
 		}
-		$scheme = wp_parse_url( $link, PHP_URL_SCHEME );
+		$parts = wp_parse_url( $link );
+		if ( ! is_array( $parts ) ) {
+			return false;
+		}
+		if ( ! isset( $parts['scheme'] ) ) {
+			return true;
+		}
+		if ( ! in_array( strtolower( (string) $parts['scheme'] ), wp_allowed_protocols(), true ) ) {
+			return false;
+		}
 
-		return null === $scheme || false === $scheme || in_array( strtolower( (string) $scheme ), wp_allowed_protocols(), true );
+		// A web address needs a site name (https:// alone goes nowhere); mailto: and tel: need what follows them.
+		return in_array( strtolower( (string) $parts['scheme'] ), array( 'http', 'https', 'ftp', 'ftps', 'sftp' ), true ) ? '' !== (string) ( $parts['host'] ?? '' ) : '' !== (string) ( $parts['path'] ?? '' );
 	}
 
 	/**
@@ -591,19 +587,33 @@ final class SL_ESF_Blocks {
 	 */
 	private static function shown_part( WP_Post $post ): string {
 		$content = (string) $post->post_content;
-		if ( false === strpos( $content, '<!--nextpage-->' ) ) {
-			return $content;
+		$pages   = array( $content );
+		if ( false !== strpos( $content, '<!--nextpage-->' ) ) {
+			$pages = self::split_pages( $content );
 		}
 
+		// Whatever another plugin does to the split, through WordPress's own hook, is what is shown.
+		$pages = apply_filters( 'content_pagination', $pages, $post );
+		$pages = is_array( $pages ) && $pages ? array_values( $pages ) : array( $content );
+		$page  = max( 1, min( count( $pages ), (int) get_query_var( 'page' ) ) );
+
+		return (string) $pages[ $page - 1 ];
+	}
+
+	/**
+	 * Splits content at its page breaks the way WordPress does.
+	 *
+	 * @param string $content Content holding at least one page break.
+	 * @return string[]
+	 */
+	private static function split_pages( string $content ): array {
 		$content = str_replace( array( "\n<!--nextpage-->\n", "\n<!--nextpage-->", "<!--nextpage-->\n" ), '<!--nextpage-->', $content );
 		$content = str_replace( array( '<!-- wp:nextpage -->', '<!-- /wp:nextpage -->' ), '', $content );
 		if ( 0 === strpos( $content, '<!--nextpage-->' ) ) {
 			$content = substr( $content, 15 );
 		}
-		$parts = explode( '<!--nextpage-->', $content );
-		$page  = max( 1, min( count( $parts ), (int) get_query_var( 'page' ) ) );
 
-		return (string) $parts[ $page - 1 ];
+		return explode( '<!--nextpage-->', $content );
 	}
 
 	/**
