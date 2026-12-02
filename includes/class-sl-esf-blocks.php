@@ -236,16 +236,29 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether an address is inside one of this site's plugin folders, directly under the plugins folder.
+	 * The folder names this plugin goes by: the one it is in now and the one it is released under. A picture
+	 * in any other plugin's folder is that plugin's, even when its path and filename match one of ours.
+	 *
+	 * @return string[]
+	 */
+	public static function plugin_folders(): array {
+		return array_values( array_unique( array( strtolower( basename( untrailingslashit( SL_ESF_PLUGIN_DIR ) ) ), 'blueworx_hiraste_enhancements' ) ) );
+	}
+
+	/**
+	 * Whether an address is inside this plugin's folder on this site (the folder it is in now, or the one it is
+	 * released under), however the site's address has changed from http to https since.
 	 *
 	 * @param string $url Full address.
 	 * @return bool
 	 */
 	private static function is_plugin_address( string $url ): bool {
-		$base = strtolower( self::plugins_base() );
-		$rest = strtolower( preg_replace( '#^https?:#i', '', $url ) );
+		$base = self::plugins_base();
+		$rest = preg_replace( '#^https?:#i', '', $url );
 
-		return 0 === strpos( $rest, $base ) && 1 === preg_match( '#^[^/]+/assets/images/#', substr( $rest, strlen( $base ) ) );
+		return 0 === stripos( $rest, $base )
+			&& 1 === preg_match( '#^([^/]+)/assets/images/#', substr( $rest, strlen( $base ) ), $folder )
+			&& in_array( strtolower( $folder[1] ), self::plugin_folders(), true );
 	}
 
 	/**
@@ -280,6 +293,7 @@ final class SL_ESF_Blocks {
 					'imagesUrl'  => SL_ESF_PLUGIN_URL . 'assets/images/',
 					'bundled'    => self::BUNDLED_IMAGES,
 					'pluginsUrl' => self::plugins_base(),
+					'folders'    => self::plugin_folders(),
 				)
 			) . ';',
 			'before'

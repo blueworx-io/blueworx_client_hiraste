@@ -21,11 +21,14 @@
 		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
 		// A full address into the plugin's pictures, saved in another plugin folder on this site, is read from here
 		// instead. A picture on any other site is somebody else's and is left alone.
-		var plugins = ( ( window.slEsfBlocks && window.slEsfBlocks.pluginsUrl ) || '' ).toLowerCase();
-		var rest = u.replace( /^https?:/i, '' ).toLowerCase();
-		var old = /^[^\/]+\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( plugins && rest.indexOf( plugins ) === 0 ? rest.slice( plugins.length ) : '' );
+		var plugins = ( window.slEsfBlocks && window.slEsfBlocks.pluginsUrl ) || '';
+		var folders = ( window.slEsfBlocks && window.slEsfBlocks.folders ) || [];
+		var rest = u.replace( /^https?:/i, '' );
+		// The folder is matched without regard to capitals; the picture's own filename must match exactly, as it does on the page.
+		var tail = plugins && rest.toLowerCase().indexOf( plugins.toLowerCase() ) === 0 ? rest.slice( plugins.length ) : '';
+		var old = /^([^\/]+)\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( tail );
 		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
-		if ( old && base && bundled.indexOf( old[ 1 ] ) !== -1 ) { return base + old[ 1 ]; }
+		if ( old && base && folders.indexOf( old[ 1 ].toLowerCase() ) !== -1 && bundled.indexOf( old[ 2 ] ) !== -1 ) { return base + old[ 2 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
 

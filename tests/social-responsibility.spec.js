@@ -145,7 +145,7 @@ test.describe.serial('Social Responsibility page', () => {
     const ids = [];
     try {
       // Extra spaces in the block comment: still the same block, still locked.
-      const spaced = await make(`<!--   wp:hiraste/section-photo {"imageUrl":"${baseURL}/wp-content/plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->`);
+      const spaced = await make(`<!--   wp:hiraste/section-photo {"imageUrl":"${baseURL}/wp-content/plugins/blueworx_hiraste_enhancements/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->`);
       ids.push(spaced);
       const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
       expect(full.meta._blueworx_page_lock).toBe(true);
@@ -161,7 +161,8 @@ test.describe.serial('Social Responsibility page', () => {
       const src = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
       expect(src).toContain('/assets/images/social-responsibility/wide.jpg');
       expect(src).toContain('/wp-content/plugins/');
-      expect(src).not.toContain('old-folder');
+      await admin.page.waitForFunction(() => { const i = document.querySelector('.hiraste-sr-photo__image'); return i && i.complete; });
+      expect(await admin.page.locator('.hiraste-sr-photo__image').evaluate((i) => i.naturalWidth)).toBeGreaterThan(0);
 
       // Somebody else's picture in a similarly named folder is left exactly as it is.
       const external = await make('<!-- wp:hiraste/section-photo {"imageUrl":"https://cdn.example.com/assets/images/social-responsibility/other.jpg","imageAlt":"Elsewhere"} /-->');
@@ -174,6 +175,14 @@ test.describe.serial('Social Responsibility page', () => {
       ids.push(sameName);
       await admin.page.goto(`/?page_id=${sameName}&preview=true`, { waitUntil: 'load' });
       expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe('https://cdn.example.com/assets/images/social-responsibility/wide.jpg');
+
+      // Another plugin's picture with the same path and filename, and a filename that differs only in capitals, are left alone.
+      for (const own of [`${baseURL}/wp-content/plugins/another-plugin/assets/images/social-responsibility/wide.jpg`, `${baseURL}/wp-content/plugins/blueworx_hiraste_enhancements/assets/images/social-responsibility/Wide.jpg`]) {
+        const other = await make(`<!-- wp:hiraste/section-photo {"imageUrl":"${own}","imageAlt":"Not ours"} /-->`);
+        ids.push(other);
+        await admin.page.goto(`/?page_id=${other}&preview=true`, { waitUntil: 'load' });
+        expect(await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src')).toBe(own);
+      }
 
       // An unrelated picture on this same site, outside the plugins folder, is left alone too.
       const sameSite = await make(`<!-- wp:hiraste/section-photo {"imageUrl":"${baseURL}/wp-content/uploads/assets/images/social-responsibility/wide.jpg","imageAlt":"Ours, not the plugin's"} /-->`);
