@@ -200,7 +200,9 @@ final class SL_ESF_Property_Map {
 					self::keep_page_out_of_cache();
 				} elseif ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
 					// A queued job ran during the wait: set up the retry it would have made.
-					wp_schedule_single_event( max( $retry_after, time() ) + MINUTE_IN_SECONDS, self::CRON_HOOK, [ $post_id ] );
+					// Markers saved by older versions held 1, not a time: wait a full hour for those.
+					$retry_at = $retry_after > time() ? $retry_after : time() + HOUR_IN_SECONDS;
+					wp_schedule_single_event( $retry_at + MINUTE_IN_SECONDS, self::CRON_HOOK, [ $post_id ] );
 				}
 				return null;
 			}
