@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.12.0 =
+* Faster search results and property pages. Matching properties by guests and units now reads its data in bulk instead of one property at a time. Map locations are no longer looked up on Google while a page is being built; they are fetched in the background instead. Looking up Elementor templates is done once per page, and a template can no longer end up rendering itself. Opening Elementor in admin does less work on every permission check. Pages waiting on a map lookup are also marked not to be cached by CDNs, the lookup still runs when WP-Cron is switched off, and a widget placed inside its own template now prints nothing.
 
 = 0.11.0 =
 * The name box and destination dropdown are now one "Where would you like to go?" box. After 3 letters it lists matching destinations and properties; picking one goes straight to its page. Pressing Search shows properties whose name matches plus every property in a matching destination.
