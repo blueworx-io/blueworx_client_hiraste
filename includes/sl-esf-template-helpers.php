@@ -41,6 +41,27 @@ function sl_esf_get_template_id_by_slug( $slug ) {
 }
 
 /**
+ * Whether a template is being rendered further up right now. Widgets ask this
+ * before querying anything, so a widget inside the template it points at stops
+ * at once instead of building a grid of its own inside every card.
+ *
+ * @param int       $template_id Template to check.
+ * @param bool|null $state       true marks it as being rendered, false clears it, null only asks.
+ */
+function sl_esf_template_is_rendering( $template_id, $state = null ) {
+	static $active = [];
+
+	$template_id = absint( $template_id );
+	if ( $state === true ) {
+		$active[ $template_id ] = true;
+	} elseif ( $state === false ) {
+		unset( $active[ $template_id ] );
+	}
+
+	return isset( $active[ $template_id ] );
+}
+
+/**
  * Render an Elementor template, or return '' when it is already being rendered
  * further up (the template contains a widget that points back at itself).
  *
@@ -48,10 +69,8 @@ function sl_esf_get_template_id_by_slug( $slug ) {
  * @param bool $with_css    Whether to print the template's CSS with it.
  */
 function sl_esf_render_elementor_template( $template_id, $with_css = true ) {
-	static $active = [];
-
 	$template_id = absint( $template_id );
-	if ( ! $template_id || isset( $active[ $template_id ] ) ) {
+	if ( ! $template_id || sl_esf_template_is_rendering( $template_id ) ) {
 		return '';
 	}
 
@@ -59,10 +78,10 @@ function sl_esf_render_elementor_template( $template_id, $with_css = true ) {
 		return '';
 	}
 
-	$active[ $template_id ] = true;
+	sl_esf_template_is_rendering( $template_id, true );
 	try {
 		return \Elementor\Plugin::$instance->frontend->get_builder_content_for_display( $template_id, $with_css );
 	} finally {
-		unset( $active[ $template_id ] );
+		sl_esf_template_is_rendering( $template_id, false );
 	}
 }

@@ -25,6 +25,10 @@ final class SL_ESF_Property_Map {
 	const ZOOM         = 14;
 	const CRON_HOOK    = 'sl_esf_resolve_map_location';
 
+	/** @var array<int,bool> Properties whose lookup runs when this request ends. */
+	private static $shutdown_queue = [];
+	private static $shutdown_hooked = false;
+
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', [ $this, 'register_assets' ] );
 		add_shortcode( 'property_map', [ $this, 'render_shortcode' ] );
@@ -210,9 +214,7 @@ final class SL_ESF_Property_Map {
 			if ( ! $allow_remote ) {
 				// This page has no map yet, so page caches must not keep it once the lookup has run.
 				self::keep_page_out_of_cache();
-				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
-					wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] );
-				}
+				self::queue_lookup( $post_id );
 				return null;
 			}
 
@@ -238,11 +240,62 @@ final class SL_ESF_Property_Map {
 	}
 
 	/**
-	 * Asks page caches not to store the page being built.
+	 * Asks page caches not to store the page being built: plugin caches through
+	 * DONOTCACHEPAGE, and CDNs or server caches through no-store headers.
 	 */
 	private static function keep_page_out_of_cache() {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
+		}
+		if ( ! headers_sent() ) {
+			nocache_headers();
+		}
+	}
+
+	/**
+	 * Queues the background lookup. Where WordPress cannot run scheduled jobs
+	 * (WP-Cron switched off, or the event could not be saved), the lookup runs
+	 * when the request ends instead, after the page has been sent.
+	 */
+	private static function queue_lookup( $post_id ) {
+		$cron_off = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
+
+		if ( wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
+			$scheduled = true;
+		} else {
+			$scheduled = wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] ) === true;
+		}
+
+		if ( $scheduled && ! $cron_off ) {
+			return;
+		}
+
+		self::$shutdown_queue[ $post_id ] = true;
+		if ( ! self::$shutdown_hooked ) {
+			self::$shutdown_hooked = true;
+			add_action( 'shutdown', [ __CLASS__, 'run_queued_lookups' ], 100 );
+		}
+	}
+
+	/**
+	 * End of request: hand the finished page to the visitor, then look up the
+	 * queued links (at most two, so one request never holds a worker for long).
+	 */
+	public static function run_queued_lookups() {
+		$ids = array_slice( array_keys( self::$shutdown_queue ), 0, 2 );
+		self::$shutdown_queue = [];
+		if ( ! $ids ) {
+			return;
+		}
+
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+			litespeed_finish_request();
+		}
+
+		foreach ( $ids as $post_id ) {
+			self::resolve_in_background( $post_id );
 		}
 	}
 
@@ -251,7 +304,7 @@ final class SL_ESF_Property_Map {
 	 */
 	public static function resolve_in_background( $post_id ) {
 		$post_id = absint( $post_id );
-		if ( $post_id && get_post_type( $post_id ) === 'property' ) {
+		if ( $post_id && self::needs_lookup( $post_id ) ) {
 			$found = self::find_from_google_link( $post_id, true );
 
 			if ( $found ) {
@@ -260,6 +313,21 @@ final class SL_ESF_Property_Map {
 				do_action( 'sl_esf_map_location_found', $post_id );
 			}
 		}
+	}
+
+	/**
+	 * Only a public property with no hand-entered coordinates still needs its
+	 * link looked up. Anything else is left alone, with no retry.
+	 */
+	private static function needs_lookup( $post_id ) {
+		if ( get_post_type( $post_id ) !== 'property' || get_post_status( $post_id ) !== 'publish' ) {
+			return false;
+		}
+
+		return ! self::is_coordinate_pair(
+			get_post_meta( $post_id, self::META_LAT, true ),
+			get_post_meta( $post_id, self::META_LNG, true )
+		);
 	}
 
 	/**

@@ -149,6 +149,12 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		}
 
 		$template_id = $this->get_template_id_by_slug( $template_slug );
+
+		// This widget sits inside the template it shows: print nothing instead of a grid inside every card.
+		if ( $template_id && sl_esf_template_is_rendering( $template_id ) ) {
+			return;
+		}
+
 		$columns_desktop = $this->sanitize_columns( $settings['columns_desktop'] ?? $settings['columns'] ?? '3', 3 );
 		$columns_tablet = $this->sanitize_columns( $settings['columns_tablet'] ?? '2', 2 );
 		$columns_mobile = $this->sanitize_columns( $settings['columns_mobile'] ?? '1', 1 );

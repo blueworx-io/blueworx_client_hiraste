@@ -196,6 +196,11 @@ class SL_ESF_Related_Widget extends Widget_Base {
 		$template_slug = $this->get_template_slug_for_type( $related_type, $settings );
 		$template_id = $this->get_template_id_by_slug( $template_slug );
 
+		// This widget sits inside the template it shows: print nothing instead of a grid inside every card.
+		if ( $template_id && sl_esf_template_is_rendering( $template_id ) ) {
+			return;
+		}
+
 		if ( $no_results_message === '' ) {
 			$no_results_message = __( 'No related items found.', 'blueworx-hiraste-enhancements' );
 		}
