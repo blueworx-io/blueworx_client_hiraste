@@ -237,19 +237,32 @@ test.describe.serial('Social Responsibility page', () => {
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
       await expect(admin.page.locator('.wp-block-post-title a')).toHaveCount(1);
 
-      // When a page break puts the hero on another part of the page, the part being shown keeps the theme's main heading.
-      const paged = await make(
-        '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
-        '<!--nextpage-->\n<!-- wp:paragraph --><p>Second part</p><!-- /wp:paragraph -->'
-      );
-      ids.push(paged);
-      await admin.page.goto(`/?page_id=${paged}&preview=true`, { waitUntil: 'load' });
-      await expect(admin.page.locator('h1')).toHaveCount(1);
-      await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
-      await admin.page.goto(`/?page_id=${paged}&page=2&preview=true`, { waitUntil: 'load' });
-      await expect(admin.page.locator('h1')).toHaveCount(1);
-      await expect(admin.page.locator('.hiraste-sr h1')).toHaveCount(0);
-      await expect(admin.page.locator('h1')).toHaveText('Odd page');
+      // A page split with Page Breaks shows one part at a time: only the part on show decides the heading and the fonts.
+      const FONTS = 'fonts.googleapis.com/css2?family=Merriweather';
+      const hero = '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->';
+      const para = '<!-- wp:paragraph --><p>Another part</p><!-- /wp:paragraph -->';
+      const brk = '<!-- wp:nextpage -->\n<!--nextpage-->\n<!-- /wp:nextpage -->';
+      const splits = [
+        { name: 'hero first', content: hero + '\n' + brk + '\n' + para, parts: [true, false] },
+        { name: 'hero second', content: para + '\n' + brk + '\n' + hero, parts: [false, true] },
+        { name: 'break at the start', content: '<!--nextpage-->\n' + hero + '\n<!--nextpage-->\n' + para, parts: [true, false] },
+      ];
+      for (const split of splits) {
+        const paged = await make(split.content);
+        ids.push(paged);
+        for (const [index, heroShown] of split.parts.entries()) {
+          await admin.page.goto(`/?page_id=${paged}&page=${index + 1}&preview=true`, { waitUntil: 'load' });
+          const label = split.name + ', part ' + (index + 1);
+          await expect(admin.page.locator('h1'), label).toHaveCount(1);
+          if (heroShown) {
+            await expect(admin.page.locator('.hiraste-sr h1'), label).toHaveText('Hero title');
+          } else {
+            await expect(admin.page.locator('.hiraste-sr'), label).toHaveCount(0);
+            await expect(admin.page.locator('h1'), label).toHaveText('Odd page');
+          }
+          expect((await admin.page.content()).includes(FONTS), label + ' fonts').toBe(heroShown);
+        }
+      }
 
       // A password-protected page shows only the password form, so the theme's title stays.
       const locked = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Locked away', status: 'publish', password: 'secret', content: '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->' } });
@@ -262,6 +275,7 @@ test.describe.serial('Social Responsibility page', () => {
         await vp.goto(`${baseURL}/?page_id=${lockedId}`, { waitUntil: 'load' });
         await expect(vp.locator('form.post-password-form, form[action*="postpass"]')).toHaveCount(1);
         await expect(vp.locator('h1', { hasText: 'Locked away' })).toHaveCount(1);
+        expect(await vp.content(), 'no section is shown, so no fonts').not.toContain('fonts.googleapis.com/css2?family=Merriweather');
       } finally {
         await visitor.close();
       }
@@ -509,7 +523,15 @@ test.describe.serial('Social Responsibility page', () => {
       expect(emptiedNow.attrs.cards[0].label).toBe('Where to stay');
       expect(emptiedNow.attrs.cards[0].url).toBe('/stay/');
       expect(emptiedNow.attrs.cards[1].label).toBe('Collections now');
-      const afterCards = emptiedNow.raw;
+      // A link that is not a working address (a typo in the start) is not kept either: the last good link stays.
+      const typo = [{ ...edited[0], label: 'Where to stay', url: 'htps://example.com/stay/' }, edited[1]];
+      expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(typo) } })).ok()).toBeTruthy();
+      expect((await readCards()).attrs.cards[0].url).toBe('/stay/');
+      // Relative and full addresses are fine.
+      const fine = [{ ...edited[0], url: 'https://example.com/stay/' }, { ...edited[1], url: 'mailto:hello@example.com' }];
+      expect((await client.context.request.post(url, { headers: client.headers, data: { content: withCards(fine) } })).ok()).toBeTruthy();
+      expect((await readCards()).attrs.cards.map((c) => c.url)).toEqual(['https://example.com/stay/', 'mailto:hello@example.com']);
+      const afterCards = (await readCards()).raw;
       // The blocks themselves offer no extra-classes box.
       for (const name of ['hero', 'intro', 'photo', 'feature', 'cards']) {
         const type = await (await admin.context.request.get(`/wp-json/wp/v2/block-types/hiraste/section-${name}`, { headers: admin.headers })).json();

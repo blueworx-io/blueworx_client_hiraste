@@ -60,6 +60,7 @@ final class SL_ESF_Blocks {
 		add_action( 'init', array( $this, 'register' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'load_fonts_for_page' ) );
 		add_action( 'enqueue_block_assets', array( $this, 'load_fonts_in_editor' ) );
+		add_filter( 'block_editor_settings_all', array( $this, 'add_editor_fonts' ) );
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
@@ -78,7 +79,8 @@ final class SL_ESF_Blocks {
 	 */
 	public function load_fonts_for_page(): void {
 		$post = is_singular() ? get_queried_object() : null;
-		if ( $post instanceof WP_Post && false !== strpos( (string) $post->post_content, 'wp:hiraste/section-' ) ) {
+		// A password screen, or another part of a split page, shows no section: nothing to load.
+		if ( $post instanceof WP_Post && ! post_password_required( $post ) && false !== strpos( self::shown_part( $post ), 'wp:hiraste/section-' ) ) {
 			wp_enqueue_style( 'sl-esf-fonts' );
 		}
 	}
@@ -90,6 +92,22 @@ final class SL_ESF_Blocks {
 		if ( is_admin() ) {
 			wp_enqueue_style( 'sl-esf-fonts' );
 		}
+	}
+
+	/**
+	 * Gives the editor canvas (the post editor and the Site Editor, which on older WordPress does not read
+	 * enqueued block assets) the section fonts too.
+	 *
+	 * @param mixed $settings Editor settings.
+	 * @return mixed
+	 */
+	public function add_editor_fonts( $settings ) {
+		if ( is_array( $settings ) ) {
+			$settings['styles']   = isset( $settings['styles'] ) && is_array( $settings['styles'] ) ? $settings['styles'] : array();
+			$settings['styles'][] = array( 'css' => '@import url("' . esc_url_raw( self::FONTS_URL ) . '");' );
+		}
+
+		return $settings;
 	}
 
 	/**
@@ -137,6 +155,13 @@ final class SL_ESF_Blocks {
 		$sole = '' !== $running && 0 === strpos( $running, $ours );
 
 		$others = array( get_stylesheet_directory(), get_template_directory() );
+		// Must-use plugins are not in the active list: look in their folder, and in each folder inside it.
+		if ( defined( 'WPMU_PLUGIN_DIR' ) ) {
+			$others[] = WPMU_PLUGIN_DIR;
+			foreach ( (array) glob( trailingslashit( WPMU_PLUGIN_DIR ) . '*', GLOB_ONLYDIR ) as $mu_dir ) {
+				$others[] = $mu_dir;
+			}
+		}
 		$active = array_merge( (array) get_option( 'active_plugins', array() ), is_multisite() ? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) : array() );
 		foreach ( $active as $plugin ) {
 			$others[] = WP_PLUGIN_DIR . '/' . dirname( (string) $plugin );
@@ -229,6 +254,23 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
+	 * Whether a card's link is one the page can print: not empty, and either a relative address or one that starts
+	 * with a protocol WordPress allows (so a typo like htps:// is not a link).
+	 *
+	 * @param string $link The link as typed.
+	 * @return bool
+	 */
+	private static function is_working_link( string $link ): bool {
+		$link = trim( $link );
+		if ( '' === $link || '' === esc_url_raw( $link ) ) {
+			return false;
+		}
+		$scheme = wp_parse_url( $link, PHP_URL_SCHEME );
+
+		return null === $scheme || false === $scheme || in_array( strtolower( (string) $scheme ), wp_allowed_protocols(), true );
+	}
+
+	/**
 	 * Keeps a photo cards section to the cards it had: each card's words, link and picture can change, but a save
 	 * cannot add a card, take one away or empty the list.
 	 *
@@ -252,7 +294,9 @@ final class SL_ESF_Blocks {
 			$fixed = false;
 			foreach ( $cards as $i => $card ) {
 				foreach ( array( 'label', 'url' ) as $field ) {
-					if ( '' === trim( self::text_value( $card[ $field ] ?? '' ) ) ) {
+					$value = self::text_value( $card[ $field ] ?? '' );
+					$good  = 'url' === $field ? self::is_working_link( $value ) : '' !== trim( $value );
+					if ( ! $good ) {
 						$cards[ $i ][ $field ] = $kept[ $i ][ $field ] ?? '';
 						$fixed                 = true;
 					}
@@ -534,11 +578,32 @@ final class SL_ESF_Blocks {
 			return false;
 		}
 
-		// A page broken into parts shows one at a time: only the part being shown counts.
-		$parts = explode( '<!--nextpage-->', (string) $post->post_content );
-		$shown = $parts[ max( 1, (int) get_query_var( 'page' ) ) - 1 ] ?? end( $parts );
+		return self::blocks_show_hero_title( parse_blocks( self::shown_part( $post ) ) );
+	}
 
-		return self::blocks_show_hero_title( parse_blocks( (string) $shown ) );
+	/**
+	 * The part of a page that is on show. A page split with Page Breaks shows one part at a time, and WordPress
+	 * splits it in its own way (the page break block's comments are dropped, and a break at the very start is
+	 * ignored); this does the same, so the part found here is the part the visitor sees.
+	 *
+	 * @param WP_Post $post The page.
+	 * @return string The part's content.
+	 */
+	private static function shown_part( WP_Post $post ): string {
+		$content = (string) $post->post_content;
+		if ( false === strpos( $content, '<!--nextpage-->' ) ) {
+			return $content;
+		}
+
+		$content = str_replace( array( "\n<!--nextpage-->\n", "\n<!--nextpage-->", "<!--nextpage-->\n" ), '<!--nextpage-->', $content );
+		$content = str_replace( array( '<!-- wp:nextpage -->', '<!-- /wp:nextpage -->' ), '', $content );
+		if ( 0 === strpos( $content, '<!--nextpage-->' ) ) {
+			$content = substr( $content, 15 );
+		}
+		$parts = explode( '<!--nextpage-->', $content );
+		$page  = max( 1, min( count( $parts ), (int) get_query_var( 'page' ) ) );
+
+		return (string) $parts[ $page - 1 ];
 	}
 
 	/**
