@@ -194,14 +194,16 @@ final class SL_ESF_Property_Map {
 		if ( ! $coords && preg_match( '#^https?://(maps\.app\.goo\.gl|goo\.gl/maps)/#i', $link ) ) {
 			$retry_key = 'sl_esf_map_retry_' . $post_id;
 			if ( get_transient( $retry_key ) ) {
+				// Waiting to try again: this page has no map yet either.
+				if ( ! $allow_remote ) {
+					self::keep_page_out_of_cache();
+				}
 				return null;
 			}
 
 			if ( ! $allow_remote ) {
 				// This page has no map yet, so page caches must not keep it once the lookup has run.
-				if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-					define( 'DONOTCACHEPAGE', true );
-				}
+				self::keep_page_out_of_cache();
 				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
 					wp_schedule_single_event( time(), self::CRON_HOOK, [ $post_id ] );
 				}
@@ -212,6 +214,10 @@ final class SL_ESF_Property_Map {
 			if ( is_wp_error( $response ) ) {
 				// Google could not be reached: try again later rather than on every page view.
 				set_transient( $retry_key, 1, HOUR_IN_SECONDS );
+				// Try again by itself once the wait is over, so it does not depend on a page view.
+				if ( ! wp_next_scheduled( self::CRON_HOOK, [ $post_id ] ) ) {
+					wp_schedule_single_event( time() + HOUR_IN_SECONDS + MINUTE_IN_SECONDS, self::CRON_HOOK, [ $post_id ] );
+				}
 				return null;
 			}
 			$coords = self::parse_coordinates( rawurldecode( (string) wp_remote_retrieve_header( $response, 'location' ) ) );
@@ -223,6 +229,15 @@ final class SL_ESF_Property_Map {
 		);
 
 		return $coords;
+	}
+
+	/**
+	 * Asks page caches not to store the page being built.
+	 */
+	private static function keep_page_out_of_cache() {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
 	}
 
 	/**
