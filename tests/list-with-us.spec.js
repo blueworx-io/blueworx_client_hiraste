@@ -383,7 +383,7 @@ test.describe.serial('List With Us page', () => {
     }
   });
 
-  // Last: it deletes the form for good, so no test after it can use the form.
+  // Last: it deletes the form for good and then brings it back, so the site is left as it was found.
   test('a form that was trashed or unpublished is left as it is, not made again', async () => {
     const listForms = async () => {
       const res = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=any&context=edit', { headers: admin.headers });
@@ -393,7 +393,6 @@ test.describe.serial('List With Us page', () => {
     const before = await listForms();
     expect(before).toHaveLength(1);
     const id = before[0].id;
-    let deleted = false;
 
     try {
       // Unpublished: still one form, and the page tells a signed-in editor what to check.
@@ -418,10 +417,22 @@ test.describe.serial('List With Us page', () => {
       expect(await listForms()).toHaveLength(0);
       const emptyTrash = await admin.context.request.get('/wp-json/wp/v2/sureforms_form?per_page=50&status=trash&context=edit', { headers: admin.headers });
       expect(await emptyTrash.json()).toHaveLength(0);
-      deleted = true;
+
+      // An administrator can ask for it again, and gets exactly one new form.
+      const again = await admin.context.request.post('/wp-json/sl-esf/v1/list-with-us-form', { headers: admin.headers });
+      expect(again.ok()).toBeTruthy();
+      expect((await again.json()).made).toBe(true);
+      expect(await listForms()).toHaveLength(1);
+      const twice = await admin.context.request.post('/wp-json/sl-esf/v1/list-with-us-form', { headers: admin.headers });
+      expect((await twice.json()).made).toBe(false);
+      expect(await listForms()).toHaveLength(1);
     } finally {
-      if (!deleted) {
+      // Leave the site with a published form whatever happened above, so the suite can run again on it.
+      const left = await admin.context.request.get(`/wp-json/wp/v2/sureforms_form/${id}?context=edit`, { headers: admin.headers });
+      if (left.ok()) {
         await admin.context.request.post(`/wp-json/wp/v2/sureforms_form/${id}`, { headers: admin.headers, data: { status: 'publish' } });
+      } else {
+        await admin.context.request.post('/wp-json/sl-esf/v1/list-with-us-form', { headers: admin.headers });
       }
     }
   });

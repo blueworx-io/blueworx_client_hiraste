@@ -42,6 +42,48 @@ final class SL_ESF_List_With_Us_Form {
 	 */
 	public function __construct() {
 		add_action( 'admin_init', array( __CLASS__, 'ensure_form' ) );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_route' ) );
+	}
+
+	/**
+	 * An administrator's way to get the form back after it was deleted for good: the form is otherwise never made
+	 * a second time. Only a form that is gone altogether is made again; one in the Trash or unpublished is left
+	 * for the administrator to restore or publish in SureForms.
+	 */
+	public static function register_route(): void {
+		register_rest_route(
+			'sl-esf/v1',
+			'/list-with-us-form',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'remake_if_gone' ),
+				'permission_callback' => static function () {
+					return current_user_can( 'manage_options' );
+				},
+			)
+		);
+	}
+
+	/**
+	 * Makes the form again if the one made before has been deleted for good.
+	 *
+	 * @return array{form_id: int, made: bool}
+	 */
+	public static function remake_if_gone(): array {
+		$remembered = (int) get_option( self::OPTION, 0 );
+		if ( $remembered > 0 && self::POST_TYPE !== get_post_type( $remembered ) ) {
+			delete_option( self::OPTION );
+
+			return array(
+				'form_id' => self::ensure_form(),
+				'made'    => true,
+			);
+		}
+
+		return array(
+			'form_id' => self::form_id(),
+			'made'    => false,
+		);
 	}
 
 	/**

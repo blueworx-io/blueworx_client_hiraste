@@ -44,7 +44,7 @@ Current enhancements include:
 == Changelog ==
 
 = 0.14.0 =
-* New locked List With Us page layout and enquiry form. Start it from Pages > Add New with ?hiraste_layout=list-with-us added to the address. Hirasté can change the words, images and links, but cannot add, move or remove sections. The enquiry form (eight fields, six required) is made in SureForms the first time an administrator opens the dashboard with SureForms on; entries are kept in SureForms and each one is emailed to hello@hiraste.com.
+* New locked List With Us page layout and enquiry form. Start it from Pages > Add New with ?hiraste_layout=list-with-us added to the address. Hirasté can change the words, images and links, but cannot add, move or remove sections. If the enquiry form is deleted for good it is not made again by itself; an administrator can ask for it again with a POST to /wp-json/sl-esf/v1/list-with-us-form. The enquiry form (eight fields, six required) is made in SureForms the first time an administrator opens the dashboard with SureForms on; entries are kept in SureForms and each one is emailed to hello@hiraste.com.
 
 = 0.13.0 =
 * New locked Social Responsibility page layout. Start it from Pages > Add New with ?hiraste_layout=social-responsibility added to the address (the pattern inserter also offers it, but a page started that way is not locked until an administrator locks it). Hirasté can change the words, images and links, but cannot add, move or remove sections. Only pages made from this layout are locked; every other page on the site works as before. Its bundled photos keep working after the site moves to a new domain, the plugins folder moves, or the plugin folder is renamed.
