@@ -19,6 +19,9 @@
 	// there; a picture chosen from the media library is already a full address.
 	function imageSrc( u ) {
 		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
+		// A full address into the plugin's pictures, saved on another site or folder, is read from here instead.
+		var old = /^https?:\/\/.+\/assets\/images\/(social-responsibility\/[^\/?#]+)$/.exec( u );
+		if ( old && base ) { return base + old[ 1 ]; }
 		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
 	}
 

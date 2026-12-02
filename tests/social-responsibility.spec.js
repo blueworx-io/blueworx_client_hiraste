@@ -145,10 +145,16 @@ test.describe.serial('Social Responsibility page', () => {
     const ids = [];
     try {
       // Extra spaces in the block comment: still the same block, still locked.
-      const spaced = await make('<!--   wp:hiraste/section-photo {"imageUrl":"https://old.example.com/wp-content/plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
+      const spaced = await make('<!--   wp:hiraste/section-photo {"imageUrl":"https://old.example.com/custom-plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
       ids.push(spaced);
       const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
       expect(full.meta._blueworx_page_lock).toBe(true);
+
+      // A section comment written with a leading slash is still a section, so the page is still locked.
+      const slashed = await make('<!-- /wp:hiraste/section-photo {"imageUrl":"social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
+      ids.push(slashed);
+      const slashedFull = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${slashed}?context=edit`, { headers: admin.headers })).json();
+      expect(slashedFull.meta._blueworx_page_lock).toBe(true);
 
       // A picture saved by an earlier build with a full address loads from where the plugin is now.
       await admin.page.goto(`/?page_id=${spaced}&preview=true`, { waitUntil: 'load' });
@@ -162,6 +168,17 @@ test.describe.serial('Social Responsibility page', () => {
       await admin.page.goto(`/?page_id=${noTitle}&preview=true`, { waitUntil: 'load' });
       await expect(admin.page.locator('h1')).toHaveCount(1);
       await expect(admin.page.locator('.hiraste-sr h1')).toHaveCount(0);
+
+      // With a titled hero the page's own title is dropped, but other posts' titles in a list of posts stay.
+      const withList = await make(
+        '<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->\n\n' +
+        '<!-- wp:query {"query":{"perPage":3,"postType":"post","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
+      );
+      ids.push(withList);
+      await admin.page.goto(`/?page_id=${withList}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.hiraste-sr h1')).toHaveText('Hero title');
+      expect(await admin.page.locator('.wp-block-query .wp-block-post-title').count()).toBeGreaterThan(0);
     } finally {
       for (const id of ids) {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });

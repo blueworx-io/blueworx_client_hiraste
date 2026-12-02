@@ -38,7 +38,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
-		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ) );
+		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'wp_insert_post_data', array( $this, 'seed_new_page' ), 5, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
 	}
@@ -58,7 +58,7 @@ final class SL_ESF_Blocks {
 		}
 
 		// Block comments may carry extra spaces and still be the same blocks, as WordPress's own parser reads them.
-		return '' !== self::requested_layout( $post ) || 1 === preg_match( '/<!--\s+wp:hiraste\/section-/', (string) $post->post_content );
+		return '' !== self::requested_layout( $post ) || 1 === preg_match( '/<!--\s+\/?wp:hiraste\/section-/', (string) $post->post_content );
 	}
 
 	/**
@@ -71,8 +71,9 @@ final class SL_ESF_Blocks {
 	 */
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
-		// A page saved by an earlier build holds a full address into the plugin's pictures; read it from where the plugin is now.
-		if ( preg_match( '#^https?://.+/wp-content/plugins/[^/]+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) ) {
+		// A page saved by an earlier build holds a full address into the plugin's pictures (wherever the plugins
+		// folder was on that site); read it from where the plugin is now.
+		if ( preg_match( '#^https?://.+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) ) {
 			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
 		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
@@ -280,10 +281,23 @@ final class SL_ESF_Blocks {
 	 * A block theme prints the page title as its own heading above the content. A page with a hero
 	 * already has its main heading there, so the second one is dropped.
 	 *
-	 * @param mixed $html The title block's markup.
+	 * Only the page's own title is dropped: titles inside a list of posts (a Query Loop) are other posts' titles
+	 * and stay.
+	 *
+	 * @param mixed         $html  The title block's markup.
+	 * @param mixed         $block The parsed block.
+	 * @param WP_Block|null $instance The block being drawn, with the context it was drawn in.
 	 * @return mixed
 	 */
-	public function hide_block_theme_title( $html ) {
+	public function hide_block_theme_title( $html, $block = null, $instance = null ) {
+		$context = $instance instanceof WP_Block && is_array( $instance->context ) ? $instance->context : array();
+		if ( isset( $context['queryId'] ) ) {
+			return $html;
+		}
+		if ( isset( $context['postId'] ) && (int) $context['postId'] !== (int) get_queried_object_id() ) {
+			return $html;
+		}
+
 		if ( self::hero_title_shown() ) {
 			return '';
 		}
