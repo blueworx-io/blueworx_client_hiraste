@@ -34,15 +34,18 @@ final class SL_ESF_Property_Map {
 		add_shortcode( 'property_map', [ $this, 'render_shortcode' ] );
 		add_action( 'add_meta_boxes_property', [ $this, 'add_meta_box' ] );
 		add_action( 'save_post_property', [ $this, 'save_meta_box' ], 10, 2 );
+		// After ACF has saved the property's fields (it does so on save_post), so a new link is seen.
+		add_action( 'save_post', [ $this, 'look_up_after_save' ], 99, 2 );
 		add_action( self::CRON_HOOK, [ __CLASS__, 'resolve_in_background' ] );
 		add_action( 'template_redirect', [ $this, 'buffer_map_pages' ], 0 );
 	}
 
 	/**
-	 * Pages that show property cards (a property, search results, property and
-	 * taxonomy archives) are held in an output buffer until they are built, so a
+	 * Front-end pages are held in an output buffer until they are built, so a
 	 * card that finds its map still pending can still send no-store headers.
-	 * Without it the page head has usually been sent by then.
+	 * Without it the page head has usually been sent by then. Every page is
+	 * buffered, not only property pages, because the results widget can sit on
+	 * any Elementor page and the page is not known to hold it beforehand.
 	 */
 	public function buffer_map_pages() {
 		if ( is_admin() || is_feed() || is_robots() || is_embed() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
@@ -52,8 +55,7 @@ final class SL_ESF_Property_Map {
 			return;
 		}
 
-		$wanted = is_singular( 'property' ) || is_search() || is_post_type_archive( 'property' ) || is_tax( [ 'destinations', 'collections', 'amenities' ] );
-		if ( apply_filters( 'sl_esf_buffer_map_page', $wanted ) ) {
+		if ( apply_filters( 'sl_esf_buffer_map_page', true ) ) {
 			ob_start();
 		}
 	}
@@ -440,6 +442,26 @@ final class SL_ESF_Property_Map {
 		<?php
 	}
 
+	/**
+	 * The editor is waiting on the save anyway, so look a new or changed Google
+	 * Maps link up now rather than on a visitor's page.
+	 */
+	public function look_up_after_save( $post_id, $post ) {
+		if ( ! $post instanceof WP_Post || 'property' !== $post->post_type || 'publish' !== $post->post_status ) {
+			return;
+		}
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || wp_doing_cron() || ( defined( 'WP_IMPORTING' ) && WP_IMPORTING ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) || ! self::needs_lookup( $post_id ) ) {
+			return;
+		}
+
+		// A changed link deserves a fresh try, not the wait left over from an old failure.
+		delete_transient( 'sl_esf_map_retry_' . $post_id );
+		self::resolve_in_background( $post_id );
+	}
+
 	public function save_meta_box( $post_id, $post ) {
 		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
 			return;
@@ -462,11 +484,6 @@ final class SL_ESF_Property_Map {
 			} else {
 				update_post_meta( $post_id, $key, $value );
 			}
-		}
-
-		// The editor is waiting on this save anyway, so look the link up now rather than on a visitor's page.
-		if ( 'publish' === $post->post_status && self::needs_lookup( $post_id ) ) {
-			self::find_from_google_link( $post_id, true );
 		}
 	}
 }
