@@ -21,6 +21,8 @@ final class SL_ESF_Property_Map {
 	const META_LNG     = '_sl_esf_map_lng';
 	const META_AREA    = '_sl_esf_map_area';
 	const META_FOUND   = '_sl_esf_map_found';
+	const META_TRIED   = '_sl_esf_map_tried';
+	const SAVE_LOOKUPS = 2;
 	const NONCE_ACTION = 'sl_esf_map_location';
 	const ZOOM         = 14;
 	const CRON_HOOK    = 'sl_esf_resolve_map_location';
@@ -457,6 +459,27 @@ final class SL_ESF_Property_Map {
 			return;
 		}
 
+		// Only a link nobody has tried yet is looked up here. One that was already looked up,
+		// or that failed because Google was unreachable, is left to the retry that is queued
+		// for it, so saving again (or bulk editing) never waits on Google again.
+		$link = self::get_google_link( $post_id );
+		if ( $link === '' || get_post_meta( $post_id, self::META_TRIED, true ) === $link ) {
+			return;
+		}
+		$found = get_post_meta( $post_id, self::META_FOUND, true );
+		if ( is_array( $found ) && isset( $found['link'] ) && $found['link'] === $link ) {
+			return;
+		}
+
+		// One save can run this twice (block editor) and a bulk edit runs it for many
+		// properties, so a request makes only a couple of attempts.
+		static $attempts = 0;
+		if ( $attempts >= self::SAVE_LOOKUPS ) {
+			return;
+		}
+		$attempts++;
+
+		update_post_meta( $post_id, self::META_TRIED, $link );
 		// A changed link deserves a fresh try, not the wait left over from an old failure.
 		delete_transient( 'sl_esf_map_retry_' . $post_id );
 		self::resolve_in_background( $post_id );
