@@ -1,0 +1,36 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/section-criteria",
+	"title": "Three points section",
+	"category": "design",
+	"icon": "columns",
+	"description": "A centred heading, three short points side by side, then a closing line and a handwritten sign-off.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"heading": { "type": "string", "default": "" },
+		"items": {
+			"type": "array",
+			"items": { "type": "object" },
+			"default": [
+				{ "title": "", "body": "" },
+				{ "title": "", "body": "" },
+				{ "title": "", "body": "" }
+			]
+		},
+		"closing": { "type": "string", "default": "" },
+		"signoff": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-block-section",
+	"render": "file:./render.php"
+}

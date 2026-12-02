@@ -21,7 +21,7 @@ final class SL_ESF_Blocks {
 	 *
 	 * @var string[]
 	 */
-	const SECTIONS = array( 'section-hero', 'section-intro', 'section-photo', 'section-feature', 'section-cards' );
+	const SECTIONS = array( 'section-hero', 'section-intro', 'section-photo', 'section-feature', 'section-cards', 'section-criteria', 'section-form' );
 
 	/**
 	 * Where the brand typefaces come from (Google Fonts; there are no local font files).
@@ -51,6 +51,8 @@ final class SL_ESF_Blocks {
 		'social-responsibility/planet.jpg',
 		'social-responsibility/destinations.jpg',
 		'social-responsibility/collections.jpg',
+		'list-with-us/hero.jpg',
+		'list-with-us/wide.jpg',
 	);
 
 	/**
@@ -126,11 +128,34 @@ final class SL_ESF_Blocks {
 			return ! array_key_exists( 'cards', $attrs ) || self::has_complete_card( $attrs['cards'] );
 		}
 
+		if ( 'hiraste/section-criteria' === $name ) {
+			foreach ( is_array( $attrs['items'] ?? null ) ? $attrs['items'] : array() as $item ) {
+				if ( is_array( $item ) && '' !== self::text_value( $item['title'] ?? '' ) . self::text_value( $item['body'] ?? '' ) ) {
+					return true;
+				}
+			}
+		}
+		if ( 'hiraste/section-form' === $name ) {
+			// The form alone is enough to draw the section.
+			// With SureForms off there is no form, so the words decide, as they do in render.php.
+			if ( SL_ESF_List_With_Us_Form::is_available() ) {
+				$form = (int) ( $attrs['formId'] ?? 0 );
+				if ( $form > 0 && SL_ESF_List_With_Us_Form::POST_TYPE === get_post_type( $form ) && 'publish' === get_post_status( $form ) ) {
+					return true;
+				}
+				if ( SL_ESF_List_With_Us_Form::form_id() > 0 ) {
+					return true;
+				}
+			}
+		}
+
 		$shown = array(
 			'hiraste/section-hero'    => array( 'title', 'imageUrl' ),
 			'hiraste/section-photo'   => array( 'imageUrl' ),
 			'hiraste/section-intro'   => array( 'eyebrow', 'heading', 'lead', 'signoff' ),
 			'hiraste/section-feature' => array( 'eyebrow', 'heading', 'imageUrl', 'highlight', 'listLabel' ),
+			'hiraste/section-criteria' => array( 'heading', 'closing', 'signoff' ),
+			'hiraste/section-form'    => array( 'heading', 'intro' ),
 		);
 		foreach ( $shown[ $name ] ?? array() as $key ) {
 			if ( '' !== self::text_value( $attrs[ $key ] ?? '' ) ) {
@@ -242,6 +267,8 @@ final class SL_ESF_Blocks {
 		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
 		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
 		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-criteria' => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-form'    => array( 'align', 'className', 'anchor', 'formId' ),
 	);
 
 	/**
@@ -295,6 +322,9 @@ final class SL_ESF_Blocks {
 				}
 			}
 			if ( 'hiraste/section-cards' === $block['blockName'] && self::keep_card_slots( $was[ $i ]['attrs'], $block['attrs'] ) ) {
+				$changed = true;
+			}
+			if ( 'hiraste/section-criteria' === $block['blockName'] && self::keep_point_slots( $was[ $i ]['attrs'], $block['attrs'] ) ) {
 				$changed = true;
 			}
 		}
@@ -394,6 +424,41 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
+	 * Keeps a three points section to the points it had: each point's words can change, but a save cannot add a
+	 * point, take one away or turn the list into anything else.
+	 *
+	 * @param array $before The saved section's attributes.
+	 * @param array $after  The attributes being saved, put right in place.
+	 * @return bool Whether they had to be put right.
+	 */
+	private static function keep_point_slots( array $before, array &$after ): bool {
+		$has_saved = array_key_exists( 'items', $before ) && is_array( $before['items'] );
+		$kept      = $has_saved ? $before['items'] : array();
+		if ( ! $has_saved ) {
+			$type = WP_Block_Type_Registry::get_instance()->get_registered( 'hiraste/section-criteria' );
+			$kept = ( $type && is_array( $type->attributes['items']['default'] ?? null ) ) ? $type->attributes['items']['default'] : array();
+		}
+		$slots = count( $kept );
+
+		$items = $after['items'] ?? null;
+		$fine  = is_array( $items ) && count( $items ) === $slots && array_keys( $items ) === range( 0, max( 0, $slots - 1 ) ) && count( array_filter( $items, 'is_array' ) ) === $slots;
+		if ( $fine ) {
+			return false;
+		}
+		if ( ! array_key_exists( 'items', $after ) && ! $has_saved ) {
+			return false;
+		}
+
+		if ( $has_saved ) {
+			$after['items'] = $before['items'];
+		} else {
+			unset( $after['items'] );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Gathers references to this plugin's section blocks, at any depth, in the order they appear.
 	 *
 	 * @param array $blocks   Parsed blocks.
@@ -467,7 +532,7 @@ final class SL_ESF_Blocks {
 	 * @return string
 	 */
 	public static function bundled_picture( string $url ): string {
-		if ( ! preg_match( '#^(?:(?:https?:)?//[^/]+)?/(?:[^?\#]*/)?([^/?\#]+)/assets/images/(social-responsibility/[^/?\#]+)$#i', $url, $found ) ) {
+		if ( ! preg_match( '#^(?:(?:https?:)?//[^/]+)?/(?:[^?\#]*/)?([^/?\#]+)/assets/images/((?:social-responsibility|list-with-us)/[^/?\#]+)$#i', $url, $found ) ) {
 			return '';
 		}
 		// The folder is matched without regard to capitals; the picture's own filename must match exactly.
@@ -565,6 +630,10 @@ final class SL_ESF_Blocks {
 			'social-responsibility' => array(
 				'label' => __( 'Social Responsibility page', 'blueworx-hiraste-enhancements' ),
 				'title' => __( 'Social Responsibility', 'blueworx-hiraste-enhancements' ),
+			),
+			'list-with-us'          => array(
+				'label' => __( 'List With Us page', 'blueworx-hiraste-enhancements' ),
+				'title' => __( 'List With Us', 'blueworx-hiraste-enhancements' ),
 			),
 		);
 	}
