@@ -1,0 +1,307 @@
+/*
+ * The Social Responsibility page sections. Colours, fonts and text sizes are the named styles from
+ * assets/sl-esf-theme-names.css; measures are in tokens.css.
+ *
+ * 100vw includes a desktop scrollbar, so a full-width section is a scrollbar wider than the page and
+ * would let it scroll sideways by that sliver. The rule is on body as well as html: on html alone the
+ * browser hands it to the window. Clipping, unlike hidden, keeps sticky headers working.
+ */
+html:has(.hiraste-sr),
+body:has(.hiraste-sr) {
+	overflow-x: clip;
+}
+
+.hiraste-sr {
+	box-sizing: border-box;
+	position: relative;
+	width: 100vw;
+	max-width: 100vw;
+	margin-block: 0;
+	margin-left: calc(50% - 50vw);
+	margin-right: 0;
+	padding: 0;
+	background: var(--color-background);
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-body);
+	line-height: 1.6;
+}
+
+/* In the block editor a preview fills the editing canvas: 100vw there would be the whole browser window. */
+.editor-styles-wrapper .hiraste-sr {
+	width: 100%;
+	max-width: 100%;
+	margin-left: 0;
+}
+
+.hiraste-sr *,
+.hiraste-sr *::before,
+.hiraste-sr *::after {
+	box-sizing: border-box;
+}
+
+.hiraste-sr__inner {
+	width: 100%;
+	max-width: var(--shell);
+	margin-inline: auto;
+	padding: var(--space-6) var(--gutter) 0;
+}
+
+/* The orange line that sits between one section and the next. */
+.hiraste-sr__line {
+	display: block;
+	width: var(--line-width);
+	height: var(--line-height);
+	margin-inline: auto;
+	background: var(--color-line);
+}
+
+.hiraste-sr p {
+	margin: 0 0 var(--space-2);
+}
+
+.hiraste-sr a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.hiraste-sr a:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}
+
+/* The orange label above a heading. Its margin has to beat the paragraph rule above, or the label sits off-centre. */
+.hiraste-sr .hiraste-sr__eyebrow {
+	max-width: var(--measure-wide);
+	margin: 0 auto var(--space-2);
+	color: var(--color-heading);
+	font-family: var(--font-body);
+	font-size: var(--text-eyebrow);
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-eyebrow);
+	text-align: center;
+	text-transform: uppercase;
+	overflow-wrap: anywhere;
+}
+
+@media (width <= 599px) {
+	.hiraste-sr .hiraste-sr__eyebrow {
+		letter-spacing: var(--letter-spacing-eyebrow-small);
+	}
+}
+
+.hiraste-sr__heading {
+	max-width: var(--measure-wide);
+	margin: 0 auto var(--space-5);
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-subheading);
+	font-weight: 400;
+	line-height: 1.2;
+	text-align: center;
+}
+
+.hiraste-sr .hiraste-sr__lead,
+.hiraste-sr .hiraste-sr__strong {
+	font-weight: 700;
+}
+
+.hiraste-sr .hiraste-sr__lead {
+	font-size: var(--text-lead);
+}
+
+/* Hero: a photo with a 40% shade and the page title over it. */
+.hiraste-sr-hero {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--hero-height);
+	overflow: hidden;
+	background: var(--color-shade);
+}
+
+.hiraste-sr-hero__image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.hiraste-sr-hero__shade {
+	position: absolute;
+	inset: 0;
+	background: var(--color-shade);
+}
+
+.hiraste-sr .hiraste-sr-hero__title {
+	position: relative;
+	max-width: var(--measure-wide);
+	margin: 0;
+	padding: var(--space-5) var(--gutter);
+	color: var(--color-on-image);
+	font-family: var(--font-heading);
+	font-size: var(--text-hero);
+	font-weight: 400;
+	line-height: 1.2;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+/* Intro: centred words. */
+.hiraste-sr-intro__text {
+	max-width: var(--measure);
+	margin-inline: auto;
+	text-align: center;
+}
+
+/* Wide photo. */
+.hiraste-sr-photo__image {
+	display: block;
+	width: 100%;
+	max-width: 1280px;
+	height: auto;
+	margin-inline: auto;
+	aspect-ratio: var(--wide-photo-ratio);
+	object-fit: cover;
+}
+
+/* Photo beside words. The sand band sits behind the whole section, below its line. */
+.hiraste-sr-feature--band .hiraste-sr-feature__band {
+	margin-top: 0;
+	background: var(--color-surface);
+}
+
+.hiraste-sr-feature__columns {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--column-gap);
+	align-items: center;
+	max-width: 1280px;
+	margin-inline: auto;
+}
+
+.hiraste-sr-feature__photo {
+	width: 100%;
+}
+
+.hiraste-sr-feature__photo img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.hiraste-sr-feature__list {
+	margin: 0 0 var(--space-2);
+	padding-left: var(--space-3);
+}
+
+.hiraste-sr-feature__list li {
+	margin-bottom: var(--space-1);
+}
+
+/* The last section's words end the page; every section but the hero ends with the same space. */
+.hiraste-sr-intro__inner,
+.hiraste-sr-photo .hiraste-sr__inner,
+.hiraste-sr-feature .hiraste-sr__inner {
+	padding-bottom: var(--space-6);
+}
+
+.hiraste-sr-photo .hiraste-sr__inner {
+	padding-bottom: 0;
+}
+
+/* One column on a tablet or phone, photo first as it is on the page. */
+@media (width <= 899px) {
+	.hiraste-sr-feature__columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Sign-off under the closing words. */
+.hiraste-sr .hiraste-sr__signoff {
+	margin: var(--space-3) 0 0;
+	color: var(--color-text);
+	font-family: var(--font-script);
+	font-size: var(--text-signoff);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: var(--letter-spacing-signoff);
+	text-align: center;
+}
+
+/* Two photo cards on the sand band. The whole card is the link. */
+.hiraste-sr-cards__band {
+	display: flex;
+	align-items: center;
+	min-height: var(--cards-band-height);
+	background: var(--color-surface);
+}
+
+.hiraste-sr-cards__band .hiraste-sr__inner {
+	padding-bottom: var(--space-6);
+}
+
+.hiraste-sr-cards__list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--card-gap);
+	max-width: 1280px;
+	margin: 0 auto;
+	padding: 0;
+	list-style: none;
+}
+
+.hiraste-sr .hiraste-sr-cards__card {
+	display: block;
+	text-decoration: none;
+}
+
+.hiraste-sr-cards__photo {
+	display: block;
+	width: 100%;
+	height: var(--card-photo-height);
+	overflow: hidden;
+}
+
+.hiraste-sr-cards__photo img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.hiraste-sr-cards__label {
+	display: block;
+	margin-top: var(--space-3);
+	color: var(--color-heading);
+	font-family: var(--font-heading);
+	font-size: var(--text-card-label);
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-card);
+	text-align: center;
+}
+
+.hiraste-sr .hiraste-sr-cards__card:hover .hiraste-sr-cards__label,
+.hiraste-sr .hiraste-sr-cards__card:focus-visible .hiraste-sr-cards__label {
+	text-decoration: underline;
+}
+
+.hiraste-sr .hiraste-sr-cards__card:focus-visible {
+	outline: 2px solid var(--color-text);
+	outline-offset: 4px;
+}
+
+/* Cards stack on a phone. */
+@media (width <= 599px) {
+	.hiraste-sr-cards__band {
+		min-height: 0;
+	}
+
+	.hiraste-sr-cards__list {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

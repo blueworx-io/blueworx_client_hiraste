@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.12.0
+Stable tag: 0.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,7 @@ Current enhancements include:
 * Unit popup that loads the clicked unit's Elementor template.
 * Read more toggle for long text blocks.
 * Ad-free property map on search results and property pages.
+* Locked Social Responsibility page layout built from section blocks (with Destinations and Collections cards).
 * One-off fill-in of each unit's Property field from its property.
 * Active Enhancements admin information page.
 * Automatic updates from GitHub releases.
@@ -40,6 +41,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.13.0 =
+* New locked Social Responsibility page layout. Start it from Pages > Add New with ?hiraste_layout=social-responsibility added to the address (the pattern inserter also offers it, but a page started that way is not locked until an administrator locks it). Hirasté can change the words, images and links, but cannot add, move or remove sections. Only pages made from this layout are locked; every other page on the site works as before. Its bundled photos keep working after the site moves to a new domain, the plugins folder moves, or the plugin folder is renamed.
 
 = 0.12.0 =
 * Faster search results and property pages. Matching properties by guests and units now reads its data in bulk instead of one property at a time. Map locations are no longer looked up on Google while a page is being built; they are fetched in the background instead. Looking up Elementor templates is done once per page, and a template can no longer end up rendering itself. Opening Elementor in admin does less work on every permission check. Pages waiting on a map lookup are also marked not to be cached by CDNs, the lookup still runs when WP-Cron is switched off, and a widget placed inside its own template now prints nothing.

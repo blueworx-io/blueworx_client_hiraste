@@ -1,0 +1,233 @@
+/**
+ * The section blocks in the block editor. Every field is in the right-hand panel, and the preview in
+ * the page is drawn by each block's render.php. Plain JavaScript on the React WordPress already
+ * loads: no build step.
+ *
+ * The layout (which sections, in which order, which side the photo is on) is not editable here: only
+ * words, images and list items are.
+ */
+( function () {
+	'use strict';
+
+	var el = wp.element.createElement;
+	var __ = wp.i18n.__;
+	var c = wp.components;
+	var be = wp.blockEditor;
+	var D = 'blueworx-hiraste-enhancements';
+
+	// A picture kept as a path inside the plugin's images folder (as the starting layout saves it) shows from
+	// there; so does a full address into one of the plugin's own pictures saved under another domain, plugins
+	// folder or plugin folder name, exactly as the page works it out. A picture chosen from the media library, or
+	// from anywhere else, is already a full address and is left alone.
+	function imageSrc( u ) {
+		var base = ( window.slEsfBlocks && window.slEsfBlocks.imagesUrl ) || '';
+		var folders = ( window.slEsfBlocks && window.slEsfBlocks.folders ) || [];
+		var bundled = ( window.slEsfBlocks && window.slEsfBlocks.bundled ) || [];
+		// The folder is matched without regard to capitals; the picture's own filename must match exactly, as it does on the page.
+		var own = /^(?:(?:https?:)?\/\/[^\/]+)?\/(?:[^?#]*\/)?([^\/?#]+)\/assets\/images\/(social-responsibility\/[^\/?#]+)$/i.exec( u );
+		if ( own && base && folders.indexOf( own[ 1 ].toLowerCase() ) !== -1 && bundled.indexOf( own[ 2 ] ) !== -1 ) { return base + own[ 2 ]; }
+		return /^(https?:)?\/\/|^\//.test( u ) ? u : base + u;
+	}
+
+	function text( v ) { return typeof v === 'string' || typeof v === 'number' ? String( v ) : ''; }
+
+	// A list of words in the panel: one text box for each, with move up, move down and remove, and an add button.
+	function listControl( o ) {
+		var items = Array.isArray( o.items ) ? o.items.map( text ) : [];
+		var max = o.max || 0;
+		var min = o.min || 0;
+
+		function put( next ) { o.onChange( next ); }
+		function change( i, v ) { put( items.map( function ( t, n ) { return n === i ? v : t; } ) ); }
+		function move( i, by ) {
+			var j = i + by;
+			if ( j < 0 || j >= items.length ) { return; }
+			var next = items.slice();
+			var tmp = next[ i ];
+			next[ i ] = next[ j ];
+			next[ j ] = tmp;
+			put( next );
+		}
+
+		var rows = items.map( function ( t, i ) {
+			return el(
+				'div',
+				{ key: i, role: 'group', 'aria-label': o.itemLabel + ' ' + ( i + 1 ), style: { marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid #ddd' } },
+				el( c.TextareaControl, {
+					__nextHasNoMarginBottom: true,
+					label: o.itemLabel + ' ' + ( i + 1 ),
+					value: t,
+					rows: o.rows || 3,
+					onChange: function ( v ) { change( i, v ); },
+				} ),
+				el(
+					'div',
+					{ style: { display: 'flex', gap: '4px', marginTop: '8px' } },
+					el( c.Button, { size: 'small', variant: 'secondary', disabled: i === 0, onClick: function () { move( i, -1 ); } }, __( 'Move up', D ) ),
+					el( c.Button, { size: 'small', variant: 'secondary', disabled: i === items.length - 1, onClick: function () { move( i, 1 ); } }, __( 'Move down', D ) ),
+					el( c.Button, {
+						size: 'small',
+						variant: 'tertiary',
+						isDestructive: true,
+						disabled: items.length <= min,
+						onClick: function () { put( items.filter( function ( _, n ) { return n !== i; } ) ); },
+					}, __( 'Remove', D ) )
+				)
+			);
+		} );
+
+		var atMax = !! max && items.length >= max;
+		rows.push( el( c.Button, { key: 'add', variant: 'primary', disabled: atMax, onClick: function () { put( items.concat( [ '' ] ) ); } }, o.addLabel ) );
+
+		return el.apply( null, [ c.PanelBody, { title: o.label, initialOpen: !! o.open, key: o.key } ].concat( rows ) );
+	}
+
+	// Picks an image from the media library. Reports imageId, imageUrl and imageAlt; a newly chosen image
+	// brings its own description, never the old image's. Returns the fields; imageControl() puts them in a panel.
+	function imageFields( a, set ) {
+		return [
+			el( be.MediaUploadCheck, null,
+				el( be.MediaUpload, {
+					allowedTypes: [ 'image' ],
+					onSelect: function ( m ) { set( { imageId: m.id, imageUrl: m.url, imageAlt: m.alt || '' } ); },
+					render: function ( p ) {
+						return el( c.Button, { variant: 'secondary', onClick: p.open }, a.imageUrl ? __( 'Change image', D ) : __( 'Choose image', D ) );
+					},
+				} )
+			),
+			a.imageUrl ? el( 'img', { src: imageSrc( a.imageUrl ), alt: '', style: { display: 'block', maxWidth: '100%', margin: '12px 0' } } ) : null,
+			el( c.TextControl, {
+				__nextHasNoMarginBottom: true,
+				label: __( 'Image description (alt text)', D ),
+				help: __( 'Say what the photo shows. Leave empty only if it is purely decoration.', D ),
+				value: a.imageAlt || '',
+				onChange: function ( v ) { set( { imageAlt: v } ); },
+			} )
+		];
+	}
+
+	function imageControl( a, set ) {
+		return el.apply( null, [ c.PanelBody, { title: __( 'Image', D ), initialOpen: false, key: 'image' } ].concat( imageFields( a, set ) ) );
+	}
+
+	// A panel of plain text boxes, each bound to one attribute: [ { key, label, multiline } ].
+	function fieldsPanel( a, set, fields ) {
+		return el(
+			c.PanelBody,
+			{ title: __( 'Words', D ), initialOpen: true, key: 'words' },
+			fields.map( function ( f ) {
+				var Field = f.multiline ? c.TextareaControl : c.TextControl;
+				return el( Field, {
+					key: f.key,
+					__nextHasNoMarginBottom: true,
+					label: f.label,
+					value: text( a[ f.key ] ),
+					onChange: function ( v ) { var n = {}; n[ f.key ] = v; set( n ); },
+				} );
+			} )
+		);
+	}
+
+	function paragraphs( a, set ) {
+		return listControl( {
+			key: 'paragraphs',
+			label: __( 'Paragraphs', D ),
+			itemLabel: __( 'Paragraph', D ),
+			addLabel: __( 'Add paragraph', D ),
+			items: a.paragraphs,
+			max: 8,
+			open: true,
+			onChange: function ( v ) { set( { paragraphs: v } ); },
+		} );
+	}
+
+	// A section whose preview is drawn by its render.php, with every field in the panel.
+	function serverBlock( name, panels ) {
+		wp.blocks.registerBlockType( name, {
+			edit: function ( props ) {
+				var blockProps = be.useBlockProps();
+				return el(
+					wp.element.Fragment,
+					null,
+					el.apply( null, [ be.InspectorControls, null ].concat( panels( props.attributes, props.setAttributes ) ) ),
+					el( 'div', blockProps, el( wp.serverSideRender, { block: name, attributes: props.attributes, httpMethod: 'POST' } ) )
+				);
+			},
+			// Nothing is saved but the attributes: render.php draws the section.
+			save: function () { return null; },
+		} );
+	}
+
+	serverBlock( 'hiraste/section-hero', function ( a, set ) {
+		return [
+			fieldsPanel( a, set, [ { key: 'title', label: __( 'Page title', D ) } ] ),
+			imageControl( a, set ),
+		];
+	} );
+
+	serverBlock( 'hiraste/section-intro', function ( a, set ) {
+		return [
+			fieldsPanel( a, set, [
+				{ key: 'eyebrow', label: __( 'Label', D ) },
+				{ key: 'heading', label: __( 'Heading', D ), multiline: true },
+				{ key: 'lead', label: __( 'Bold closing line', D ), multiline: true },
+				{ key: 'signoff', label: __( 'Sign-off (handwritten, optional)', D ) },
+			] ),
+			paragraphs( a, set ),
+		];
+	} );
+
+	serverBlock( 'hiraste/section-photo', function ( a, set ) {
+		return [ imageControl( a, set ) ];
+	} );
+
+	serverBlock( 'hiraste/section-feature', function ( a, set ) {
+		return [
+			fieldsPanel( a, set, [
+				{ key: 'eyebrow', label: __( 'Label', D ) },
+				{ key: 'heading', label: __( 'Heading', D ), multiline: true },
+				{ key: 'highlight', label: __( 'Bold sentence after the paragraphs (optional)', D ), multiline: true },
+				{ key: 'listLabel', label: __( 'Bold line above the list', D ) },
+			] ),
+			paragraphs( a, set ),
+			listControl( {
+				key: 'bullets',
+				label: __( 'List', D ),
+				itemLabel: __( 'List item', D ),
+				addLabel: __( 'Add list item', D ),
+				items: a.bullets,
+				max: 8,
+				rows: 2,
+				onChange: function ( v ) { set( { bullets: v } ); },
+			} ),
+			imageControl( a, set ),
+		];
+	} );
+
+	// The two photo cards: each one's words, address and picture. The cards themselves are fixed.
+	serverBlock( 'hiraste/section-cards', function ( a, set ) {
+		var cards = Array.isArray( a.cards ) ? a.cards : [];
+		function change( i, patch ) {
+			set( { cards: cards.map( function ( card, n ) { return n === i ? Object.assign( {}, card, patch ) : card; } ) } );
+		}
+		return cards.map( function ( card, i ) {
+			return el.apply( null, [
+				c.PanelBody,
+				{ title: __( 'Card', D ) + ' ' + ( i + 1 ) + ( card.label ? ': ' + card.label : '' ), initialOpen: 0 === i, key: i },
+				el( c.TextControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Words under the photo', D ),
+					value: text( card.label ),
+					onChange: function ( v ) { change( i, { label: v } ); },
+				} ),
+				el( c.TextControl, {
+					__nextHasNoMarginBottom: true,
+					label: __( 'Link address', D ),
+					type: 'url',
+					value: text( card.url ),
+					onChange: function ( v ) { change( i, { url: v } ); },
+				} ),
+			].concat( imageFields( card, function ( patch ) { change( i, patch ); } ) ) );
+		} );
+	} );
+}() );

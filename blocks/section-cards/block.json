@@ -1,0 +1,32 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/section-cards",
+	"title": "Photo cards section",
+	"category": "design",
+	"icon": "images-alt2",
+	"description": "Two photo cards side by side, each a link with a label under the photo.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"cards": {
+			"type": "array",
+			"items": { "type": "object" },
+			"default": [
+				{ "label": "Destinations", "url": "/destinations/", "imageUrl": "", "imageAlt": "" },
+				{ "label": "Collections", "url": "/collections/", "imageUrl": "", "imageAlt": "" }
+			]
+		}
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-block-section",
+	"render": "file:./render.php"
+}

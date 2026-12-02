@@ -1,0 +1,29 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/section-intro",
+	"title": "Intro section",
+	"category": "design",
+	"icon": "text",
+	"description": "A centred label, heading and short paragraphs, with one bold closing line.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"align": { "type": "string", "default": "full" },
+		"eyebrow": { "type": "string", "default": "" },
+		"heading": { "type": "string", "default": "" },
+		"paragraphs": { "type": "array", "items": { "type": "string" }, "default": [] },
+		"lead": { "type": "string", "default": "" },
+		"signoff": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"align": [ "full" ],
+		"color": false,
+		"typography": false,
+		"spacing": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-block-section",
+	"render": "file:./render.php"
+}
