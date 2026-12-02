@@ -39,6 +39,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ) );
+		add_filter( 'wp_insert_post_data', array( $this, 'seed_new_page' ), 5, 2 );
 		add_filter( 'blueworx_page_lock_new_pages', array( $this, 'lock_layout_pages_only' ), 10, 2 );
 	}
 
@@ -56,7 +57,8 @@ final class SL_ESF_Blocks {
 			return false;
 		}
 
-		return '' !== self::requested_layout( $post ) || false !== strpos( (string) $post->post_content, '<!-- wp:hiraste/section-' );
+		// Block comments may carry extra spaces and still be the same blocks, as WordPress's own parser reads them.
+		return '' !== self::requested_layout( $post ) || 1 === preg_match( '/<!--\s+wp:hiraste\/section-/', (string) $post->post_content );
 	}
 
 	/**
@@ -69,6 +71,10 @@ final class SL_ESF_Blocks {
 	 */
 	public static function image_url( $value ): string {
 		$url = self::text_value( $value );
+		// A page saved by an earlier build holds a full address into the plugin's pictures; read it from where the plugin is now.
+		if ( preg_match( '#^https?://.+/wp-content/plugins/[^/]+/assets/images/(social-responsibility/[^/?\#]+)$#', $url, $found ) ) {
+			return SL_ESF_PLUGIN_URL . 'assets/images/' . $found[1];
+		}
 		if ( '' === $url || preg_match( '#^(https?:)?//|^/#', $url ) ) {
 			return $url;
 		}
@@ -154,16 +160,79 @@ final class SL_ESF_Blocks {
 	 * @return string
 	 */
 	private static function requested_layout( $post ): string {
+		return $post instanceof WP_Post ? self::requested_layout_for( $post->post_type ) : '';
+	}
+
+	/**
+	 * The same, for a post of the given type that is about to be made.
+	 *
+	 * @param string $post_type Post type.
+	 * @return string
+	 */
+	private static function requested_layout_for( string $post_type ): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks what a new, unsaved page starts with.
 		$key = isset( $_GET['hiraste_layout'] ) ? sanitize_key( wp_unslash( $_GET['hiraste_layout'] ) ) : '';
 		if ( '' === $key || ! isset( self::layouts()[ $key ] ) ) {
 			return '';
 		}
-		if ( ! ( $post instanceof WP_Post ) || 'page' !== $post->post_type || ! current_user_can( 'edit_pages' ) ) {
+		if ( 'page' !== $post_type || ! current_user_can( 'edit_pages' ) ) {
 			return '';
 		}
 
 		return $key;
+	}
+
+	/**
+	 * WordPress saves the new page empty and only shows the starting content in the editor, so the lock would
+	 * see an empty page and let the first save lay it out any way it likes. A page started from a layout is
+	 * therefore saved already holding the layout, and the lock keeps that shape from the first save.
+	 *
+	 * @param mixed $data    Post data about to be saved.
+	 * @param mixed $postarr What was asked to be saved.
+	 * @return mixed
+	 */
+	public function seed_new_page( $data, $postarr = array() ) {
+		if ( ! is_array( $data ) || ! empty( $postarr['ID'] ) || 'auto-draft' !== ( $data['post_status'] ?? '' ) ) {
+			return $data;
+		}
+
+		$key = self::requested_layout_for( (string) ( $data['post_type'] ?? '' ) );
+		if ( '' !== $key ) {
+			$data['post_content'] = wp_slash( self::layout_content( $key ) );
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether the page being viewed has a hero with a title in it, so its main heading is already there. A
+	 * hero whose title has been cleared leaves the page to the theme's own title.
+	 *
+	 * @return bool
+	 */
+	private static function hero_title_shown(): bool {
+		$post = is_singular() ? get_queried_object() : null;
+
+		return $post instanceof WP_Post && self::blocks_show_hero_title( parse_blocks( $post->post_content ) );
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is a hero with a title.
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function blocks_show_hero_title( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_show_hero_title( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -200,7 +269,7 @@ final class SL_ESF_Blocks {
 	 * @return mixed
 	 */
 	public function hide_theme_page_title( $show ) {
-		if ( $show && is_singular() && has_block( 'hiraste/section-hero' ) ) {
+		if ( $show && self::hero_title_shown() ) {
 			return false;
 		}
 
@@ -215,7 +284,7 @@ final class SL_ESF_Blocks {
 	 * @return mixed
 	 */
 	public function hide_block_theme_title( $html ) {
-		if ( is_singular() && has_block( 'hiraste/section-hero' ) ) {
+		if ( self::hero_title_shown() ) {
 			return '';
 		}
 

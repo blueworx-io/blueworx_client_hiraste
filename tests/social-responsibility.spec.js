@@ -122,6 +122,53 @@ test.describe.serial('Social Responsibility page', () => {
     expect(await start('')).not.toMatch(/"title":"Social Responsibility"/);
   });
 
+  test('a page from the Add New route is saved already holding the layout, and locked', async () => {
+    const res = await admin.context.request.get('/wp-admin/post-new.php?post_type=page&hiraste_layout=social-responsibility', { timeout: 60_000 });
+    const id = Number((await res.text()).match(/post_ID[^0-9]{1,40}(\d+)/)[1]);
+    try {
+      const draft = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${id}?context=edit`, { headers: admin.headers })).json();
+      // The saved page, not just the editor's view of it, holds the sections, so the first save cannot re-lay it out.
+      expect(draft.content.raw).toMatch(/wp:hiraste\/section-hero/);
+      expect(draft.content.raw).toMatch(/wp:hiraste\/section-cards/);
+      expect(draft.meta._blueworx_page_lock).toBe(true);
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+    }
+  });
+
+  test('pages written by tools: spaced block markup is still locked, old picture addresses still load, a cleared hero title keeps the page heading', async () => {
+    const make = async (content) => {
+      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Odd page', status: 'draft', content } });
+      expect(res.ok()).toBeTruthy();
+      return (await res.json()).id;
+    };
+    const ids = [];
+    try {
+      // Extra spaces in the block comment: still the same block, still locked.
+      const spaced = await make('<!--   wp:hiraste/section-photo {"imageUrl":"https://old.example.com/wp-content/plugins/old-folder/assets/images/social-responsibility/wide.jpg","imageAlt":"A lodge by a lake"} /-->');
+      ids.push(spaced);
+      const full = await (await admin.context.request.get(`/wp-json/wp/v2/pages/${spaced}?context=edit`, { headers: admin.headers })).json();
+      expect(full.meta._blueworx_page_lock).toBe(true);
+
+      // A picture saved by an earlier build with a full address loads from where the plugin is now.
+      await admin.page.goto(`/?page_id=${spaced}&preview=true`, { waitUntil: 'load' });
+      const src = await admin.page.locator('.hiraste-sr-photo__image').getAttribute('src');
+      expect(src).toContain('/assets/images/social-responsibility/wide.jpg');
+      expect(src).not.toContain('old.example.com');
+
+      // A hero with no title leaves the page its own heading (the theme's title); a hero with one carries it.
+      const noTitle = await make('<!-- wp:hiraste/section-hero {"imageUrl":"social-responsibility/hero.jpg","imageAlt":"Chalk cliffs"} /-->');
+      ids.push(noTitle);
+      await admin.page.goto(`/?page_id=${noTitle}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('h1')).toHaveCount(1);
+      await expect(admin.page.locator('.hiraste-sr h1')).toHaveCount(0);
+    } finally {
+      for (const id of ids) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
   test('only layout pages are locked; an ordinary new page is left alone', async () => {
     const plain = await admin.context.request.post('/wp-json/wp/v2/pages', {
       headers: admin.headers,
