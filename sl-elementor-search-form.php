@@ -486,7 +486,7 @@ function sl_esf_shuffle_seed_is_random() {
  * search and the results pagination carries it, so pages never repeat or skip a
  * property. A visit without one (a destination page, or a search address typed
  * or bookmarked) gets a new random seed every time. The seed is picked once per
- * request. A page that then shows the shuffled order calls sl_esf_shuffle_shown().
+ * request. A page that shows the shuffled order calls sl_esf_shuffle_shown().
  */
 function sl_esf_get_shuffle_seed( $ask_if_random = false ) {
 	static $seed = null;
@@ -515,9 +515,8 @@ function sl_esf_get_shuffle_orderby() {
 }
 
 /**
- * Called when a page really shows the shuffled order. If the seed was made up for this visit, a cached
+ * Called when a page shows the shuffled order. If the seed was made up for this visit, a cached
  * copy would show the same order to everyone until the cache cleared, so the page is kept out of caches.
- * A page that only has the shuffled query and never lists it stays cacheable.
  */
 function sl_esf_shuffle_shown() {
 	if ( sl_esf_shuffle_seed_is_random() ) {
@@ -526,40 +525,39 @@ function sl_esf_shuffle_shown() {
 }
 
 /**
- * Where the page's own (main) query stands: '' untouched, 'applied' shuffled, 'shown' shuffled and listed.
+ * Whether the page's own (main) query was shuffled. Set by the hook below.
  */
-function sl_esf_main_query_shuffle_state( $set = '' ) {
-	static $state = '';
+function sl_esf_main_query_is_shuffled( $set = false ) {
+	static $shuffled = false;
 	if ( $set ) {
-		$state = $set;
+		$shuffled = true;
 	}
-	return $state;
+	return $shuffled;
 }
 
-// Search results and destination, collection and amenity pages shuffle too when the theme lists the
+// Search results and destination, collection and amenity pages shuffle too, for themes that list the
 // page's own query (the standard WordPress templates). The Elementor results widget runs its own query.
-// A page asked to sort (orderby in the address) and feeds keep their order.
+// A page asked to sort (orderby in the address) and feeds keep their order. This is decided before any
+// template runs, so every page link carries the order number and the headers can still be sent. A site
+// whose pages only show Elementor's own lists (Newest First) can switch it off, and keep those pages
+// cacheable, with add_filter( 'sl_esf_shuffle_main_query', '__return_false' ).
 add_action( 'pre_get_posts', function( $q ) {
 	if ( is_admin() || ! $q->is_main_query() || $q->is_feed() ) return;
 	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
-	if ( '' !== (string) $q->get( 'orderby' ) ) return;
+
+	// orderby can be a word or, for several sort fields, a list.
+	$orderby = $q->get( 'orderby' );
+	if ( ! empty( $orderby ) ) return;
 	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
 
 	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
-	sl_esf_main_query_shuffle_state( 'applied' );
+	sl_esf_main_query_is_shuffled( true );
+	sl_esf_shuffle_shown();
 }, 30 );
-
-// The page lists its own query: now the shuffled order is shown.
-add_action( 'loop_start', function( $q ) {
-	if ( 'applied' === sl_esf_main_query_shuffle_state() && $q instanceof WP_Query && $q->is_main_query() ) {
-		sl_esf_main_query_shuffle_state( 'shown' );
-		sl_esf_shuffle_shown();
-	}
-} );
 
 // Page links from the standard templates carry the order number, so page 2 carries on from page 1.
 add_filter( 'get_pagenum_link', function( $link ) {
-	if ( 'shown' !== sl_esf_main_query_shuffle_state() ) {
+	if ( ! sl_esf_main_query_is_shuffled() ) {
 		return $link;
 	}
 

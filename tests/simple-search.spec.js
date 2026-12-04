@@ -33,10 +33,10 @@ add_action( 'init', function () {
 	}
 } );
 add_action( 'template_redirect', function () {
-	// A page whose own query is shuffled but never listed (the Elementor widget lists its own).
-	if ( isset( $_GET['sl_esf_quiet'] ) ) {
+	// A page link built early, as a theme does when it puts its page links above the list.
+	if ( isset( $_GET['sl_esf_link'] ) ) {
 		header( 'Content-Type: text/plain' );
-		echo 'quiet';
+		echo get_pagenum_link( 2 );
 		exit;
 	}
 	if ( ! isset( $_GET['sl_esf_order'] ) ) {
@@ -239,9 +239,16 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(first.headers()['cache-control'] || '').not.toContain('no-store');
   });
 
-  test('a page that never lists the shuffled query stays cacheable', async ({ request }) => {
-    const response = await request.get('/?s=Cottage&post_type=property&sl_esf_quiet=1');
-    expect(await response.text()).toBe('quiet');
-    expect(response.headers()['cache-control'] || '').not.toContain('no-store');
+  test('several sort fields do not raise a PHP warning and keep the sort', async ({ request }) => {
+    const page = await listed(request, '/?s=Cottage&post_type=property&orderby[title]=asc&orderby[date]=desc');
+    expect(page.titles.length).toBeGreaterThan(1);
+    expect(page.headers['cache-control'] || '').not.toContain('no-store');
+  });
+
+  test('a page link made before any result is listed already carries the order number', async ({ request }) => {
+    const response = await request.get('/?s=Cottage&post_type=property&sl_esf_link=1');
+    const link = (await response.text()).trim();
+    expect(link).toContain('/page/2/');
+    expect(link).toMatch(/shuffle=[0-9]+/);
   });
 });
