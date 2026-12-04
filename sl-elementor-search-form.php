@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.14.0
+ * Version: 0.14.1
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.14.0' );
+define( 'SL_ESF_VERSION', '0.14.1' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -65,6 +65,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-map.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-list-with-us-form.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
 		new SL_ESF_Unit_Popup();
@@ -73,6 +74,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Property_Map();
 		new SL_ESF_List_With_Us_Form();
 		new SL_ESF_Blocks();
+		new SL_ESF_Analytics_Limit();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );

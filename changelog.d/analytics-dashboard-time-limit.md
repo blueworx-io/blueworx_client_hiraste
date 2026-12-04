@@ -1,0 +1,2 @@
+### Fixed
+- The Site Kit analytics dashboard in the admin no longer holds the server for minutes (0.14.1). Site Kit's calls to Google had no timeout, so a slow answer from Google tied up a server worker for 3 to 8 minutes. Every call now has a short timeout and one Site Kit request gets about 20 seconds in total, so it always ends well inside 30 seconds. A report that cannot load in time shows Site Kit's usual "could not load" message.
