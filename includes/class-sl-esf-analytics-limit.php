@@ -13,10 +13,11 @@
  * The report then shows Site Kit's usual "could not load" message instead of holding a server worker.
  *
  * Site Kit's retry code waits and tries a call again when Google answers 500 or 503, or says a quota is
- * used up (403 or 429). Each retry waits longer (see RETRY_PAUSES). A 500, 503 or 403 answer whose pause
- * would not fit in what is left of the budget ends the report instead of starting the pause. A 429 is let
- * through, because Site Kit reads it to hold the browser off for ten minutes; the most it can add is one
- * more pause. So a request takes the budget and little more, plus WordPress's own start-up.
+ * used up (403 or 429). Each retry waits longer (see RETRY_PAUSES). A 500 or 503 answer whose pause would
+ * not fit in what is left of the budget ends the report instead of starting the pause. A quota answer
+ * (403 or 429) is always passed on as it is: Site Kit reads it to hold the browser off for ten minutes, and
+ * turning it into a time-out would lose that. The most it can add is one more pause, so a request still
+ * takes the budget, one pause (9.4 seconds at most) and WordPress's own start-up: under 30 seconds.
  *
  * Needs Site Kit 1.177.0 or newer: that is the version that added the filter. On an older Site Kit this
  * does nothing, so an administrator is told (see `render_old_site_kit_notice`).
@@ -138,7 +139,8 @@ final class SL_ESF_Analytics_Limit {
 	/**
 	 * Site Kit's retry code pauses before it asks again after some answers. When that pause could not fit
 	 * in what is left of the budget, fail the call now (as a timeout would): that ends the report at once,
-	 * with no pause. A first retry, whose pause is short, is let through whenever it fits.
+	 * with no pause. A first retry, whose pause is short, is let through whenever it fits. Quota answers
+	 * are only counted, never failed (see the top of this file).
 	 */
 	private function refuse_late_retry( $response, $request ) {
 		$left = self::time_left();
@@ -148,18 +150,19 @@ final class SL_ESF_Analytics_Limit {
 
 		$status = is_object( $response ) && method_exists( $response, 'getStatusCode' ) ? (int) $response->getStatusCode() : 0;
 		$quota  = ( 403 === $status || 429 === $status ) && self::is_quota_answer( $response );
+		$key    = self::call_key( $request );
 		if ( 500 !== $status && 503 !== $status && ! $quota ) {
+			// An answer Site Kit will not ask again about: the next identical call starts counting afresh.
+			unset( self::$answers_seen[ $key ] );
 			return $response;
 		}
 
-		$key = self::call_key( $request );
 		self::$answers_seen[ $key ] = ( isset( self::$answers_seen[ $key ] ) ? self::$answers_seen[ $key ] : 0 ) + 1;
 		$seen = self::$answers_seen[ $key ];
 
-		// A 429 is never turned into a different error: Site Kit uses it to tell the browser to wait.
 		$pause = $seen <= count( self::RETRY_PAUSES ) ? self::RETRY_PAUSES[ $seen - 1 ] : 0;
 		$class = '\Google\Site_Kit_Dependencies\GuzzleHttp\Exception\ConnectException';
-		if ( 429 !== $status && $left < $pause && class_exists( $class ) ) {
+		if ( ! $quota && $left < $pause && class_exists( $class ) ) {
 			throw new $class( 'Google answered too late to ask again inside the time limit.', $request );
 		}
 
@@ -247,7 +250,7 @@ final class SL_ESF_Analytics_Limit {
 			if (
 				in_array( $configured, [ self::PROXY_URL, 'https://site-kit-dev.appspot.com', 'https://site-kit-local.appspot.com' ], true )
 				|| preg_match( '#^https://(?:\d{8}t\d{6}-dot-)?site-kit(?:-dev|-local)?(?:\.[a-z]{2}\.r)?\.appspot\.com/?$#', $configured )
-				|| preg_match( '#^https?://(?:[a-z0-9-]+\.)+local(?::\d+)?/?$#', $configured )
+				|| ( self::site_kit_accepts_local_proxy() && preg_match( '#^https?://(?:[a-z0-9-]+\.)+local(?::\d+)?/?$#', $configured ) )
 			) {
 				$bases[] = untrailingslashit( $configured );
 			}
@@ -260,6 +263,13 @@ final class SL_ESF_Analytics_Limit {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Site Kit took proxy addresses on the `.local` domain from 1.190.0; older ones fall back to production.
+	 */
+	private static function site_kit_accepts_local_proxy() {
+		return defined( 'GOOGLESITEKIT_VERSION' ) && version_compare( (string) GOOGLESITEKIT_VERSION, '1.190.0', '>=' );
 	}
 
 	/**

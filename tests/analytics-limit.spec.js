@@ -7,8 +7,9 @@
 // it never answers, or answers 503 / 403 (quota used up) / 429 at once or late.
 //
 // The stand-in goes into the test site's mu-plugins folder: `.wp-test/wp/wp-content/mu-plugins` of this checkout,
-// or the folder in WP_MU_PLUGINS_DIR. One run at a time: the file is made only if it is not already there (a
-// leftover older than ten minutes is replaced), and a run that finds another run's file skips itself. The suite
+// or the folder in WP_MU_PLUGINS_DIR. One run at a time: the file is made only if it is not already there, and a
+// run that finds one skips itself (after a run that died, delete the file by hand: nothing here deletes a file
+// it did not make). The suite
 // also skips when the site it is pointed at is some other install (the route is not found). Any other answer from
 // the site, such as a PHP error from the stand-in, fails the suite.
 const { test, expect } = require('@playwright/test');
@@ -18,7 +19,6 @@ const path = require('path');
 
 const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
 const MU_FILE = path.join(MU_DIR, 'sl-esf-analytics-limit-test.php');
-const STALE_FILE_MS = 10 * 60_000;
 const CURL_TIMED_OUT = 28;
 const LATE_MS = 11_000;
 const SK = String.raw`Google\Site_Kit_Dependencies\GuzzleHttp`;
@@ -114,6 +114,9 @@ function sl_esf_test_report( $calls, $path, $pause = 0 ) {
 			sleep( $pause );
 			continue;
 		}
+		if ( $pause && 200 === $response->status ) {
+			continue; // a good answer: the report goes on to its next call
+		}
 		if ( $pause ) {
 			break; // anything else ends a retrying report
 		}
@@ -140,7 +143,7 @@ add_action( 'rest_api_init', function () {
 		'callback' => function () { return sl_esf_test_report( 4, '/report' ); },
 	] );
 	// Reports whose calls Google answers as the test server says (see its sequences), with retries that pause 1 second.
-	foreach ( [ 'third-late', 'first-late', 'quota-late', 'rate-limited', 'all-503' ] as $name ) {
+	foreach ( [ 'third-late', 'first-late', 'quota-late', 'rate-limited', 'all-503', 'recovers' ] as $name ) {
 		register_rest_route( 'google-site-kit/v1', '/modules/test/data/' . $name, $open + [
 			'callback' => function () use ( $name ) { return sl_esf_test_report( 4, '/' . $name, 1 ); },
 		] );
@@ -175,24 +178,20 @@ const SEQUENCES = {
   'first-late': [{ status: 503, after: LATE_MS }],
   'quota-late': [{ status: 403, body: QUOTA }, { status: 403, body: QUOTA, after: LATE_MS }],
   'rate-limited': [{ status: 429, body: QUOTA, after: LATE_MS }],
+  'recovers': [{ status: 503 }, { status: 200 }, { status: 503, after: LATE_MS }],
   'all-503': [],
 };
 
-// Makes the stand-in file, only when no other run's is there. Returns false when another run has the site.
+// Makes the stand-in file, only when no other run's is there. Returns false when one is.
 function writeStandIn(port) {
   fs.mkdirSync(MU_DIR, { recursive: true });
-  for (let tries = 0; tries < 2; tries += 1) {
-    try {
-      fs.writeFileSync(MU_FILE, standIn(port), { flag: 'wx' });
-      return true;
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      // A file left behind by a run that died is replaced; a recent one belongs to a run still going.
-      if (Date.now() - fs.statSync(MU_FILE).mtimeMs < STALE_FILE_MS) return false;
-      fs.rmSync(MU_FILE, { force: true });
-    }
+  try {
+    fs.writeFileSync(MU_FILE, standIn(port), { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
   }
-  return false;
 }
 
 test.describe.serial('Site Kit analytics time limit', () => {
@@ -217,7 +216,7 @@ test.describe.serial('Site Kit analytics time limit', () => {
     const port = google.address().port;
 
     written = writeStandIn(port);
-    test.skip(!written, 'another run has put its stand-in in this site\'s mu-plugins folder; runs must not overlap');
+    test.skip(!written, `${MU_FILE} is already there: another run is using this site (runs must not overlap), or an earlier run died and left it, in which case delete it`);
 
     // Is the site we are pointed at the one that loads that folder? Another install does not know the route
     // (404: skip). Anything else that is not the right answer, such as a PHP error from the stand-in, fails.
@@ -279,11 +278,22 @@ test.describe.serial('Site Kit analytics time limit', () => {
     expect(body.seconds).toBeLessThan(16);
   });
 
-  test('a quota answer (403) is held to the same limit', async ({ request }) => {
+  test('a quota answer (403) is passed on as it is, and the request still ends inside 30 seconds', async ({ request }) => {
     const body = await report(request, 'quota-late');
-    expect(body.calls).toHaveLength(2);
+    // The late 403 is not turned into a time-out, so Site Kit still sees the quota error and can hold the browser off.
     expect(body.calls[0].status).toBe(403);
-    expect(body.calls[1].stopped).toBe(true);
+    expect(body.calls[1].status).toBe(403);
+    expect(body.calls[1].stopped).toBeUndefined();
+    expect(body.seconds).toBeLessThan(30);
+  });
+
+  test('the retry count starts again after an answer Site Kit does not retry', async ({ request }) => {
+    const body = await report(request, 'recovers');
+    // A 503, a good answer, then the same call's 503 comes 12 seconds in. Counted from the good answer it is a
+    // first retry (1.5 seconds, and 3 are left): allowed. Counted on from the first 503 it would be a second
+    // (3.75 seconds): stopped.
+    expect(body.calls.slice(0, 3).map((call) => call.status)).toEqual([503, 200, 503]);
+    expect(body.calls[2].stopped).toBeUndefined();
     expect(body.seconds).toBeLessThan(16);
   });
 
