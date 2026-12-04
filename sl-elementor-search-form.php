@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.14.0
+ * Version: 0.15.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.14.0' );
+define( 'SL_ESF_VERSION', '0.15.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -64,6 +64,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-property-backfill.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-map.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-list-with-us-form.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-site-search.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
@@ -72,6 +73,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Unit_Property_Backfill();
 		new SL_ESF_Property_Map();
 		new SL_ESF_List_With_Us_Form();
+		new SL_ESF_Site_Search();
 		new SL_ESF_Blocks();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
@@ -331,7 +333,11 @@ final class SL_ESF_Plugin {
 			],
 			[
 				'title' => __( 'Enhanced Property Results Widget', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Adds an Elementor widget that renders filtered property results using a selected Elementor Loop Item template, shuffled for each search.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Adds an Elementor widget that renders filtered property results using a selected Elementor Loop Item template, shuffled on every visit.', 'blueworx-hiraste-enhancements' ),
+			],
+			[
+				'title' => __( 'Site-wide Simple Search', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Shows a plain search box at the top of every page. It searches property and destination names and gives the same results as the Where box in Advanced Search. Add [hiraste_simple_search] to put it somewhere else; to switch off the automatic box, use the sl_esf_show_site_search filter.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'Property Related Items Widget', 'blueworx-hiraste-enhancements' ),
@@ -425,20 +431,142 @@ function blueworx_hiraste_enhancements_clean_int_array( $value ) {
 }
 
 /**
- * Seed for the shuffled results order. The search form adds a fresh one to each
- * search and pagination carries it, so pages never repeat or skip a property.
- * Without one, the order changes daily so cached pages stay consistent.
+ * The Cache-Control value for a page that must not be stored: "no-store" is what CDNs and server
+ * caches obey, and WordPress 6.2 to 6.7 leave it out of nocache_headers() for some visitors.
  */
-function sl_esf_get_shuffle_seed() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
-	$seed = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
+const SL_ESF_NO_STORE = 'no-cache, must-revalidate, max-age=0, no-store, private';
 
-	if ( $seed < 1 || $seed > 999999 ) {
-		$seed = absint( wp_date( 'Ymd' ) );
+/**
+ * Whether this page has been marked as not to be cached. Set by sl_esf_keep_page_out_of_cache().
+ */
+function sl_esf_page_is_kept_out_of_cache( $set = false ) {
+	static $kept = false;
+	if ( $set ) {
+		$kept = true;
+	}
+	return $kept;
+}
+
+// Anything that sends WordPress's own no-cache headers afterwards (the property map does when a map is
+// still pending) must not take no-store away from a page marked here.
+add_filter( 'nocache_headers', function( $headers ) {
+	if ( sl_esf_page_is_kept_out_of_cache() ) {
+		$headers['Cache-Control'] = SL_ESF_NO_STORE;
+	}
+	return $headers;
+}, 99 );
+
+/**
+ * Asks page caches not to keep the page being built: plugin caches through
+ * DONOTCACHEPAGE, and CDNs or server caches through no-store headers. The page
+ * is held in an output buffer until it is built (see SL_ESF_Property_Map), so
+ * the headers can still be sent from inside the results widget.
+ */
+function sl_esf_keep_page_out_of_cache() {
+	sl_esf_page_is_kept_out_of_cache( true );
+
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true );
+	}
+	if ( ! headers_sent() ) {
+		nocache_headers();
+		header( 'Cache-Control: ' . SL_ESF_NO_STORE );
+	}
+}
+
+/**
+ * Whether the shuffle seed was made up for this visit rather than asked for in the address.
+ */
+function sl_esf_shuffle_seed_is_random() {
+	return sl_esf_get_shuffle_seed( true );
+}
+
+/**
+ * Seed for the shuffled results order. The search form adds a fresh one to each
+ * search and the results pagination carries it, so pages never repeat or skip a
+ * property. A visit without one (a destination page, or a search address typed
+ * or bookmarked) gets a new random seed every time. The seed is picked once per
+ * request. A page that shows the shuffled order calls sl_esf_shuffle_shown().
+ */
+function sl_esf_get_shuffle_seed( $ask_if_random = false ) {
+	static $seed = null;
+	static $random = false;
+
+	if ( $seed === null ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
+		$requested = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
+
+		if ( $requested >= 1 && $requested <= 999999 ) {
+			$seed = $requested;
+		} else {
+			$seed = wp_rand( 1, 999999 );
+			$random = true;
+		}
 	}
 
-	return $seed;
+	return $ask_if_random ? $random : $seed;
 }
+
+/**
+ * The ORDER BY for shuffled results: random, but the same for the same seed.
+ */
+function sl_esf_get_shuffle_orderby() {
+	return 'RAND(' . sl_esf_get_shuffle_seed() . ')';
+}
+
+/**
+ * Called when a page shows the shuffled order. If the seed was made up for this visit, a cached
+ * copy would show the same order to everyone until the cache cleared, so the page is kept out of caches.
+ */
+function sl_esf_shuffle_shown() {
+	if ( sl_esf_shuffle_seed_is_random() ) {
+		sl_esf_keep_page_out_of_cache();
+	}
+}
+
+/**
+ * Whether the page's own (main) query was shuffled. Set by the hook below.
+ */
+function sl_esf_main_query_is_shuffled( $set = false ) {
+	static $shuffled = false;
+	if ( $set ) {
+		$shuffled = true;
+	}
+	return $shuffled;
+}
+
+// Search results and destination, collection and amenity pages shuffle too, for themes that list the
+// page's own query (the standard WordPress templates). The Elementor results widget runs its own query.
+// A page asked to sort (orderby in the address) and feeds keep their order. This is decided before any
+// template runs, so every page link carries the order number and the headers can still be sent. A site
+// whose pages only show Elementor's own lists (Newest First) can switch it off, and keep those pages
+// cacheable, with add_filter( 'sl_esf_shuffle_main_query', '__return_false' ).
+add_action( 'pre_get_posts', function( $q ) {
+	if ( is_admin() || ! $q->is_main_query() || $q->is_feed() ) return;
+	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
+
+	// orderby can be a word or, for several sort fields, a list.
+	$orderby = $q->get( 'orderby' );
+	if ( ! empty( $orderby ) ) return;
+	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
+
+	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
+	sl_esf_main_query_is_shuffled( true );
+	sl_esf_shuffle_shown();
+}, 30 );
+
+// Page links from the standard templates carry the order number, so page 2 carries on from page 1.
+add_filter( 'get_pagenum_link', function( $link ) {
+	if ( ! sl_esf_main_query_is_shuffled() ) {
+		return $link;
+	}
+
+	// get_pagenum_link() returns an escaped address unless asked not to; keep it as it came.
+	$escaped = strpos( $link, '&#038;' ) !== false;
+	$url = add_query_arg( 'shuffle', sl_esf_get_shuffle_seed(), str_replace( '&#038;', '&', $link ) );
+
+	return $escaped ? str_replace( '&', '&#038;', $url ) : $url;
+} );
 
 function blueworx_hiraste_enhancements_get_search_request() {
 	$data = [
