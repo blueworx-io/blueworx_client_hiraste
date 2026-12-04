@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.14.0
+Stable tag: 0.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,6 +17,7 @@ BlueWorx Labs | Hiraste Travel adds Elementor widgets for property search, filte
 Current enhancements include:
 
 * Elementor property search form.
+* Simple search box on every page.
 * Destination, collection, and amenity filters.
 * Guest capacity filtering.
 * Multi-unit search matching.
@@ -42,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.0 =
+* A plain search box now shows at the top of every page (add [hiraste_simple_search] to put one elsewhere). It searches property and destination names and gives the same results as the Where box in Advanced Search. Property and destination results are now shuffled into a new order on every visit instead of one order for the whole day; a page opened without an order number is kept out of page caches so the order can change, and the page links carry the order number so page 2 carries on from page 1.
 
 = 0.14.0 =
 * New locked List With Us page layout and enquiry form. Start it from Pages > Add New with ?hiraste_layout=list-with-us added to the address. Hirasté can change the words, images and links, but cannot add, move or remove sections. If the enquiry form is deleted for good it is not made again by itself; an administrator can ask for it again with a POST to /wp-json/sl-esf/v1/list-with-us-form. The enquiry form (eight fields, six required) is made in SureForms the first time an administrator opens the dashboard with SureForms on; entries are kept in SureForms and each one is emailed to hello@hiraste.com.
