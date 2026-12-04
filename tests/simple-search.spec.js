@@ -16,10 +16,14 @@ add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
 
+	if ( get_option( 'sl_esf_test_set_up_done' ) !== 'v2' ) {
+		flush_rewrite_rules();
+	}
 	if ( get_option( 'sl_esf_test_set_up_done' ) ) {
+		update_option( 'sl_esf_test_set_up_done', 'v2' );
 		return;
 	}
-	update_option( 'sl_esf_test_set_up_done', 1 );
+	update_option( 'sl_esf_test_set_up_done', 'v2' );
 	wp_insert_term( 'Testshire', 'destinations' );
 	for ( $i = 1; $i <= 12; $i++ ) {
 		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i ] );
@@ -59,6 +63,16 @@ async function resultTitles(request, query) {
   return [...new Set(titles)].sort();
 }
 
+// The properties listed on a standard WordPress results page, in the order shown.
+async function listed(request, url) {
+  const response = await request.get(url);
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+  expect(body).not.toMatch(PHP_ERROR);
+  const titles = [...body.matchAll(/<a [^>]*href="[^"]*\/property\/[^"]*"[^>]*>([^<]*Fixture Cottage \d+)<\/a>/g)].map((m) => m[1].trim());
+  return { titles: [...new Set(titles)], body, headers: response.headers() };
+}
+
 test.describe.serial('Simple search and shuffled order', () => {
   test.beforeAll(async ({ request }) => {
     fs.mkdirSync(MU_DIR, { recursive: true });
@@ -85,14 +99,14 @@ test.describe.serial('Simple search and shuffled order', () => {
   test('the box asks the same question as the Where box in Advanced Search', async ({ request }) => {
     for (const words of ['Fixture Cottage 3', 'Testshire', 'Cottage']) {
       const q = encodeURIComponent(words);
-      const simple = await resultTitles(request, `post_type=property&s=${q}`);
+      const simple = await resultTitles(request, `post_type=property&s=${q}&shuffle=4242`);
       // What the Advanced Search form sends for the same words, with its other fields left empty.
       const advanced = await resultTitles(request, `post_type=property&s=${q}&guests=&units=&unit_boxes=&submit=&shuffle=4242`);
       expect(simple.length, `"${words}" finds something`).toBeGreaterThan(0);
       expect(simple).toEqual(advanced);
     }
-    expect(await resultTitles(request, 'post_type=property&s=Testshire')).toHaveLength(5);
-    expect(await resultTitles(request, 'post_type=property&s=Fixture+Cottage+3')).toEqual(['Fixture Cottage 3']);
+    expect(await resultTitles(request, 'post_type=property&s=Testshire&shuffle=1')).toHaveLength(5);
+    expect(await resultTitles(request, 'post_type=property&s=Fixture+Cottage+3&shuffle=1')).toEqual(['Fixture Cottage 3']);
   });
 
   test('typing words and pressing Search goes to the property results with a fresh order', async ({ page }) => {
@@ -136,5 +150,55 @@ test.describe.serial('Simple search and shuffled order', () => {
       const { headers } = await order(request, `&shuffle${bad.startsWith('[') ? '' : '='}${bad}`);
       expect(headers['cache-control'] || '', `shuffle=${bad}`).toContain('no-store');
     }
+  });
+  test('a standard results page is shuffled by its order number, and page 2 carries on from page 1', async ({ request }) => {
+    const base = '/?s=Cottage&post_type=property&shuffle=';
+    const one = await listed(request, base + '111');
+    const again = await listed(request, base + '111');
+    expect(one.titles.length).toBeGreaterThan(1);
+    expect(again.titles).toEqual(one.titles);
+    expect(one.headers['cache-control'] || '').not.toContain('no-store');
+
+    const others = new Set([one.titles.join('|')]);
+    for (const seed of [222, 333, 444, 555]) {
+      others.add((await listed(request, base + seed)).titles.join('|'));
+    }
+    expect(others.size).toBeGreaterThan(1);
+
+    // Page 2 of the same order: no property is shown twice or left out.
+    const two = await listed(request, base + '111&paged=2');
+    expect(two.titles.length).toBeGreaterThan(0);
+    expect([...one.titles, ...two.titles].sort()).toEqual(Array.from({ length: 12 }, (_, i) => 'Fixture Cottage ' + (i + 1)).sort());
+  });
+
+  test('a standard results page opened with no order number is random, not cached, and its page links carry the order', async ({ request }) => {
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      const page = await listed(request, '/?s=Cottage&post_type=property');
+      expect(page.headers['cache-control'] || '').toContain('no-store');
+      seen.add(page.titles.join('|'));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+
+    const first = await listed(request, '/?s=Cottage&post_type=property');
+    const link = first.body.match(/href="([^"]*\/page\/2\/[^"]*)"/);
+    expect(link, 'a link to page 2').toBeTruthy();
+    const next = link[1].replace(/&#038;|&amp;/g, '&');
+    expect(next).toMatch(/[?&]shuffle=\d+/);
+    const second = await listed(request, next);
+    expect([...first.titles, ...second.titles].sort()).toEqual(Array.from({ length: 12 }, (_, i) => 'Fixture Cottage ' + (i + 1)).sort());
+  });
+
+  test('a destination page is shuffled the same way', async ({ request }) => {
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      const page = await listed(request, '/destinations/testshire/');
+      expect(page.titles.length).toBe(5);
+      expect(page.headers['cache-control'] || '').toContain('no-store');
+      seen.add(page.titles.join('|'));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    const fixed = await listed(request, '/destinations/testshire/?shuffle=77');
+    expect((await listed(request, '/destinations/testshire/?shuffle=77')).titles).toEqual(fixed.titles);
   });
 });

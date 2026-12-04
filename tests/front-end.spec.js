@@ -19,9 +19,9 @@ test.describe('Hiraste Travel front end', () => {
     });
   }
 
-  test('search pages are not marked no-store when no map is pending', async ({ request }) => {
-    // No property has a short map link on a fresh site, so nothing is pending.
-    const response = await request.get('/?s=test');
+  test('a search page with an order number is not marked no-store when no map is pending', async ({ request }) => {
+    // No property has a short map link on a fresh site, so nothing is pending. (A search with no order number is marked no-store on purpose, so its order can change.)
+    const response = await request.get('/?s=test&shuffle=123');
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control'] || '').not.toContain('no-store');
   });

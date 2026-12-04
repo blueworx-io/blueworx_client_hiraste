@@ -442,6 +442,8 @@ function sl_esf_keep_page_out_of_cache() {
 	}
 	if ( ! headers_sent() ) {
 		nocache_headers();
+		// WordPress 6.2 to 6.7 leave no-store out for visitors who are not logged in.
+		header( 'Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private' );
 	}
 }
 
@@ -479,6 +481,41 @@ function sl_esf_get_shuffle_seed() {
 function sl_esf_get_shuffle_orderby() {
 	return 'RAND(' . sl_esf_get_shuffle_seed() . ')';
 }
+
+/**
+ * Whether the page's own (main) query was shuffled. Set by the hook below.
+ */
+function sl_esf_main_query_is_shuffled( $set = false ) {
+	static $shuffled = false;
+	if ( $set ) {
+		$shuffled = true;
+	}
+	return $shuffled;
+}
+
+// Search results and destination, collection and amenity pages shuffle too when the theme lists the
+// page's own query (the standard WordPress templates). The Elementor results widget runs its own query.
+add_action( 'pre_get_posts', function( $q ) {
+	if ( is_admin() || ! $q->is_main_query() ) return;
+	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
+	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
+
+	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
+	sl_esf_main_query_is_shuffled( true );
+}, 30 );
+
+// Page links from the standard templates carry the order number, so page 2 carries on from page 1.
+add_filter( 'get_pagenum_link', function( $link ) {
+	if ( ! sl_esf_main_query_is_shuffled() ) {
+		return $link;
+	}
+
+	// get_pagenum_link() returns an escaped address unless asked not to; keep it as it came.
+	$escaped = strpos( $link, '&#038;' ) !== false;
+	$url = add_query_arg( 'shuffle', sl_esf_get_shuffle_seed(), str_replace( '&#038;', '&', $link ) );
+
+	return $escaped ? str_replace( '&', '&#038;', $url ) : $url;
+} );
 
 function blueworx_hiraste_enhancements_get_search_request() {
 	$data = [
