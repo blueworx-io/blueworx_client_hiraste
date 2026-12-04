@@ -4,23 +4,23 @@
 // site and removed afterwards) behaves the way Site Kit does: it builds its Google client's settings through the
 // `googlesitekit_http_client_config` filter, then makes calls through that client's stack of steps, with no timeout
 // of its own, and retries (after a pause) when Google answers 5xx. The "Google" it calls is a server this test starts:
-// it never answers, or answers 503 late, or answers 503 at once.
+// it never answers, or answers 503 / 403 (quota used up) / 429 at once or late.
 //
 // The stand-in goes into the test site's mu-plugins folder: `.wp-test/wp/wp-content/mu-plugins` of this checkout,
-// or the folder in WP_MU_PLUGINS_DIR. The suite checks the site it is pointed at has picked the stand-in up, and
-// skips itself (it does not fail) when that site is some other install.
+// or the folder in WP_MU_PLUGINS_DIR. One run at a time: the file is made only if it is not already there (a
+// leftover older than ten minutes is replaced), and a run that finds another run's file skips itself. The suite
+// also skips when the site it is pointed at is some other install (the route is not found). Any other answer from
+// the site, such as a PHP error from the stand-in, fails the suite.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
 const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
-// One file for each run, so a run never touches another run's.
-const MU_FILE = path.join(MU_DIR, `sl-esf-analytics-limit-test-${process.pid}.php`);
+const MU_FILE = path.join(MU_DIR, 'sl-esf-analytics-limit-test.php');
+const STALE_FILE_MS = 10 * 60_000;
 const CURL_TIMED_OUT = 28;
-const SLOW_503_AFTER_MS = 11_000;
-// The longest pause Site Kit's retry code takes before trying again.
-const RETRY_PAUSE_SECONDS = 9;
+const LATE_MS = 11_000;
 const SK = String.raw`Google\Site_Kit_Dependencies\GuzzleHttp`;
 
 function standIn(googlePort) {
@@ -34,11 +34,27 @@ namespace ${SK}\\Exception {
 }
 
 namespace {
+class SL_ESF_Test_Text {
+	private $text;
+	public function __construct( $text ) { $this->text = $text; }
+	public function __toString() { return (string) $this->text; }
+}
+
+class SL_ESF_Test_Request {
+	private $url;
+	public function __construct( $url ) { $this->url = $url; }
+	public function getMethod() { return 'POST'; }
+	public function getUri() { return new SL_ESF_Test_Text( $this->url ); }
+	public function getBody() { return new SL_ESF_Test_Text( '{"report":1}' ); }
+}
+
 class SL_ESF_Test_Response {
 	public $status;
 	public $error;
-	public function __construct( $error, $status ) { $this->error = $error; $this->status = $status; }
+	private $body;
+	public function __construct( $error, $status, $body ) { $this->error = $error; $this->status = $status; $this->body = $body; }
 	public function getStatusCode() { return $this->status; }
+	public function getBody() { return new SL_ESF_Test_Text( $this->body ); }
 }
 
 // Enough of Guzzle's promise: "then" runs at once, and an exception from it goes to whoever waits.
@@ -54,22 +70,22 @@ class SL_ESF_Test_Stack {
 	public function push( $step ) { $this->steps[] = $step; }
 	// Like Guzzle's cURL handler: a timeout of 0 means "wait for ever".
 	public function call( $path, $options ) {
-		$handler = function ( $url, array $o ) {
-			$ch = curl_init( $url );
+		$handler = function ( $request, array $o ) {
+			$ch = curl_init( (string) $request->getUri() );
 			curl_setopt_array( $ch, [
 				CURLOPT_RETURNTRANSFER     => true,
 				CURLOPT_CONNECTTIMEOUT_MS  => (int) round( ( isset( $o['connect_timeout'] ) ? $o['connect_timeout'] : 0 ) * 1000 ),
 				CURLOPT_TIMEOUT_MS         => (int) round( ( isset( $o['timeout'] ) ? $o['timeout'] : 0 ) * 1000 ),
 			] );
-			curl_exec( $ch );
-			$response = new SL_ESF_Test_Response( curl_errno( $ch ), (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE ) );
+			$text     = curl_exec( $ch );
+			$response = new SL_ESF_Test_Response( curl_errno( $ch ), (int) curl_getinfo( $ch, CURLINFO_HTTP_CODE ), is_string( $text ) ? $text : '' );
 			curl_close( $ch );
 			return new SL_ESF_Test_Promise( $response );
 		};
 		foreach ( array_reverse( $this->steps ) as $step ) {
 			$handler = $step( $handler );
 		}
-		return $handler( 'http://127.0.0.1:${googlePort}' . $path, $options );
+		return $handler( new SL_ESF_Test_Request( 'http://127.0.0.1:${googlePort}' . $path ), $options );
 	}
 }
 
@@ -94,12 +110,12 @@ function sl_esf_test_report( $calls, $path, $pause = 0 ) {
 			break;
 		}
 		$done[] = [ 'seconds' => microtime( true ) - $one, 'curl_error' => $response->error, 'status' => $response->status ];
-		if ( $pause && 503 === $response->status ) {
+		if ( $pause && in_array( $response->status, [ 503, 403 ], true ) ) {
 			sleep( $pause );
 			continue;
 		}
-		if ( $pause && $response->error ) {
-			break;
+		if ( $pause ) {
+			break; // anything else ends a retrying report
 		}
 	}
 	return [ 'calls' => $done, 'seconds' => microtime( true ) - $started ];
@@ -123,14 +139,12 @@ add_action( 'rest_api_init', function () {
 	register_rest_route( 'google-site-kit/v1', '/modules/analytics-4/data/report', $open + [
 		'callback' => function () { return sl_esf_test_report( 4, '/report' ); },
 	] );
-	// A Google that answers 503 late, and a retry that would pause ${RETRY_PAUSE_SECONDS} seconds.
-	register_rest_route( 'google-site-kit/v1', '/modules/search-console/data/searchanalytics', $open + [
-		'callback' => function () { return sl_esf_test_report( 4, '/slow-503', ${RETRY_PAUSE_SECONDS} ); },
-	] );
-	// A Google that answers 503 at once: Site Kit may still retry.
-	register_rest_route( 'google-site-kit/v1', '/modules/tagmanager/data/accounts', $open + [
-		'callback' => function () { return sl_esf_test_report( 4, '/fast-503', 1 ); },
-	] );
+	// Reports whose calls Google answers as the test server says (see its sequences), with retries that pause 1 second.
+	foreach ( [ 'third-late', 'first-late', 'quota-late', 'rate-limited', 'all-503' ] as $name ) {
+		register_rest_route( 'google-site-kit/v1', '/modules/test/data/' . $name, $open + [
+			'callback' => function () use ( $name ) { return sl_esf_test_report( 4, '/' . $name, 1 ); },
+		] );
+	}
 	// Site Kit routes that make WordPress calls, one that works and one that fails.
 	register_rest_route( 'google-site-kit/v1', '/modules/test/data/args', $open + [ 'callback' => 'sl_esf_test_args' ] );
 	register_rest_route( 'google-site-kit/v1', '/modules/test/data/fail', $open + [
@@ -154,35 +168,64 @@ add_action( 'rest_api_init', function () {
 `;
 }
 
+// What "Google" answers to each call of a report, in order; after the list, a 503 at once.
+const QUOTA = JSON.stringify({ error: { code: 403, errors: [{ reason: 'rateLimitExceeded' }] } });
+const SEQUENCES = {
+  'third-late': [{ status: 503 }, { status: 503 }, { status: 503, after: LATE_MS }],
+  'first-late': [{ status: 503, after: LATE_MS }],
+  'quota-late': [{ status: 403, body: QUOTA }, { status: 403, body: QUOTA, after: LATE_MS }],
+  'rate-limited': [{ status: 429, body: QUOTA, after: LATE_MS }],
+  'all-503': [],
+};
+
+// Makes the stand-in file, only when no other run's is there. Returns false when another run has the site.
+function writeStandIn(port) {
+  fs.mkdirSync(MU_DIR, { recursive: true });
+  for (let tries = 0; tries < 2; tries += 1) {
+    try {
+      fs.writeFileSync(MU_FILE, standIn(port), { flag: 'wx' });
+      return true;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      // A file left behind by a run that died is replaced; a recent one belongs to a run still going.
+      if (Date.now() - fs.statSync(MU_FILE).mtimeMs < STALE_FILE_MS) return false;
+      fs.rmSync(MU_FILE, { force: true });
+    }
+  }
+  return false;
+}
+
 test.describe.serial('Site Kit analytics time limit', () => {
   test.setTimeout(120_000);
   let google;
   let calls = 0;
+  const answered = {};
   // Only the run that wrote the stand-in takes it away again.
   let written = false;
 
   test.beforeAll(async ({ request }) => {
-    // "Google": never answers, or answers 503 (late or at once).
+    // "Google": never answers, or answers as a sequence says.
     google = http.createServer((req, res) => {
       calls += 1;
-      if (req.url === '/slow-503') {
-        setTimeout(() => { res.statusCode = 503; res.end('busy'); }, SLOW_503_AFTER_MS);
-      } else if (req.url === '/fast-503') {
-        res.statusCode = 503;
-        res.end('busy');
-      }
+      const name = req.url.slice(1);
+      if (!(name in SEQUENCES)) return; // never answers
+      const step = SEQUENCES[name][answered[name] || 0] || { status: 503 };
+      answered[name] = (answered[name] || 0) + 1;
+      setTimeout(() => { res.statusCode = step.status; res.end(step.body || 'busy'); }, step.after || 0);
     });
     await new Promise((resolve) => google.listen(0, '127.0.0.1', resolve));
     const port = google.address().port;
 
-    fs.mkdirSync(MU_DIR, { recursive: true });
-    fs.writeFileSync(MU_FILE, standIn(port));
-    written = true;
+    written = writeStandIn(port);
+    test.skip(!written, 'another run has put its stand-in in this site\'s mu-plugins folder; runs must not overlap');
 
-    // Is the site we are pointed at the one that loads that folder?
+    // Is the site we are pointed at the one that loads that folder? Another install does not know the route
+    // (404: skip). Anything else that is not the right answer, such as a PHP error from the stand-in, fails.
     const ping = await request.get('/?rest_route=/sl-esf-test/v1/ping');
-    const mine = ping.ok() && (await ping.json().catch(() => ({}))).port === port;
-    test.skip(!mine, 'the site under test does not load the stand-in from the mu-plugins folder this test writes to (set WP_MU_PLUGINS_DIR to its folder)');
+    const unknownRoute = ping.status() === 404;
+    test.skip(unknownRoute, 'the site under test does not load the stand-in from the mu-plugins folder this test writes to (set WP_MU_PLUGINS_DIR to its folder)');
+    expect(ping.status(), 'the stand-in loads on the test site').toBe(200);
+    expect((await ping.json()).port).toBe(port);
   });
 
   test.afterAll(async () => {
@@ -192,6 +235,12 @@ test.describe.serial('Site Kit analytics time limit', () => {
       await new Promise((resolve) => google.close(resolve));
     }
   });
+
+  async function report(request, name) {
+    const response = await request.get('/?rest_route=/google-site-kit/v1/modules/test/data/' + name, { timeout: 100_000 });
+    expect(response.status()).toBe(200);
+    return response.json();
+  }
 
   test('a Site Kit report that Google never answers ends inside 30 seconds', async ({ request }) => {
     const started = Date.now();
@@ -211,24 +260,45 @@ test.describe.serial('Site Kit analytics time limit', () => {
     expect(body.seconds).toBeLessThan(20);
   });
 
-  test('a late 503 does not start a retry pause that will not fit', async ({ request }) => {
-    const response = await request.get('/?rest_route=/google-site-kit/v1/modules/search-console/data/searchanalytics', { timeout: 100_000 });
-    expect(response.status()).toBe(200);
-
-    const body = await response.json();
-    // Google answered 503 after 11 of the 15 seconds. Four seconds are left, and a pause could take nine:
-    // the report ends there. (With the pause it would have run about 20 seconds.)
-    expect(body.calls).toHaveLength(1);
-    expect(body.calls[0].stopped).toBe(true);
-    expect(body.seconds).toBeGreaterThan(9);
-    expect(body.seconds).toBeLessThan(15);
+  test('a late third 503 does not start a retry pause that will not fit', async ({ request }) => {
+    const body = await report(request, 'third-late');
+    // Two quick 503s, then a third that comes 13 seconds in. The third retry could pause up to 9 seconds,
+    // and only 2 are left: the report ends there. (With the pause it would have run about 22 seconds.)
+    expect(body.calls).toHaveLength(3);
+    expect(body.calls[2].stopped).toBe(true);
+    expect(body.seconds).toBeLessThan(16);
   });
 
-  test('an early 503 is still retried', async ({ request }) => {
-    const response = await request.get('/?rest_route=/google-site-kit/v1/modules/tagmanager/data/accounts', { timeout: 100_000 });
-    const body = await response.json();
+  test('a first retry that fits is allowed, even after a late 503', async ({ request }) => {
+    const body = await report(request, 'first-late');
+    // The first 503 comes 11 seconds in. The first retry pauses 1.5 seconds at most and 4 are left, so Site Kit
+    // may ask again; it is the next answer, whose retry would not fit, that ends the report.
+    expect(body.calls[0].status).toBe(503);
+    expect(body.calls[0].stopped).toBeUndefined();
+    expect(body.calls.length).toBeGreaterThan(1);
+    expect(body.seconds).toBeLessThan(16);
+  });
+
+  test('a quota answer (403) is held to the same limit', async ({ request }) => {
+    const body = await report(request, 'quota-late');
+    expect(body.calls).toHaveLength(2);
+    expect(body.calls[0].status).toBe(403);
+    expect(body.calls[1].stopped).toBe(true);
+    expect(body.seconds).toBeLessThan(16);
+  });
+
+  test('a 429 is passed on as it is, so Site Kit can still hold the browser off', async ({ request }) => {
+    const body = await report(request, 'rate-limited');
+    expect(body.calls).toHaveLength(1);
+    expect(body.calls[0].status).toBe(429);
+    expect(body.calls[0].stopped).toBeUndefined();
+  });
+
+  test('early 503 answers are still retried', async ({ request }) => {
+    const body = await report(request, 'all-503');
     expect(body.calls).toHaveLength(4);
     for (const call of body.calls) expect(call.status).toBe(503);
+    expect(body.calls.some((call) => call.stopped)).toBe(false);
     expect(body.seconds).toBeLessThan(10);
   });
 

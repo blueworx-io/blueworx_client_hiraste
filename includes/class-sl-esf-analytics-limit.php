@@ -12,9 +12,11 @@
  * single shared time budget, so a report that needs several calls still ends well inside 30 seconds.
  * The report then shows Site Kit's usual "could not load" message instead of holding a server worker.
  *
- * Site Kit's retry code waits (up to nine seconds) and tries a call again when Google answers 429 or 5xx.
- * A pause that would not fit in what is left of the budget is not started: that answer ends the report
- * instead. So a request takes the budget and little more, plus WordPress's own start-up.
+ * Site Kit's retry code waits and tries a call again when Google answers 500 or 503, or says a quota is
+ * used up (403 or 429). Each retry waits longer (see RETRY_PAUSES). A 500, 503 or 403 answer whose pause
+ * would not fit in what is left of the budget ends the report instead of starting the pause. A 429 is let
+ * through, because Site Kit reads it to hold the browser off for ten minutes; the most it can add is one
+ * more pause. So a request takes the budget and little more, plus WordPress's own start-up.
  *
  * Needs Site Kit 1.177.0 or newer: that is the version that added the filter. On an older Site Kit this
  * does nothing, so an administrator is told (see `render_old_site_kit_notice`).
@@ -33,8 +35,12 @@ final class SL_ESF_Analytics_Limit {
 	/** Seconds a single call to Google may take. */
 	const CALL_LIMIT = 12;
 
-	/** The longest pause Site Kit's retry code takes before it tries a call again. */
-	const RETRY_PAUSE_MAX = 9;
+	/**
+	 * The longest pause Site Kit's retry code takes before the first, second and third retry of a call.
+	 * Its pauses grow (1 second, then times 2 give or take a half each time) and each carries up to half
+	 * as much again: 1.5, then 3.75, then 9.4 seconds. After the third retry it does not ask again.
+	 */
+	const RETRY_PAUSES = [ 1.5, 3.75, 9.4 ];
 
 	/** Seconds to wait for Google to answer at all. */
 	const CONNECT_LIMIT = 5;
@@ -47,6 +53,9 @@ final class SL_ESF_Analytics_Limit {
 
 	/** The Site Kit request that started the clock, so only it stops it. */
 	private static $clock_owner = null;
+
+	/** How many retryable answers each call has had in this Site Kit request. */
+	private static $answers_seen = [];
 
 	public function __construct() {
 		add_filter( 'googlesitekit_http_client_config', [ $this, 'limit_client' ], 99 );
@@ -63,8 +72,9 @@ final class SL_ESF_Analytics_Limit {
 	 */
 	public function start_clock( $response, $handler = null, $request = null ) {
 		if ( null === self::$deadline && $request instanceof WP_REST_Request && 0 === strpos( $request->get_route(), '/google-site-kit/' ) ) {
-			self::$deadline    = microtime( true ) + self::REQUEST_LIMIT;
-			self::$clock_owner = $request;
+			self::$deadline     = microtime( true ) + self::REQUEST_LIMIT;
+			self::$clock_owner  = $request;
+			self::$answers_seen = [];
 		}
 
 		return $response;
@@ -76,8 +86,9 @@ final class SL_ESF_Analytics_Limit {
 	 */
 	public function stop_clock( $response, $handler = null, $request = null ) {
 		if ( null !== self::$clock_owner && $request === self::$clock_owner ) {
-			self::$deadline    = null;
-			self::$clock_owner = null;
+			self::$deadline     = null;
+			self::$clock_owner  = null;
+			self::$answers_seen = [];
 		}
 
 		return $response;
@@ -125,23 +136,65 @@ final class SL_ESF_Analytics_Limit {
 	}
 
 	/**
-	 * Site Kit's retry code pauses before it asks again after a 429 or 5xx answer. When the pause could
-	 * not fit in what is left of the budget, fail the call now (as a timeout would): that ends the
-	 * report at once, with no pause.
+	 * Site Kit's retry code pauses before it asks again after some answers. When that pause could not fit
+	 * in what is left of the budget, fail the call now (as a timeout would): that ends the report at once,
+	 * with no pause. A first retry, whose pause is short, is let through whenever it fits.
 	 */
 	private function refuse_late_retry( $response, $request ) {
 		$left = self::time_left();
-		if ( null === $left || $left >= self::RETRY_PAUSE_MAX ) {
+		if ( null === $left ) {
 			return $response;
 		}
 
 		$status = is_object( $response ) && method_exists( $response, 'getStatusCode' ) ? (int) $response->getStatusCode() : 0;
-		$class  = '\\Google\\Site_Kit_Dependencies\\GuzzleHttp\\Exception\\ConnectException';
-		if ( ( 429 === $status || $status >= 500 ) && class_exists( $class ) ) {
+		$quota  = ( 403 === $status || 429 === $status ) && self::is_quota_answer( $response );
+		if ( 500 !== $status && 503 !== $status && ! $quota ) {
+			return $response;
+		}
+
+		$key = self::call_key( $request );
+		self::$answers_seen[ $key ] = ( isset( self::$answers_seen[ $key ] ) ? self::$answers_seen[ $key ] : 0 ) + 1;
+		$seen = self::$answers_seen[ $key ];
+
+		// A 429 is never turned into a different error: Site Kit uses it to tell the browser to wait.
+		$pause = $seen <= count( self::RETRY_PAUSES ) ? self::RETRY_PAUSES[ $seen - 1 ] : 0;
+		$class = '\Google\Site_Kit_Dependencies\GuzzleHttp\Exception\ConnectException';
+		if ( 429 !== $status && $left < $pause && class_exists( $class ) ) {
 			throw new $class( 'Google answered too late to ask again inside the time limit.', $request );
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Whether Google's answer says a quota is used up, which Site Kit's retry code treats like a 503.
+	 */
+	private static function is_quota_answer( $response ) {
+		if ( ! method_exists( $response, 'getBody' ) ) {
+			return false;
+		}
+
+		$body = $response->getBody();
+		$text = (string) $body;
+		if ( is_object( $body ) && method_exists( $body, 'isSeekable' ) && $body->isSeekable() ) {
+			$body->rewind();
+		}
+
+		return false !== stripos( $text, 'ratelimitexceeded' );
+	}
+
+	/**
+	 * Names a call (method, address and body) so its retries can be counted: Site Kit asks for each
+	 * report again with the same request.
+	 */
+	private static function call_key( $request ) {
+		if ( ! is_object( $request ) || ! method_exists( $request, 'getMethod' ) || ! method_exists( $request, 'getUri' ) ) {
+			return '';
+		}
+
+		$body = method_exists( $request, 'getBody' ) ? (string) $request->getBody() : '';
+
+		return $request->getMethod() . ' ' . (string) $request->getUri() . ' ' . md5( $body );
 	}
 
 	/**
@@ -183,17 +236,25 @@ final class SL_ESF_Analytics_Limit {
 	}
 
 	/**
-	 * Whether a URL is on Site Kit's sign-in service: the production address, or the one Site Kit is
-	 * told to use (staging, development) with GOOGLESITEKIT_PROXY_URL.
+	 * Whether a URL is on Site Kit's sign-in service: the production address, or the one Site Kit is told
+	 * to use (staging, development) with GOOGLESITEKIT_PROXY_URL. Site Kit itself falls back to production
+	 * when it does not accept that address, so the same addresses are accepted here and no others.
 	 */
 	private static function is_site_kit_proxy( $url ) {
 		$bases = [ self::PROXY_URL ];
 		if ( defined( 'GOOGLESITEKIT_PROXY_URL' ) && is_string( GOOGLESITEKIT_PROXY_URL ) ) {
-			$bases[] = untrailingslashit( GOOGLESITEKIT_PROXY_URL );
+			$configured = GOOGLESITEKIT_PROXY_URL;
+			if (
+				in_array( $configured, [ self::PROXY_URL, 'https://site-kit-dev.appspot.com', 'https://site-kit-local.appspot.com' ], true )
+				|| preg_match( '#^https://(?:\d{8}t\d{6}-dot-)?site-kit(?:-dev|-local)?(?:\.[a-z]{2}\.r)?\.appspot\.com/?$#', $configured )
+				|| preg_match( '#^https?://(?:[a-z0-9-]+\.)+local(?::\d+)?/?$#', $configured )
+			) {
+				$bases[] = untrailingslashit( $configured );
+			}
 		}
 
 		foreach ( $bases as $base ) {
-			if ( '' !== $base && 0 === stripos( (string) $url, $base . '/' ) ) {
+			if ( 0 === stripos( (string) $url, $base . '/' ) ) {
 				return true;
 			}
 		}
