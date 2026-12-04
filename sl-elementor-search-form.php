@@ -431,48 +431,80 @@ function blueworx_hiraste_enhancements_clean_int_array( $value ) {
 }
 
 /**
+ * The Cache-Control value for a page that must not be stored: "no-store" is what CDNs and server
+ * caches obey, and WordPress 6.2 to 6.7 leave it out of nocache_headers() for some visitors.
+ */
+const SL_ESF_NO_STORE = 'no-cache, must-revalidate, max-age=0, no-store, private';
+
+/**
+ * Whether this page has been marked as not to be cached. Set by sl_esf_keep_page_out_of_cache().
+ */
+function sl_esf_page_is_kept_out_of_cache( $set = false ) {
+	static $kept = false;
+	if ( $set ) {
+		$kept = true;
+	}
+	return $kept;
+}
+
+// Anything that sends WordPress's own no-cache headers afterwards (the property map does when a map is
+// still pending) must not take no-store away from a page marked here.
+add_filter( 'nocache_headers', function( $headers ) {
+	if ( sl_esf_page_is_kept_out_of_cache() ) {
+		$headers['Cache-Control'] = SL_ESF_NO_STORE;
+	}
+	return $headers;
+}, 99 );
+
+/**
  * Asks page caches not to keep the page being built: plugin caches through
  * DONOTCACHEPAGE, and CDNs or server caches through no-store headers. The page
  * is held in an output buffer until it is built (see SL_ESF_Property_Map), so
  * the headers can still be sent from inside the results widget.
  */
 function sl_esf_keep_page_out_of_cache() {
+	sl_esf_page_is_kept_out_of_cache( true );
+
 	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 		define( 'DONOTCACHEPAGE', true );
 	}
 	if ( ! headers_sent() ) {
 		nocache_headers();
-		// WordPress 6.2 to 6.7 leave no-store out for visitors who are not logged in.
-		header( 'Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private' );
+		header( 'Cache-Control: ' . SL_ESF_NO_STORE );
 	}
+}
+
+/**
+ * Whether the shuffle seed was made up for this visit rather than asked for in the address.
+ */
+function sl_esf_shuffle_seed_is_random() {
+	return sl_esf_get_shuffle_seed( true );
 }
 
 /**
  * Seed for the shuffled results order. The search form adds a fresh one to each
  * search and the results pagination carries it, so pages never repeat or skip a
  * property. A visit without one (a destination page, or a search address typed
- * or bookmarked) gets a new random seed every time, and that page is kept out of
- * page caches: a cached copy would show the same order to everyone until the
- * cache cleared. The seed is picked once per request.
+ * or bookmarked) gets a new random seed every time. The seed is picked once per
+ * request. A page that then shows the shuffled order calls sl_esf_shuffle_shown().
  */
-function sl_esf_get_shuffle_seed() {
+function sl_esf_get_shuffle_seed( $ask_if_random = false ) {
 	static $seed = null;
-	if ( $seed !== null ) {
-		return $seed;
+	static $random = false;
+
+	if ( $seed === null ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
+		$requested = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
+
+		if ( $requested >= 1 && $requested <= 999999 ) {
+			$seed = $requested;
+		} else {
+			$seed = wp_rand( 1, 999999 );
+			$random = true;
+		}
 	}
 
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
-	$requested = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
-
-	if ( $requested >= 1 && $requested <= 999999 ) {
-		$seed = $requested;
-		return $seed;
-	}
-
-	$seed = wp_rand( 1, 999999 );
-	sl_esf_keep_page_out_of_cache();
-
-	return $seed;
+	return $ask_if_random ? $random : $seed;
 }
 
 /**
@@ -483,30 +515,51 @@ function sl_esf_get_shuffle_orderby() {
 }
 
 /**
- * Whether the page's own (main) query was shuffled. Set by the hook below.
+ * Called when a page really shows the shuffled order. If the seed was made up for this visit, a cached
+ * copy would show the same order to everyone until the cache cleared, so the page is kept out of caches.
+ * A page that only has the shuffled query and never lists it stays cacheable.
  */
-function sl_esf_main_query_is_shuffled( $set = false ) {
-	static $shuffled = false;
-	if ( $set ) {
-		$shuffled = true;
+function sl_esf_shuffle_shown() {
+	if ( sl_esf_shuffle_seed_is_random() ) {
+		sl_esf_keep_page_out_of_cache();
 	}
-	return $shuffled;
+}
+
+/**
+ * Where the page's own (main) query stands: '' untouched, 'applied' shuffled, 'shown' shuffled and listed.
+ */
+function sl_esf_main_query_shuffle_state( $set = '' ) {
+	static $state = '';
+	if ( $set ) {
+		$state = $set;
+	}
+	return $state;
 }
 
 // Search results and destination, collection and amenity pages shuffle too when the theme lists the
 // page's own query (the standard WordPress templates). The Elementor results widget runs its own query.
+// A page asked to sort (orderby in the address) and feeds keep their order.
 add_action( 'pre_get_posts', function( $q ) {
-	if ( is_admin() || ! $q->is_main_query() ) return;
+	if ( is_admin() || ! $q->is_main_query() || $q->is_feed() ) return;
 	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
+	if ( '' !== (string) $q->get( 'orderby' ) ) return;
 	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
 
 	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
-	sl_esf_main_query_is_shuffled( true );
+	sl_esf_main_query_shuffle_state( 'applied' );
 }, 30 );
+
+// The page lists its own query: now the shuffled order is shown.
+add_action( 'loop_start', function( $q ) {
+	if ( 'applied' === sl_esf_main_query_shuffle_state() && $q instanceof WP_Query && $q->is_main_query() ) {
+		sl_esf_main_query_shuffle_state( 'shown' );
+		sl_esf_shuffle_shown();
+	}
+} );
 
 // Page links from the standard templates carry the order number, so page 2 carries on from page 1.
 add_filter( 'get_pagenum_link', function( $link ) {
-	if ( ! sl_esf_main_query_is_shuffled() ) {
+	if ( 'shown' !== sl_esf_main_query_shuffle_state() ) {
 		return $link;
 	}
 

@@ -186,6 +186,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		if ( ( $settings['order'] ?? 'shuffle' ) === 'shuffle' && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
 			$shuffle_seed = sl_esf_get_shuffle_seed();
 			$query_args['orderby'] = sl_esf_get_shuffle_orderby();
+			sl_esf_shuffle_shown();
 		}
 
 		$query = new WP_Query( $query_args );

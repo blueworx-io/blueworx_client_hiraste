@@ -33,6 +33,12 @@ add_action( 'init', function () {
 	}
 } );
 add_action( 'template_redirect', function () {
+	// A page whose own query is shuffled but never listed (the Elementor widget lists its own).
+	if ( isset( $_GET['sl_esf_quiet'] ) ) {
+		header( 'Content-Type: text/plain' );
+		echo 'quiet';
+		exit;
+	}
 	if ( ! isset( $_GET['sl_esf_order'] ) ) {
 		return;
 	}
@@ -42,6 +48,12 @@ add_action( 'template_redirect', function () {
 		'posts_per_page' => -1,
 		'orderby'        => sl_esf_get_shuffle_orderby(),
 	] );
+	// What the results widget does once it shows the order.
+	sl_esf_shuffle_shown();
+	// What the property map does when a map is still pending.
+	if ( isset( $_GET['sl_esf_map_pending'] ) ) {
+		nocache_headers();
+	}
 	header( 'Content-Type: text/plain' );
 	echo implode( '|', wp_list_pluck( $query->posts, 'post_title' ) );
 	exit;
@@ -200,5 +212,36 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(seen.size).toBeGreaterThan(1);
     const fixed = await listed(request, '/destinations/testshire/?shuffle=77');
     expect((await listed(request, '/destinations/testshire/?shuffle=77')).titles).toEqual(fixed.titles);
+  });
+
+  test('another no-cache header sent afterwards (a pending map) does not take no-store away', async ({ request }) => {
+    const { headers } = await order(request, '&sl_esf_map_pending=1');
+    expect(headers['cache-control'] || '').toContain('no-store');
+  });
+
+  test('a standard results page asked to sort keeps its sort order and stays cacheable', async ({ request }) => {
+    const sorted = await listed(request, '/?s=Cottage&post_type=property&orderby=title&order=asc');
+    const expected = [...sorted.titles].sort((a, b) => a.localeCompare(b));
+    expect(sorted.titles.length).toBeGreaterThan(1);
+    expect(sorted.titles).toEqual(expected);
+    expect(sorted.headers['cache-control'] || '').not.toContain('no-store');
+    expect((await listed(request, '/?s=Cottage&post_type=property&orderby=title&order=desc')).titles).toEqual(Array.from({ length: 12 }, (_, i) => 'Fixture Cottage ' + (i + 1)).sort((x, y) => y.localeCompare(x)).slice(0, 10));
+  });
+
+  test('feeds stay newest first and are not shuffled or kept out of caches', async ({ request }) => {
+    const first = await request.get('/?s=Cottage&post_type=property&feed=rss2');
+    const second = await request.get('/?s=Cottage&post_type=property&feed=rss2');
+    expect(first.status()).toBe(200);
+    const titles = (r) => [...r.matchAll(/<item>\s*<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+    const a = titles(await first.text());
+    expect(a.length).toBeGreaterThan(1);
+    expect(titles(await second.text())).toEqual(a);
+    expect(first.headers()['cache-control'] || '').not.toContain('no-store');
+  });
+
+  test('a page that never lists the shuffled query stays cacheable', async ({ request }) => {
+    const response = await request.get('/?s=Cottage&post_type=property&sl_esf_quiet=1');
+    expect(await response.text()).toBe('quiet');
+    expect(response.headers()['cache-control'] || '').not.toContain('no-store');
   });
 });
