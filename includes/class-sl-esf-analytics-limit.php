@@ -12,12 +12,12 @@
  * single shared time budget, so a report that needs several calls still ends well inside 30 seconds.
  * The report then shows Site Kit's usual "could not load" message instead of holding a server worker.
  *
+ * Site Kit's retry code waits (up to nine seconds) and tries a call again when Google answers 429 or 5xx.
+ * A pause that would not fit in what is left of the budget is not started: that answer ends the report
+ * instead. So a request takes the budget and little more, plus WordPress's own start-up.
+ *
  * Needs Site Kit 1.177.0 or newer: that is the version that added the filter. On an older Site Kit this
  * does nothing, so an administrator is told (see `render_old_site_kit_notice`).
- *
- * The longest a request can take: the budget below, plus one pause by Site Kit's retry code (it waits and
- * tries again when Google answers 429 or 5xx; nine seconds at the very most), plus WordPress's own start-up.
- * Once the budget is spent the next call fails at once, which ends the retrying.
  */
 
 if ( ! defined( 'ABSPATH' ) ) exit;
@@ -33,8 +33,14 @@ final class SL_ESF_Analytics_Limit {
 	/** Seconds a single call to Google may take. */
 	const CALL_LIMIT = 12;
 
+	/** The longest pause Site Kit's retry code takes before it tries a call again. */
+	const RETRY_PAUSE_MAX = 9;
+
 	/** Seconds to wait for Google to answer at all. */
 	const CONNECT_LIMIT = 5;
+
+	/** Site Kit's sign-in service. */
+	const PROXY_URL = 'https://sitekit.withgoogle.com';
 
 	/** When this Site Kit request must be finished by (microtime), or null outside a Site Kit request. */
 	private static $deadline = null;
@@ -44,29 +50,31 @@ final class SL_ESF_Analytics_Limit {
 
 	public function __construct() {
 		add_filter( 'googlesitekit_http_client_config', [ $this, 'limit_client' ], 99 );
-		add_filter( 'rest_pre_dispatch', [ $this, 'start_clock' ], 0, 3 );
-		add_filter( 'rest_post_dispatch', [ $this, 'stop_clock' ], 99, 3 );
+		// Around the route's own code inside WordPress's dispatch: these run for every route that is run,
+		// including one a page runs inside itself (Site Kit's preload) and one that fails.
+		add_filter( 'rest_request_before_callbacks', [ $this, 'start_clock' ], 0, 3 );
+		add_filter( 'rest_request_after_callbacks', [ $this, 'stop_clock' ], 99, 3 );
 		add_filter( 'http_request_args', [ $this, 'limit_wordpress_call' ], 99, 2 );
 		add_action( 'admin_notices', [ $this, 'render_old_site_kit_notice' ] );
 	}
 
 	/**
-	 * Starts the shared time budget when a Site Kit REST request begins.
+	 * Starts the shared time budget when a Site Kit REST route is about to run.
 	 */
-	public function start_clock( $result, $server = null, $request = null ) {
+	public function start_clock( $response, $handler = null, $request = null ) {
 		if ( null === self::$deadline && $request instanceof WP_REST_Request && 0 === strpos( $request->get_route(), '/google-site-kit/' ) ) {
 			self::$deadline    = microtime( true ) + self::REQUEST_LIMIT;
 			self::$clock_owner = $request;
 		}
 
-		return $result;
+		return $response;
 	}
 
 	/**
-	 * Ends the budget when that same request finishes, so later calls on the page (a preloaded route, then
-	 * anything else) are not held to what was left of it.
+	 * Ends the budget when that same route has run, whether it worked or not, so later calls on the page
+	 * (another preloaded route, then anything else) are not held to what was left of it.
 	 */
-	public function stop_clock( $response, $server = null, $request = null ) {
+	public function stop_clock( $response, $handler = null, $request = null ) {
 		if ( null !== self::$clock_owner && $request === self::$clock_owner ) {
 			self::$deadline    = null;
 			self::$clock_owner = null;
@@ -96,24 +104,53 @@ final class SL_ESF_Analytics_Limit {
 	}
 
 	/**
-	 * One step in Guzzle's stack: shortens the call's timeouts to what is left of the budget.
+	 * One step in Guzzle's stack: shortens the call's timeouts to what is left of the budget, and ends a
+	 * report whose retry pause would not fit in what is left.
 	 */
 	public function limit_call_step( $next ) {
 		return function ( $request, array $options ) use ( $next ) {
 			$options['timeout']         = self::time_allowed( isset( $options['timeout'] ) ? $options['timeout'] : 0, 0.001 );
 			$options['connect_timeout'] = min( $options['timeout'], self::CONNECT_LIMIT );
 
-			return $next( $request, $options );
+			$promise = $next( $request, $options );
+
+			if ( is_object( $promise ) && method_exists( $promise, 'then' ) ) {
+				return $promise->then( function ( $response ) use ( $request ) {
+					return $this->refuse_late_retry( $response, $request );
+				} );
+			}
+
+			return $promise;
 		};
 	}
 
 	/**
-	 * Site Kit's calls to Google through WordPress's own HTTP functions (its sign-in service): the same
-	 * budget. Only calls to Google's own addresses, never another plugin's call made while a Site Kit
+	 * Site Kit's retry code pauses before it asks again after a 429 or 5xx answer. When the pause could
+	 * not fit in what is left of the budget, fail the call now (as a timeout would): that ends the
+	 * report at once, with no pause.
+	 */
+	private function refuse_late_retry( $response, $request ) {
+		$left = self::time_left();
+		if ( null === $left || $left >= self::RETRY_PAUSE_MAX ) {
+			return $response;
+		}
+
+		$status = is_object( $response ) && method_exists( $response, 'getStatusCode' ) ? (int) $response->getStatusCode() : 0;
+		$class  = '\\Google\\Site_Kit_Dependencies\\GuzzleHttp\\Exception\\ConnectException';
+		if ( ( 429 === $status || $status >= 500 ) && class_exists( $class ) ) {
+			throw new $class( 'Google answered too late to ask again inside the time limit.', $request );
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Site Kit's calls to its sign-in service through WordPress's own HTTP functions: the same budget.
+	 * Only Site Kit's own address, never another plugin's call (Google Maps, say) made while a Site Kit
 	 * request is running.
 	 */
 	public function limit_wordpress_call( $args, $url = '' ) {
-		if ( null !== self::$deadline && is_array( $args ) && self::is_google_address( $url ) ) {
+		if ( null !== self::$deadline && is_array( $args ) && self::is_site_kit_proxy( $url ) ) {
 			$args['timeout'] = self::time_allowed( isset( $args['timeout'] ) ? $args['timeout'] : 0, 0.5 );
 		}
 
@@ -145,10 +182,30 @@ final class SL_ESF_Analytics_Limit {
 		);
 	}
 
-	private static function is_google_address( $url ) {
-		$host = wp_parse_url( (string) $url, PHP_URL_HOST );
+	/**
+	 * Whether a URL is on Site Kit's sign-in service: the production address, or the one Site Kit is
+	 * told to use (staging, development) with GOOGLESITEKIT_PROXY_URL.
+	 */
+	private static function is_site_kit_proxy( $url ) {
+		$bases = [ self::PROXY_URL ];
+		if ( defined( 'GOOGLESITEKIT_PROXY_URL' ) && is_string( GOOGLESITEKIT_PROXY_URL ) ) {
+			$bases[] = untrailingslashit( GOOGLESITEKIT_PROXY_URL );
+		}
 
-		return is_string( $host ) && (bool) preg_match( '/(^|\.)(google\.com|googleapis\.com|withgoogle\.com)$/i', $host );
+		foreach ( $bases as $base ) {
+			if ( '' !== $base && 0 === stripos( (string) $url, $base . '/' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Seconds left of this Site Kit request's budget, or null outside one.
+	 */
+	private static function time_left() {
+		return null === self::$deadline ? null : self::$deadline - microtime( true );
 	}
 
 	/**
@@ -162,8 +219,9 @@ final class SL_ESF_Analytics_Limit {
 			$cap = min( $cap, $asked );
 		}
 
-		if ( null !== self::$deadline ) {
-			$cap = min( $cap, self::$deadline - microtime( true ) );
+		$left = self::time_left();
+		if ( null !== $left ) {
+			$cap = min( $cap, $left );
 		}
 
 		return max( $least, $cap );
