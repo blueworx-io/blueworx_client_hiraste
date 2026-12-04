@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.14.0
+Stable tag: 0.14.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,6 +42,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.14.1 =
+* Fix: the Site Kit analytics dashboard in the admin can no longer hold the server for minutes. Every call to Google now has a 12-second timeout, and one Site Kit request gets 15 seconds in total. A report that cannot load in time shows Site Kit's usual "could not load" message instead. Needs Site Kit 1.177.0 or newer; an older Site Kit shows an administrator a warning.
 
 = 0.14.0 =
 * New locked List With Us page layout and enquiry form. Start it from Pages > Add New with ?hiraste_layout=list-with-us added to the address. Hirasté can change the words, images and links, but cannot add, move or remove sections. If the enquiry form is deleted for good it is not made again by itself; an administrator can ask for it again with a POST to /wp-json/sl-esf/v1/list-with-us-form. The enquiry form (eight fields, six required) is made in SureForms the first time an administrator opens the dashboard with SureForms on; entries are kept in SureForms and each one is emailed to hello@hiraste.com.
