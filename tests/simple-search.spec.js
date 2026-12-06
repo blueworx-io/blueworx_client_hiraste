@@ -42,6 +42,19 @@ add_action( 'init', function () {
 		}
 	}
 } );
+// The results page as the site's static front page, for requests that ask for it.
+if ( isset( $_GET['sl_esf_front'] ) ) {
+	add_filter( 'pre_option_show_on_front', function () { return 'page'; } );
+	add_filter( 'pre_option_page_on_front', function () { $p = get_page_by_path( 'results-page' ); return $p ? $p->ID : 0; } );
+}
+add_action( 'template_redirect', function () {
+	if ( isset( $_GET['sl_esf_front_id'] ) ) {
+		header( 'Content-Type: text/plain' );
+		$p = get_page_by_path( 'results-page' );
+		echo $p ? (int) $p->ID : 0;
+		exit;
+	}
+}, 0 );
 add_filter( 'sl_esf_site_search_action', function ( $action ) {
 	return isset( $_GET['sl_esf_action'] ) ? '/results-page/' : $action;
 } );
@@ -294,6 +307,9 @@ test.describe.serial('Simple search and shuffled order', () => {
 
     const short = await form('/?sl_esf_shortcode=' + encodeURIComponent('/other-results/'));
     expect(short.action.endsWith('/other-results/')).toBe(true);
+    // A shortcode's own address comes before the filter that sets the automatic box's.
+    const both = await form('/?sl_esf_action=1&sl_esf_shortcode=' + encodeURIComponent('/other-results/'));
+    expect(both.action.endsWith('/other-results/')).toBe(true);
 
     // The address's own query string is kept as hidden fields, as a GET form drops it.
     const withQuery = await form('/?sl_esf_shortcode=' + encodeURIComponent('/?page_id=42&tab=a'));
@@ -335,6 +351,10 @@ test.describe.serial('Simple search and shuffled order', () => {
       expect(body).not.toMatch(PHP_ERROR);
       expect(body, url).toContain('Results for: Testshire');
     }
+    // The site's static front page asked for by ID stays that page; WordPress would send it on to the site's search.
+    const front = await request.get('/?sl_esf_front=1&page_id=' + (await (await request.get('/?sl_esf_front_id=1')).text()).trim() + '&s=Testshire', { maxRedirects: 0 });
+    expect(front.status()).toBe(200);
+    expect(await front.text()).toContain('Results for: Testshire');
     // Sent from the box itself, set to the results page.
     await page.goto('/hello-world/?sl_esf_action=1');
     await page.fill('.sl-esf-site-search__input', 'Testshire');
@@ -342,6 +362,12 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(response.status()).toBe(200);
     expect(new URL(page.url()).pathname).toBe('/results-page/');
     await expect(page.locator('body')).toContainText('Results for: Testshire');
+  });
+
+  test('a feed asked for the shuffle by name stays newest first', async ({ request }) => {
+    const titles = async () => [...(await (await request.get('/?s=Cottage&post_type=property&feed=rss2&orderby=sl_esf_shuffle')).text()).matchAll(/<item>\s*<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+    const first = await titles();
+    expect(first.slice(0, 3)).toEqual(['Fixture Cottage 12', 'Fixture Cottage 11', 'Fixture Cottage 10']);
   });
 
   test('asking for the shuffle by its own name is the same as no order: shuffled, and not cached', async ({ request }) => {

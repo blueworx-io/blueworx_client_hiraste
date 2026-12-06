@@ -571,16 +571,20 @@ function sl_esf_main_query_is_shuffled( $set = false ) {
 // whose pages only show Elementor's own lists (Newest First) can switch it off, and keep those pages
 // cacheable, with add_filter( 'sl_esf_shuffle_main_query', '__return_false' ).
 add_action( 'pre_get_posts', function( $q ) {
-	if ( is_admin() || ! $q->is_main_query() || $q->is_feed() ) return;
+	if ( is_admin() || ! $q->is_main_query() ) return;
+
+	// Asking for the shuffle by its own name in the address (?orderby=sl_esf_shuffle) is the same as no
+	// order at all, on every page and feed: only this hook puts the shuffle on a page's own list, where
+	// it also keeps the page out of caches.
+	if ( sl_esf_get_shuffle_orderby() === $q->get( 'orderby' ) ) {
+		$q->set( 'orderby', '' );
+	}
+
+	if ( $q->is_feed() ) return;
 	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
 
-	// orderby can be a word or, for several sort fields, a list. Asking for the shuffle by its own
-	// name (?orderby=sl_esf_shuffle) is the same as no order at all.
+	// orderby can be a word or, for several sort fields, a list.
 	$orderby = $q->get( 'orderby' );
-	if ( sl_esf_get_shuffle_orderby() === $orderby ) {
-		$q->set( 'orderby', '' );
-		$orderby = '';
-	}
 	if ( ! empty( $orderby ) ) return;
 	// A sort link that sets only the direction (?order=asc) is a sort request too.
 	$order = $q->get( 'order' );
@@ -1041,5 +1045,23 @@ add_filter( 'request', function( $vars ) {
 	if ( isset( $vars['post_type'] ) && 'property' === $vars['post_type'] ) {
 		unset( $vars['post_type'] );
 	}
+	sl_esf_results_page_opened( true );
 	return $vars;
+} );
+
+/**
+ * Whether this request is a results page opened with search words (set by the request filter above).
+ */
+function sl_esf_results_page_opened( $set = false ) {
+	static $opened = false;
+	if ( $set ) {
+		$opened = true;
+	}
+	return $opened;
+}
+
+// WordPress sends a request for the static front page by ID (?page_id=2&s=...) on to "/?s=...", which is
+// the site's own search, not the results page asked for: such a request stays where it is.
+add_filter( 'redirect_canonical', function( $redirect ) {
+	return sl_esf_results_page_opened() ? false : $redirect;
 } );

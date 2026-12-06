@@ -95,7 +95,11 @@ class SL_ESF_Site_Search {
 	 * site, and so does results/). A page on this site is written with a leading "/".
 	 */
 	private static function get_action_url( $action = '' ) {
-		$action = trim( (string) apply_filters( 'sl_esf_site_search_action', $action ) );
+		// The filter sets the automatic box's address; a shortcode's own action="" comes first.
+		$action = trim( (string) $action );
+		if ( $action === '' ) {
+			$action = trim( (string) apply_filters( 'sl_esf_site_search_action', '' ) );
+		}
 
 		if ( $action === '' ) {
 			return home_url( '/' );
