@@ -43,6 +43,15 @@ final class SL_ESF_Analytics_Limit {
 	 */
 	const RETRY_PAUSES = [ 1.5, 3.75, 9.4 ];
 
+	/**
+	 * Seconds a PageSpeed Insights audit may take: Google's own limit for one. An audit of a large page
+	 * takes longer than a report, and Site Kit asks for one only when someone opens its Speed panel.
+	 */
+	const PAGESPEED_LIMIT = 120;
+
+	/** PageSpeed Insights' address. Its audits are not held to the report limits. */
+	const PAGESPEED_HOST = 'pagespeedonline.googleapis.com';
+
 	/** Seconds to wait for Google to answer at all. */
 	const CONNECT_LIMIT = 5;
 
@@ -72,7 +81,7 @@ final class SL_ESF_Analytics_Limit {
 	 * Starts the shared time budget when a Site Kit REST route is about to run.
 	 */
 	public function start_clock( $response, $handler = null, $request = null ) {
-		if ( null === self::$deadline && $request instanceof WP_REST_Request && 0 === strpos( $request->get_route(), '/google-site-kit/' ) ) {
+		if ( null === self::$deadline && $request instanceof WP_REST_Request && 0 === stripos( $request->get_route(), '/google-site-kit/' ) ) {
 			self::$deadline     = microtime( true ) + self::REQUEST_LIMIT;
 			self::$clock_owner  = $request;
 			self::$answers_seen = [];
@@ -122,6 +131,13 @@ final class SL_ESF_Analytics_Limit {
 	 */
 	public function limit_call_step( $next ) {
 		return function ( $request, array $options ) use ( $next ) {
+			// A PageSpeed audit keeps Google's own limit, not the 12 seconds and shared budget of a report.
+			if ( self::is_pagespeed_call( $request ) ) {
+				$options['timeout']         = self::PAGESPEED_LIMIT;
+				$options['connect_timeout'] = self::CONNECT_LIMIT;
+				return $next( $request, $options );
+			}
+
 			$options['timeout']         = self::time_allowed( isset( $options['timeout'] ) ? $options['timeout'] : 0, 0.001 );
 			$options['connect_timeout'] = min( $options['timeout'], self::CONNECT_LIMIT );
 
@@ -221,6 +237,17 @@ final class SL_ESF_Analytics_Limit {
 
 		require_once __DIR__ . '/class-sl-esf-analytics-quota-error.php';
 		return new SL_ESF_Analytics_Quota_Error( $status, $quota[0], $quota[1] );
+	}
+
+	/**
+	 * Whether a call goes to PageSpeed Insights.
+	 */
+	private static function is_pagespeed_call( $request ) {
+		if ( ! is_object( $request ) || ! method_exists( $request, 'getUri' ) ) {
+			return false;
+		}
+
+		return 0 === strcasecmp( (string) wp_parse_url( (string) $request->getUri(), PHP_URL_HOST ), self::PAGESPEED_HOST );
 	}
 
 	/**

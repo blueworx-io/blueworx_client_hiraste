@@ -82,6 +82,19 @@ class SL_ESF_Test_Stack {
 	private $steps = [];
 	public function push( $step ) { $this->steps[] = $step; }
 	// Like Guzzle's cURL handler: a timeout of 0 means "wait for ever".
+	// The options a call to $url would be sent with, without sending it.
+	public function options_for( $url, $options ) {
+		$seen    = null;
+		$handler = function ( $request, array $o ) use ( &$seen ) {
+			$seen = $o;
+			return new SL_ESF_Test_Promise( new SL_ESF_Test_Response( 0, 200, '{}' ) );
+		};
+		foreach ( array_reverse( $this->steps ) as $step ) {
+			$handler = $step( $handler );
+		}
+		$handler( new SL_ESF_Test_Request( $url ), $options )->wait();
+		return $seen;
+	}
 	public function call( $path, $options ) {
 		$handler = function ( $request, array $o ) {
 			$ch = curl_init( (string) $request->getUri() );
@@ -185,6 +198,17 @@ add_action( 'rest_api_init', function () {
 			'callback' => function () use ( $name ) { return sl_esf_test_report( 4, '/' . $name, 1 ); },
 		] );
 	}
+	// The options Site Kit's client would send a report call and a PageSpeed audit with.
+	register_rest_route( 'google-site-kit/v1', '/modules/test/data/pagespeed', $open + [
+		'callback' => function () {
+			$config  = apply_filters( 'googlesitekit_http_client_config', [ 'handler' => new SL_ESF_Test_Stack() ] );
+			$options = [ 'timeout' => $config['timeout'], 'connect_timeout' => $config['connect_timeout'] ];
+			return [
+				'report'    => $config['handler']->options_for( 'https://analyticsdata.googleapis.com/v1beta/properties/1:runReport', $options ),
+				'pagespeed' => $config['handler']->options_for( 'https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed?url=x', $options ),
+			];
+		},
+	] );
 	// Site Kit routes that make WordPress calls, one that works and one that fails.
 	register_rest_route( 'google-site-kit/v1', '/modules/test/data/args', $open + [ 'callback' => 'sl_esf_test_args' ] );
 	register_rest_route( 'google-site-kit/v1', '/modules/test/data/fail', $open + [
@@ -363,6 +387,17 @@ test.describe.serial('Site Kit analytics time limit', () => {
     for (const call of body.calls) expect(call.status).toBe(503);
     expect(body.calls.some((call) => call.stopped)).toBe(false);
     expect(body.seconds).toBeLessThan(10);
+  });
+
+  test('a PageSpeed audit keeps Google\'s own two minutes; a report call keeps the short limit', async ({ request }) => {
+    const body = await (await request.get('/?rest_route=/google-site-kit/v1/modules/test/data/pagespeed')).json();
+    expect(body.pagespeed.timeout).toBe(120);
+    expect(body.report.timeout).toBeLessThanOrEqual(12);
+  });
+
+  test('the budget also starts when the Site Kit address is written in other letters', async ({ request }) => {
+    const inside = await (await request.get('/?rest_route=/Google-Site-Kit/v1/modules/test/data/args')).json();
+    expect(inside.site_kit.timeout).toBeLessThanOrEqual(15);
   });
 
   test('a single call to Google is stopped after 12 seconds, even outside a Site Kit request', async ({ request }) => {
