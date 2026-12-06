@@ -13,11 +13,11 @@
  * The report then shows Site Kit's usual "could not load" message instead of holding a server worker.
  *
  * Site Kit's retry code waits and tries a call again when Google answers 500 or 503, or says a quota is
- * used up (403 or 429). Each retry waits longer (see RETRY_PAUSES). A 500 or 503 answer whose pause would
- * not fit in what is left of the budget ends the report instead of starting the pause. A quota answer
- * (403 or 429) is always passed on as it is: Site Kit reads it to hold the browser off for ten minutes, and
- * turning it into a time-out would lose that. The most it can add is one more pause, so a request still
- * takes the budget, one pause (9.4 seconds at most) and WordPress's own start-up: under 30 seconds.
+ * used up (reason rateLimitExceeded, usually with a 403 or 429). Each retry waits longer (see RETRY_PAUSES).
+ * An answer whose pause would not fit in what is left of the budget ends the report instead of starting
+ * the pause: a 500 or 503 as a time-out, a quota answer as that same quota error (status, reason and
+ * message), because Site Kit reads it to hold the browser off for ten minutes. So no pause starts after the
+ * budget, and a request takes the budget and WordPress's own start-up: well under 30 seconds.
  *
  * Needs Site Kit 1.177.0 or newer: that is the version that added the filter. On an older Site Kit this
  * does nothing, so an administrator is told (see `render_old_site_kit_notice`).
@@ -117,7 +117,8 @@ final class SL_ESF_Analytics_Limit {
 
 	/**
 	 * One step in Guzzle's stack: shortens the call's timeouts to what is left of the budget, and ends a
-	 * report whose retry pause would not fit in what is left.
+	 * report whose retry pause would not fit in what is left. An error thrown from "then" reaches Site Kit
+	 * when it waits for the answer.
 	 */
 	public function limit_call_step( $next ) {
 		return function ( $request, array $options ) use ( $next ) {
@@ -138,9 +139,9 @@ final class SL_ESF_Analytics_Limit {
 
 	/**
 	 * Site Kit's retry code pauses before it asks again after some answers. When that pause could not fit
-	 * in what is left of the budget, fail the call now (as a timeout would): that ends the report at once,
-	 * with no pause. A first retry, whose pause is short, is let through whenever it fits. Quota answers
-	 * are only counted, never failed (see the top of this file).
+	 * in what is left of the budget, the report ends now, with no pause. A first retry, whose pause is
+	 * short, is let through whenever it fits. A late 500 or 503 fails as a timeout would. A late quota
+	 * answer ends the report with that same quota error, so Site Kit still holds the browser off.
 	 */
 	private function refuse_late_retry( $response, $request ) {
 		$left = self::time_left();
@@ -149,9 +150,9 @@ final class SL_ESF_Analytics_Limit {
 		}
 
 		$status = is_object( $response ) && method_exists( $response, 'getStatusCode' ) ? (int) $response->getStatusCode() : 0;
-		$quota  = ( 403 === $status || 429 === $status ) && self::is_quota_answer( $response );
+		$quota  = $status >= 400 && 500 !== $status && 503 !== $status ? self::quota_reason( $response ) : null;
 		$key    = self::call_key( $request );
-		if ( 500 !== $status && 503 !== $status && ! $quota ) {
+		if ( 500 !== $status && 503 !== $status && null === $quota ) {
 			// An answer Site Kit will not ask again about: the next identical call starts counting afresh.
 			unset( self::$answers_seen[ $key ] );
 			return $response;
@@ -160,9 +161,21 @@ final class SL_ESF_Analytics_Limit {
 		self::$answers_seen[ $key ] = ( isset( self::$answers_seen[ $key ] ) ? self::$answers_seen[ $key ] : 0 ) + 1;
 		$seen = self::$answers_seen[ $key ];
 
-		$pause = $seen <= count( self::RETRY_PAUSES ) ? self::RETRY_PAUSES[ $seen - 1 ] : 0;
+		// After its last retry Site Kit passes the answer on with no pause.
+		if ( $seen > count( self::RETRY_PAUSES ) || $left >= self::RETRY_PAUSES[ $seen - 1 ] ) {
+			return $response;
+		}
+
+		if ( null !== $quota ) {
+			$error = self::quota_error( $status, $quota );
+			if ( $error ) {
+				throw $error;
+			}
+			return $response;
+		}
+
 		$class = '\Google\Site_Kit_Dependencies\GuzzleHttp\Exception\ConnectException';
-		if ( ! $quota && $left < $pause && class_exists( $class ) ) {
+		if ( class_exists( $class ) ) {
 			throw new $class( 'Google answered too late to ask again inside the time limit.', $request );
 		}
 
@@ -170,11 +183,14 @@ final class SL_ESF_Analytics_Limit {
 	}
 
 	/**
-	 * Whether Google's answer says a quota is used up, which Site Kit's retry code treats like a 503.
+	 * The reason and message in a Google answer that Site Kit's retry code asks again about as a quota
+	 * (its first error's reason is rateLimitExceeded or userRateLimitExceeded), or null for any other.
+	 *
+	 * @return array{0:string,1:string}|null Reason and message.
 	 */
-	private static function is_quota_answer( $response ) {
-		if ( ! method_exists( $response, 'getBody' ) ) {
-			return false;
+	private static function quota_reason( $response ) {
+		if ( ! is_object( $response ) || ! method_exists( $response, 'getBody' ) ) {
+			return null;
 		}
 
 		$body = $response->getBody();
@@ -183,7 +199,28 @@ final class SL_ESF_Analytics_Limit {
 			$body->rewind();
 		}
 
-		return false !== stripos( $text, 'ratelimitexceeded' );
+		$json  = json_decode( $text, true );
+		$first = isset( $json['error']['errors'][0] ) && is_array( $json['error']['errors'][0] ) ? $json['error']['errors'][0] : [];
+		$reason = isset( $first['reason'] ) ? (string) $first['reason'] : '';
+		if ( ! in_array( $reason, [ 'rateLimitExceeded', 'userRateLimitExceeded' ], true ) ) {
+			return null;
+		}
+
+		$message = isset( $first['message'] ) ? (string) $first['message'] : ( isset( $json['error']['message'] ) ? (string) $json['error']['message'] : $text );
+		return [ $reason, $message ];
+	}
+
+	/**
+	 * The error that ends a report on a late quota answer, as Site Kit would have made it from Google's
+	 * answer. Null when Site Kit's error contract is not there to carry it (the answer is then passed on).
+	 */
+	private static function quota_error( $status, $quota ) {
+		if ( ! interface_exists( '\Google\Site_Kit\Core\Contracts\WP_Errorable' ) ) {
+			return null;
+		}
+
+		require_once __DIR__ . '/class-sl-esf-analytics-quota-error.php';
+		return new SL_ESF_Analytics_Quota_Error( $status, $quota[0], $quota[1] );
 	}
 
 	/**

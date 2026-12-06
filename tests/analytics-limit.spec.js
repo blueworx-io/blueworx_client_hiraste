@@ -3,14 +3,15 @@
 // Site Kit is not installed on the test site, so a small stand-in (a must-use plugin written into the disposable test
 // site and removed afterwards) behaves the way Site Kit does: it builds its Google client's settings through the
 // `googlesitekit_http_client_config` filter, then makes calls through that client's stack of steps, with no timeout
-// of its own, and retries (after a pause) when Google answers 5xx. The "Google" it calls is a server this test starts:
-// it never answers, or answers 503 / 403 (quota used up) / 429 at once or late.
+// of its own, and retries (after a pause) as Google's task runner does: on a 500 or 503, or a rate-limit reason. It
+// reports what Site Kit would send the browser. The "Google" it calls is a server this test starts: it never answers,
+// or answers 503 / 403 (quota used up) / 429 at once or late.
 //
 // The stand-in goes into the test site's mu-plugins folder: `.wp-test/wp/wp-content/mu-plugins` of this checkout,
 // or the folder in WP_MU_PLUGINS_DIR. One run at a time: the file is made only if it is not already there, and a
-// run that finds one skips itself (after a run that died, delete the file by hand: nothing here deletes a file
-// it did not make). The suite
-// also skips when the site it is pointed at is some other install (the route is not found). Any other answer from
+// run that finds one fails at once and says so (after a run that died, delete the file by hand: nothing here
+// deletes a file it did not make). The suite skips only when the site it is pointed at is some other install
+// (the route is not found). Any other answer from
 // the site, such as a PHP error from the stand-in, fails the suite.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
@@ -30,6 +31,18 @@ namespace ${SK}\\Exception {
 	// What Guzzle throws when a call times out.
 	class ConnectException extends \\RuntimeException {
 		public function __construct( $message, $request = null ) { parent::__construct( $message ); }
+	}
+}
+
+// Site Kit's error contract, and the ten-minute hold Site Kit 1.190.0 gives a quota error.
+namespace Google\\Site_Kit\\Core\\Contracts {
+	interface WP_Errorable {
+		public function to_wp_error();
+	}
+}
+namespace Google\\Site_Kit\\Core\\Modules {
+	abstract class Module {
+		const RATE_LIMIT_CACHE_TTL = 600;
 	}
 }
 
@@ -89,8 +102,19 @@ class SL_ESF_Test_Stack {
 	}
 }
 
-// One report: several calls to Google. Like Site Kit's retry code, a 5xx answer is retried after a pause
-// ($pause seconds); a timeout, or a call the plugin stops, ends it.
+// Whether Site Kit's retry code (Google's task runner) asks again after this answer: a 500 or 503, or any
+// answer whose first error's reason is a rate limit.
+function sl_esf_test_retried( $response ) {
+	if ( in_array( $response->status, [ 500, 503 ], true ) ) {
+		return true;
+	}
+	$json = json_decode( (string) $response->getBody(), true );
+	return isset( $json['error']['errors'][0]['reason'] ) && in_array( $json['error']['errors'][0]['reason'], [ 'rateLimitExceeded', 'userRateLimitExceeded' ], true );
+}
+
+// One report: several calls to Google. Like Site Kit's retry code, an answer it retries is asked again after a
+// pause ($pause seconds), three times at most; a timeout, or a call the plugin stops, ends it. The report's
+// "outcome" is what Site Kit would send the browser.
 function sl_esf_test_report( $calls, $path, $pause = 0 ) {
 	$config  = apply_filters( 'googlesitekit_http_client_config', [ 'handler' => new SL_ESF_Test_Stack() ] );
 	$options = [];
@@ -101,27 +125,40 @@ function sl_esf_test_report( $calls, $path, $pause = 0 ) {
 	}
 	$started = microtime( true );
 	$done    = [];
+	$retries = 0;
+	$outcome = null;
 	for ( $i = 0; $i < $calls; $i++ ) {
 		$one = microtime( true );
 		try {
 			$response = $config['handler']->call( $path, $options )->wait();
 		} catch ( \\${SK}\\Exception\\ConnectException $e ) {
-			$done[] = [ 'seconds' => microtime( true ) - $one, 'stopped' => true ];
+			$done[]  = [ 'seconds' => microtime( true ) - $one, 'stopped' => true ];
+			$outcome = [ 'status' => 500 ];
+			break;
+		} catch ( \\Google\\Site_Kit\\Core\\Contracts\\WP_Errorable $e ) {
+			// Site Kit sends this error's own status, reason and hold to the browser.
+			$done[]  = [ 'seconds' => microtime( true ) - $one, 'stopped' => true ];
+			$outcome = $e->to_wp_error()->get_error_data();
 			break;
 		}
 		$done[] = [ 'seconds' => microtime( true ) - $one, 'curl_error' => $response->error, 'status' => $response->status ];
-		if ( $pause && in_array( $response->status, [ 503, 403 ], true ) ) {
+		if ( $pause && sl_esf_test_retried( $response ) && $retries < 3 ) {
+			$retries++;
 			sleep( $pause );
 			continue;
 		}
 		if ( $pause && 200 === $response->status ) {
+			$retries = 0;
 			continue; // a good answer: the report goes on to its next call
 		}
 		if ( $pause ) {
-			break; // anything else ends a retrying report
+			// Anything else ends a retrying report with Google's own answer.
+			$json    = json_decode( (string) $response->getBody(), true );
+			$outcome = [ 'status' => $response->status, 'reason' => isset( $json['error']['errors'][0]['reason'] ) ? $json['error']['errors'][0]['reason'] : '' ];
+			break;
 		}
 	}
-	return [ 'calls' => $done, 'seconds' => microtime( true ) - $started ];
+	return [ 'calls' => $done, 'outcome' => $outcome, 'seconds' => microtime( true ) - $started ];
 }
 
 function sl_esf_test_args() {
@@ -143,7 +180,7 @@ add_action( 'rest_api_init', function () {
 		'callback' => function () { return sl_esf_test_report( 4, '/report' ); },
 	] );
 	// Reports whose calls Google answers as the test server says (see its sequences), with retries that pause 1 second.
-	foreach ( [ 'third-late', 'first-late', 'quota-late', 'rate-limited', 'all-503', 'recovers' ] as $name ) {
+	foreach ( [ 'third-late', 'first-late', 'quota-late', 'rate-limited', 'quota-early', 'all-503', 'recovers' ] as $name ) {
 		register_rest_route( 'google-site-kit/v1', '/modules/test/data/' . $name, $open + [
 			'callback' => function () use ( $name ) { return sl_esf_test_report( 4, '/' . $name, 1 ); },
 		] );
@@ -177,7 +214,8 @@ const SEQUENCES = {
   'third-late': [{ status: 503 }, { status: 503 }, { status: 503, after: LATE_MS }],
   'first-late': [{ status: 503, after: LATE_MS }],
   'quota-late': [{ status: 403, body: QUOTA }, { status: 403, body: QUOTA, after: LATE_MS }],
-  'rate-limited': [{ status: 429, body: QUOTA, after: LATE_MS }],
+  'rate-limited': [{ status: 429, body: QUOTA, after: LATE_MS }, { status: 429, body: QUOTA, after: 2_000 }],
+  'quota-early': [{ status: 403, body: QUOTA }, { status: 403, body: QUOTA }, { status: 403, body: QUOTA }, { status: 403, body: QUOTA }],
   'recovers': [{ status: 503 }, { status: 200 }, { status: 503, after: LATE_MS }],
   'all-503': [],
 };
@@ -216,7 +254,8 @@ test.describe.serial('Site Kit analytics time limit', () => {
     const port = google.address().port;
 
     written = writeStandIn(port);
-    test.skip(!written, `${MU_FILE} is already there: another run is using this site (runs must not overlap), or an earlier run died and left it, in which case delete it`);
+    // Fails rather than skips, so a file left by a run that died cannot make every later run pass unchecked.
+    expect(written, `${MU_FILE} is already there: another run is using this site (runs must not overlap), or an earlier run died and left it, in which case delete it`).toBe(true);
 
     // Is the site we are pointed at the one that loads that folder? Another install does not know the route
     // (404: skip). Anything else that is not the right answer, such as a PHP error from the stand-in, fails.
@@ -278,13 +317,22 @@ test.describe.serial('Site Kit analytics time limit', () => {
     expect(body.seconds).toBeLessThan(16);
   });
 
-  test('a quota answer (403) is passed on as it is, and the request still ends inside 30 seconds', async ({ request }) => {
+  test('a late quota answer (403) starts no pause, and still ends with the quota error and its ten-minute hold', async ({ request }) => {
     const body = await report(request, 'quota-late');
-    // The late 403 is not turned into a time-out, so Site Kit still sees the quota error and can hold the browser off.
+    // A quick 403 is retried (the pause fits). The second comes 12 seconds in: its 3.75-second pause would not
+    // fit, so the report ends there, with the same quota error rather than a time-out.
+    expect(body.calls).toHaveLength(2);
     expect(body.calls[0].status).toBe(403);
-    expect(body.calls[1].status).toBe(403);
-    expect(body.calls[1].stopped).toBeUndefined();
-    expect(body.seconds).toBeLessThan(30);
+    expect(body.calls[1].stopped).toBe(true);
+    expect(body.outcome).toEqual({ status: 403, reason: 'rateLimitExceeded', cacheTTL: 600 });
+    expect(body.seconds).toBeLessThan(16);
+  });
+
+  test('quota answers that come early are retried as Site Kit does, and the last one is passed on', async ({ request }) => {
+    const body = await report(request, 'quota-early');
+    expect(body.calls).toHaveLength(4);
+    expect(body.calls.some((call) => call.stopped)).toBe(false);
+    expect(body.outcome).toEqual({ status: 403, reason: 'rateLimitExceeded' });
   });
 
   test('the retry count starts again after an answer Site Kit does not retry', async ({ request }) => {
@@ -297,11 +345,15 @@ test.describe.serial('Site Kit analytics time limit', () => {
     expect(body.seconds).toBeLessThan(16);
   });
 
-  test('a 429 is passed on as it is, so Site Kit can still hold the browser off', async ({ request }) => {
+  test('a late 429 is retried while the pause fits, then ends with the 429 and its ten-minute hold', async ({ request }) => {
     const body = await report(request, 'rate-limited');
-    expect(body.calls).toHaveLength(1);
+    // The first 429 comes 11 seconds in: a first retry (1.5 seconds) fits. The second comes about 14 seconds in:
+    // its pause would not fit, so the report ends with the 429, not a time-out.
+    expect(body.calls).toHaveLength(2);
     expect(body.calls[0].status).toBe(429);
-    expect(body.calls[0].stopped).toBeUndefined();
+    expect(body.calls[1].stopped).toBe(true);
+    expect(body.outcome).toEqual({ status: 429, reason: 'rateLimitExceeded', cacheTTL: 600 });
+    expect(body.seconds).toBeLessThan(16);
   });
 
   test('early 503 answers are still retried', async ({ request }) => {
