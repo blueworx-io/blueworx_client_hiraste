@@ -42,6 +42,7 @@ class SL_ESF_Site_Search {
 			[
 				'placeholder' => __( 'Search properties and places', 'blueworx-hiraste-enhancements' ),
 				'button'      => __( 'Search', 'blueworx-hiraste-enhancements' ),
+				'action'      => '',
 			],
 			$atts,
 			'hiraste_simple_search'
@@ -50,7 +51,7 @@ class SL_ESF_Site_Search {
 		wp_enqueue_style( 'sl-esf-site-search' );
 		wp_enqueue_script( 'sl-esf-site-search' );
 
-		return self::render( $atts['placeholder'], $atts['button'] );
+		return self::render( $atts['placeholder'], $atts['button'], $atts['action'] );
 	}
 
 	public function print_automatic_box() {
@@ -85,9 +86,24 @@ class SL_ESF_Site_Search {
 	}
 
 	/**
+	 * Where the box sends the search: the site's search by default. A custom results page (the same
+	 * address as the Form Action of Advanced Search) can be set with the shortcode's action="/results/"
+	 * or the sl_esf_site_search_action filter. A path starting with "/" is on this site.
+	 */
+	private static function get_action_url( $action = '' ) {
+		$action = trim( (string) apply_filters( 'sl_esf_site_search_action', $action ) );
+
+		if ( $action === '' ) {
+			return home_url( '/' );
+		}
+
+		return 0 === strpos( $action, '/' ) && 0 !== strpos( $action, '//' ) ? home_url( $action ) : $action;
+	}
+
+	/**
 	 * The box. A plain GET form to the site's search, limited to properties.
 	 */
-	public static function render( $placeholder = '', $button = '' ) {
+	public static function render( $placeholder = '', $button = '', $action = '' ) {
 		self::$count++;
 
 		$id = 'sl-esf-site-search-' . self::$count;
@@ -97,12 +113,13 @@ class SL_ESF_Site_Search {
 		if ( $button === '' ) {
 			$button = __( 'Search', 'blueworx-hiraste-enhancements' );
 		}
+		$action_url = self::get_action_url( $action );
 		$value = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
 
 		ob_start();
 		?>
 		<div class="sl-esf-site-search">
-			<form class="sl-esf-site-search__form" role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" data-sl-esf-site-search>
+			<form class="sl-esf-site-search__form" role="search" method="get" action="<?php echo esc_url( $action_url ); ?>" data-sl-esf-site-search>
 				<input type="hidden" name="post_type" value="property" />
 				<label class="sl-esf-site-search__label" for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html__( 'Search', 'blueworx-hiraste-enhancements' ); ?></label>
 				<input type="search" id="<?php echo esc_attr( $id ); ?>" class="sl-esf-site-search__input" name="s"

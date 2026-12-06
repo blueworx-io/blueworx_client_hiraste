@@ -508,11 +508,24 @@ function sl_esf_get_shuffle_seed( $ask_if_random = false ) {
 }
 
 /**
- * The ORDER BY for shuffled results: random, but the same for the same seed.
+ * The orderby value that asks for the shuffled order. The posts_orderby filter below turns it into the
+ * real ORDER BY: random, but the same for the same seed.
  */
 function sl_esf_get_shuffle_orderby() {
-	return 'RAND(' . sl_esf_get_shuffle_seed() . ')';
+	return 'sl_esf_shuffle';
 }
+
+// RAND(seed) repeats its numbers but can hand them to different properties when the database reads a
+// different index on the next request, so page 2 could repeat or skip a property. This sorts by a value
+// worked out from each property's ID and the seed, which is the same on every request.
+add_filter( 'posts_orderby', function( $orderby, $q ) {
+	if ( 'sl_esf_shuffle' !== $q->get( 'orderby' ) ) {
+		return $orderby;
+	}
+
+	global $wpdb;
+	return $wpdb->prepare( "MD5(CONCAT(%d, '-', {$wpdb->posts}.ID)) ASC, {$wpdb->posts}.ID ASC", sl_esf_get_shuffle_seed() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb.
+}, 10, 2 );
 
 /**
  * Called when a page shows the shuffled order. If the seed was made up for this visit, a cached
@@ -548,6 +561,8 @@ add_action( 'pre_get_posts', function( $q ) {
 	// orderby can be a word or, for several sort fields, a list.
 	$orderby = $q->get( 'orderby' );
 	if ( ! empty( $orderby ) ) return;
+	// A sort link that sets only the direction (?order=asc) is a sort request too.
+	if ( in_array( strtoupper( (string) $q->get( 'order' ) ), [ 'ASC', 'DESC' ], true ) ) return;
 	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
 
 	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
@@ -610,7 +625,14 @@ function blueworx_hiraste_enhancements_get_search_request() {
  */
 function sl_esf_get_search_text() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
-	return isset( $_GET['s'] ) && ! is_array( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
+	$text = isset( $_GET['s'] ) && ! is_array( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
+
+	// A pretty search address (/search/London/) has no ?s=; use the search WordPress worked out.
+	if ( $text === '' && did_action( 'wp' ) && is_search() ) {
+		$text = trim( sanitize_text_field( get_search_query( false ) ) );
+	}
+
+	return $text;
 }
 
 function sl_esf_find_matching_destination_ids( $text, $limit = 0 ) {

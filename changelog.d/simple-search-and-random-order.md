@@ -6,3 +6,9 @@
 - The shuffle now also applies to the standard WordPress results and destination, collection and amenity pages (the page's own list), not only the Elementor Enhanced Property Results widget. `add_filter( 'sl_esf_shuffle_main_query', '__return_false' )` turns that off.
 - Pages opened without an order number now send `no-store` on every supported WordPress version (6.2 to 6.7 left it out for visitors who were not logged in).
 - The standard-page shuffle keeps a page asked to sort (`orderby` in the address, one field or several) in that order and leaves feeds newest first. It is decided before the page is built, so every page link carries the order number and the no-store headers can still be sent. A site whose pages only show Elementor's Newest First list can keep those pages cacheable with `add_filter( 'sl_esf_shuffle_main_query', '__return_false' )`. A pending map can no longer take `no-store` away from a shuffled page.
+- The shuffled order is now worked out from each property's ID and the order number, so page 2 always carries on from page 1 (the database's own random numbers could hand out the same sequence to different properties between requests).
+- A page asked only for a direction (`?order=asc`) keeps that order instead of being shuffled.
+- The search box shows the search words on pretty search addresses such as `/search/London/`.
+
+### Added
+- The simple search box can send searches to a custom results page, the same address as the Form Action of Advanced Search: `[hiraste_simple_search action="/results/"]`, or `add_filter( 'sl_esf_site_search_action', ... )` for the automatic box.

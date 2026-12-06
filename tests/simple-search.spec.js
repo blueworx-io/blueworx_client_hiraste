@@ -32,7 +32,14 @@ add_action( 'init', function () {
 		}
 	}
 } );
+add_filter( 'sl_esf_site_search_action', function ( $action ) {
+	return isset( $_GET['sl_esf_action'] ) ? '/results-page/' : $action;
+} );
 add_action( 'template_redirect', function () {
+	if ( isset( $_GET['sl_esf_shortcode'] ) ) {
+		echo do_shortcode( '[hiraste_simple_search action="' . sanitize_text_field( wp_unslash( $_GET['sl_esf_shortcode'] ) ) . '"]' );
+		exit;
+	}
 	// A page link built early, as a theme does when it puts its page links above the list.
 	if ( isset( $_GET['sl_esf_link'] ) ) {
 		header( 'Content-Type: text/plain' );
@@ -243,6 +250,31 @@ test.describe.serial('Simple search and shuffled order', () => {
     const page = await listed(request, '/?s=Cottage&post_type=property&orderby[title]=asc&orderby[date]=desc');
     expect(page.titles.length).toBeGreaterThan(1);
     expect(page.headers['cache-control'] || '').not.toContain('no-store');
+  });
+
+  test('a destination page asked only for a direction keeps that order and stays cacheable', async ({ request }) => {
+    const page = await listed(request, '/destinations/testshire/?order=asc');
+    expect(page.titles.length).toBe(5);
+    expect(page.headers['cache-control'] || '').not.toContain('no-store');
+    const again = await listed(request, '/destinations/testshire/?order=asc');
+    expect(again.titles).toEqual(page.titles);
+    // Oldest first: the fixtures were made in number order.
+    expect(page.titles).toEqual(['Fixture Cottage 1', 'Fixture Cottage 2', 'Fixture Cottage 3', 'Fixture Cottage 4', 'Fixture Cottage 5']);
+  });
+
+  test('the box can send the search to a custom results page', async ({ request }) => {
+    const form = async (url) => (await (await request.get(url)).text()).match(/<form class="sl-esf-site-search__form"[^>]*action="([^"]*)"/)[1];
+    expect(await form('/hello-world/')).toMatch(/\/$/);
+    expect(await form('/hello-world/?sl_esf_action=1')).toMatch(/\/results-page\/$/);
+    expect(await form('/?sl_esf_shortcode=/other-results/')).toMatch(/\/other-results\/$/);
+    expect(await form('/?sl_esf_shortcode=https://example.com/find/')).toBe('https://example.com/find/');
+  });
+
+  test('the box shows the search words on a pretty search address', async ({ request }) => {
+    const response = await request.get('/search/Testshire/');
+    const body = await response.text();
+    expect(body).not.toMatch(PHP_ERROR);
+    expect(body).toMatch(/<input type="search" id="sl-esf-site-search-1"[^>]*value="Testshire"/);
   });
 
   test('a page link made before any result is listed already carries the order number', async ({ request }) => {
