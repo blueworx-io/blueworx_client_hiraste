@@ -11,7 +11,7 @@
 // or the folder in WP_MU_PLUGINS_DIR. One run at a time: the file is made only if it is not already there, and a
 // run that finds one fails at once and says so (after a run that died, delete the file by hand: nothing here
 // deletes a file it did not make). The suite skips only when the site it is pointed at is some other install
-// (the route is not found). Any other answer from
+// (the route is not found), and never in CI. Any other answer from
 // the site, such as a PHP error from the stand-in, fails the suite.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
@@ -260,7 +260,8 @@ test.describe.serial('Site Kit analytics time limit', () => {
     // Is the site we are pointed at the one that loads that folder? Another install does not know the route
     // (404: skip). Anything else that is not the right answer, such as a PHP error from the stand-in, fails.
     const ping = await request.get('/?rest_route=/sl-esf-test/v1/ping');
-    const unknownRoute = ping.status() === 404;
+    // In CI the site is always the local one, so a stand-in that did not load fails there instead of skipping.
+    const unknownRoute = ping.status() === 404 && !process.env.CI;
     test.skip(unknownRoute, 'the site under test does not load the stand-in from the mu-plugins folder this test writes to (set WP_MU_PLUGINS_DIR to its folder)');
     expect(ping.status(), 'the stand-in loads on the test site').toBe(200);
     expect((await ping.json()).port).toBe(port);

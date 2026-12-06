@@ -258,6 +258,15 @@ final class SL_ESF_Analytics_Limit {
 			return;
 		}
 
+		// Without cURL, Site Kit's client reads Google's answer through PHP streams, whose timeout limits each
+		// read rather than the whole answer: a slow answer that keeps arriving is not stopped in time.
+		if ( ! function_exists( 'curl_init' ) ) {
+			printf(
+				'<div class="notice notice-warning"><p>%s</p></div>',
+				esc_html__( 'PHP on this server has no cURL, so the Hiraste time limit on Site Kit analytics reports cannot fully work and they can still hold the server for minutes. Ask the host to turn on the PHP cURL extension.', 'blueworx-hiraste-enhancements' )
+			);
+		}
+
 		if ( version_compare( (string) GOOGLESITEKIT_VERSION, self::MIN_SITE_KIT_VERSION, '>=' ) ) {
 			return;
 		}
