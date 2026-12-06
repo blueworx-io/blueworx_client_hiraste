@@ -1065,3 +1065,9 @@ function sl_esf_results_page_opened( $set = false ) {
 add_filter( 'redirect_canonical', function( $redirect ) {
 	return sl_esf_results_page_opened() ? false : $redirect;
 } );
+
+// Search engines are asked not to index a results page opened with search words, as WordPress does for
+// its own search results.
+add_filter( 'wp_robots', function( $robots ) {
+	return sl_esf_results_page_opened() ? wp_robots_no_robots( $robots ) : $robots;
+} );

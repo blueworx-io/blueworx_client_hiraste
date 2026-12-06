@@ -29,6 +29,14 @@ add_action( 'init', function () {
 	foreach ( get_posts( [ 'post_type' => [ 'property', 'page' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_test_fixture', 'meta_value' => '1' ] ) as $old ) {
 		wp_delete_post( $old->ID, true );
 	}
+	// Runs before the marker (set-up v1 to v3) made Fixture Cottage 1 to 12 without it: only on a site they set up.
+	if ( $done ) {
+		for ( $i = 1; $i <= 12; $i++ ) {
+			foreach ( get_posts( [ 'post_type' => 'property', 'post_status' => 'any', 'numberposts' => -1, 'title' => 'Fixture Cottage ' . $i, 'meta_key' => '_sl_esf_test_fixture', 'meta_compare' => 'NOT EXISTS' ] ) as $old ) {
+				wp_delete_post( $old->ID, true );
+			}
+		}
+	}
 	update_option( 'sl_esf_test_set_up_done', 'v4' );
 	// A custom results page whose own text never holds the search words.
 	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Results Page', 'post_name' => 'results-page', 'post_content' => '[sl_esf_test_words]', 'meta_input' => [ '_sl_esf_test_fixture' => '1' ] ] );
@@ -350,6 +358,7 @@ test.describe.serial('Simple search and shuffled order', () => {
       const body = await response.text();
       expect(body).not.toMatch(PHP_ERROR);
       expect(body, url).toContain('Results for: Testshire');
+      expect(body, url).toMatch(/<meta name=['"]robots['"][^>]*noindex/);
     }
     // The site's static front page asked for by ID stays that page; WordPress would send it on to the site's search.
     const front = await request.get('/?sl_esf_front=1&page_id=' + (await (await request.get('/?sl_esf_front_id=1')).text()).trim() + '&s=Testshire', { maxRedirects: 0 });
