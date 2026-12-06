@@ -22,8 +22,10 @@ add_action( 'init', function () {
 	}
 	flush_rewrite_rules();
 	// A test site made by an older run may hold cottages with tied dates: start from none.
-	foreach ( get_posts( [ 'post_type' => 'property', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ] ) as $old_id ) {
-		wp_delete_post( $old_id, true );
+	foreach ( get_posts( [ 'post_type' => 'property', 'post_status' => 'any', 'numberposts' => -1 ] ) as $old ) {
+		if ( 0 === strpos( $old->post_title, 'Fixture Cottage ' ) ) {
+			wp_delete_post( $old->ID, true );
+		}
 	}
 	update_option( 'sl_esf_test_set_up_done', 'v3' );
 	if ( ! term_exists( 'Testshire', 'destinations' ) ) {
@@ -297,8 +299,11 @@ test.describe.serial('Simple search and shuffled order', () => {
 
     // An address that starts with ? or has no leading slash is on this site, not a host name.
     const relative = await form('/?sl_esf_shortcode=' + encodeURIComponent('?page_id=42'));
-    expect(relative.action.startsWith('http://127.0.0.1')).toBe(true);
+    expect(relative.action).toBe(plain.action);
     expect(relative.hidden).toEqual(['page_id=42']);
+    // A host name with no scheme is another site, as before.
+    const host = await form('/?sl_esf_shortcode=' + encodeURIComponent('search.example.com/find/'));
+    expect(host.action).toBe('http://search.example.com/find/');
     const bare = await form('/?sl_esf_shortcode=' + encodeURIComponent('results/#properties'));
     expect(bare.action.endsWith('/results/#properties')).toBe(true);
 

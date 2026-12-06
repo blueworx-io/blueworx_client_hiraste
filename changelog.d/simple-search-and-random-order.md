@@ -17,3 +17,4 @@
 - A sort link with a list for the direction (`?order[]=asc`) no longer raises a PHP warning.
 - The search box's results address can be written as `?page_id=42`, `results/` or with a `#anchor`; the anchor is kept, repeated names (`tag=a&tag=b`) and names with dots (`filter.type`) are sent as written. Like Advanced Search's Form Action, the address must be one WordPress can open with the search words in it (a search or results template).
 - Asking for the shuffle by name in the address (`?orderby=sl_esf_shuffle`) is treated as no order at all, so it is shuffled and kept out of caches like any other.
+- A results address written as a host name with no scheme (`search.example.com/find/`) still opens that other site, as it did before.

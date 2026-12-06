@@ -105,6 +105,12 @@ class SL_ESF_Site_Search {
 			return $action;
 		}
 
+		// A host name without a scheme (search.example.com/find/) is another site, as it always was (esc_url adds http://).
+		// A file name such as results.php is not a host.
+		if ( preg_match( '~^[a-z0-9-]+([.][a-z0-9-]+)+([:][0-9]+)?([/?#]|$)~i', $action ) && ! preg_match( '~^[^/?#]+[.](php|html?|aspx?)([/?#]|$)~i', $action ) ) {
+			return $action;
+		}
+
 		// Anything else is on this site: "?page_id=42" is not a host name.
 		if ( 0 === strpos( $action, '?' ) || 0 === strpos( $action, '#' ) ) {
 			return home_url( '/' ) . $action;
