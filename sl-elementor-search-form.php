@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.14.0
+ * Version: 0.15.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.14.0' );
+define( 'SL_ESF_VERSION', '0.15.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -64,6 +64,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-property-backfill.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-map.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-list-with-us-form.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-site-search.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
@@ -72,6 +73,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Unit_Property_Backfill();
 		new SL_ESF_Property_Map();
 		new SL_ESF_List_With_Us_Form();
+		new SL_ESF_Site_Search();
 		new SL_ESF_Blocks();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
@@ -331,7 +333,11 @@ final class SL_ESF_Plugin {
 			],
 			[
 				'title' => __( 'Enhanced Property Results Widget', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Adds an Elementor widget that renders filtered property results using a selected Elementor Loop Item template, shuffled for each search.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Adds an Elementor widget that renders filtered property results using a selected Elementor Loop Item template, shuffled on every visit.', 'blueworx-hiraste-enhancements' ),
+			],
+			[
+				'title' => __( 'Site-wide Simple Search', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Shows a plain search box at the top of every page. It searches property and destination names and gives the same results as the Where box in Advanced Search. Add [hiraste_simple_search] to put it somewhere else; to switch off the automatic box, use the sl_esf_show_site_search filter.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'Property Related Items Widget', 'blueworx-hiraste-enhancements' ),
@@ -425,20 +431,183 @@ function blueworx_hiraste_enhancements_clean_int_array( $value ) {
 }
 
 /**
- * Seed for the shuffled results order. The search form adds a fresh one to each
- * search and pagination carries it, so pages never repeat or skip a property.
- * Without one, the order changes daily so cached pages stay consistent.
+ * The Cache-Control value for a page that must not be stored: "no-store" is what CDNs and server
+ * caches obey, and WordPress 6.2 to 6.7 leave it out of nocache_headers() for some visitors.
  */
-function sl_esf_get_shuffle_seed() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
-	$seed = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
+const SL_ESF_NO_STORE = 'no-cache, must-revalidate, max-age=0, no-store, private';
 
-	if ( $seed < 1 || $seed > 999999 ) {
-		$seed = absint( wp_date( 'Ymd' ) );
+/**
+ * Whether this page has been marked as not to be cached. Set by sl_esf_keep_page_out_of_cache().
+ */
+function sl_esf_page_is_kept_out_of_cache( $set = false ) {
+	static $kept = false;
+	if ( $set ) {
+		$kept = true;
+	}
+	return $kept;
+}
+
+// Anything that sends WordPress's own no-cache headers afterwards (the property map does when a map is
+// still pending) must not take no-store away from a page marked here.
+add_filter( 'nocache_headers', function( $headers ) {
+	if ( sl_esf_page_is_kept_out_of_cache() ) {
+		$headers['Cache-Control'] = SL_ESF_NO_STORE;
+	}
+	return $headers;
+}, 99 );
+
+/**
+ * Asks page caches not to keep the page being built: plugin caches through
+ * DONOTCACHEPAGE, and CDNs or server caches through no-store headers. The page
+ * is held in an output buffer until it is built (see SL_ESF_Property_Map), so
+ * the headers can still be sent from inside the results widget.
+ */
+function sl_esf_keep_page_out_of_cache() {
+	sl_esf_page_is_kept_out_of_cache( true );
+
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true );
+	}
+	if ( ! headers_sent() ) {
+		nocache_headers();
+		header( 'Cache-Control: ' . SL_ESF_NO_STORE );
+	}
+}
+
+/**
+ * Whether the shuffle seed was made up for this visit rather than asked for in the address.
+ */
+function sl_esf_shuffle_seed_is_random() {
+	return sl_esf_get_shuffle_seed( true );
+}
+
+/**
+ * Seed for the shuffled results order. The search form adds a fresh one to each
+ * search and the results pagination carries it, so pages never repeat or skip a
+ * property. A visit without one (a destination page, or a search address typed
+ * or bookmarked) gets a new random seed every time. The seed is picked once per
+ * request. A page that shows the shuffled order calls sl_esf_shuffle_shown().
+ */
+function sl_esf_get_shuffle_seed( $ask_if_random = false ) {
+	static $seed = null;
+	static $random = false;
+
+	if ( $seed === null ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
+		$requested = isset( $_GET['shuffle'] ) && ! is_array( $_GET['shuffle'] ) ? absint( wp_unslash( $_GET['shuffle'] ) ) : 0;
+
+		if ( $requested >= 1 && $requested <= 999999 ) {
+			$seed = $requested;
+		} else {
+			$seed = wp_rand( 1, 999999 );
+			$random = true;
+		}
 	}
 
-	return $seed;
+	return $ask_if_random ? $random : $seed;
 }
+
+/**
+ * The orderby value that asks for the shuffled order. The posts_orderby filter below turns it into the
+ * real ORDER BY: random, but the same for the same seed.
+ */
+function sl_esf_get_shuffle_orderby() {
+	return 'sl_esf_shuffle';
+}
+
+// RAND(seed) repeats its numbers but can hand them to different properties when the database reads a
+// different index on the next request, so page 2 could repeat or skip a property. This sorts by a value
+// worked out from each property's ID and the seed, which is the same on every request.
+add_filter( 'posts_orderby', function( $orderby, $q ) {
+	if ( 'sl_esf_shuffle' !== $q->get( 'orderby' ) ) {
+		return $orderby;
+	}
+
+	global $wpdb;
+	return $wpdb->prepare( "MD5(CONCAT(%d, '-', {$wpdb->posts}.ID)) ASC, {$wpdb->posts}.ID ASC", sl_esf_get_shuffle_seed() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb.
+}, 10, 2 );
+
+// Each order number is its own result list, rarely asked for twice: keep every shuffled query (the
+// standard pages, the results widget, or anyone asking for the shuffle by name) out of a persistent cache.
+add_action( 'pre_get_posts', function( $q ) {
+	if ( sl_esf_get_shuffle_orderby() === $q->get( 'orderby' ) ) {
+		$q->set( 'cache_results', false );
+	}
+}, 99 );
+
+// With cache_results off WordPress also stops loading the posts' meta and terms in one go; do that here.
+add_filter( 'the_posts', function( $posts, $q ) {
+	if ( 'sl_esf_shuffle' === $q->get( 'orderby' ) && $posts ) {
+		update_post_caches( $posts, array_values( array_unique( wp_list_pluck( $posts, 'post_type' ) ) ), true, true );
+	}
+	return $posts;
+}, 10, 2 );
+
+/**
+ * Called when a page shows the shuffled order. If the seed was made up for this visit, a cached
+ * copy would show the same order to everyone until the cache cleared, so the page is kept out of caches.
+ */
+function sl_esf_shuffle_shown() {
+	if ( sl_esf_shuffle_seed_is_random() ) {
+		sl_esf_keep_page_out_of_cache();
+	}
+}
+
+/**
+ * Whether the page's own (main) query was shuffled. Set by the hook below.
+ */
+function sl_esf_main_query_is_shuffled( $set = false ) {
+	static $shuffled = false;
+	if ( $set ) {
+		$shuffled = true;
+	}
+	return $shuffled;
+}
+
+// Search results and destination, collection and amenity pages shuffle too, for themes that list the
+// page's own query (the standard WordPress templates). The Elementor results widget runs its own query.
+// A page asked to sort (orderby in the address) and feeds keep their order. This is decided before any
+// template runs, so every page link carries the order number and the headers can still be sent. A site
+// whose pages only show Elementor's own lists (Newest First) can switch it off, and keep those pages
+// cacheable, with add_filter( 'sl_esf_shuffle_main_query', '__return_false' ).
+add_action( 'pre_get_posts', function( $q ) {
+	if ( is_admin() || ! $q->is_main_query() ) return;
+
+	// Asking for the shuffle by its own name in the address (?orderby=sl_esf_shuffle) is the same as no
+	// order at all, on every page and feed: only this hook puts the shuffle on a page's own list, where
+	// it also keeps the page out of caches.
+	if ( sl_esf_get_shuffle_orderby() === $q->get( 'orderby' ) ) {
+		$q->set( 'orderby', '' );
+	}
+
+	if ( $q->is_feed() ) return;
+	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
+
+	// orderby can be a word or, for several sort fields, a list.
+	$orderby = $q->get( 'orderby' );
+	if ( ! empty( $orderby ) ) return;
+	// A sort link that sets only the direction (?order=asc) is a sort request too.
+	$order = $q->get( 'order' );
+	if ( is_array( $order ) || in_array( strtoupper( (string) $order ), [ 'ASC', 'DESC' ], true ) ) return;
+	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
+
+	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
+	sl_esf_main_query_is_shuffled( true );
+	sl_esf_shuffle_shown();
+}, 30 );
+
+// Page links from the standard templates carry the order number, so page 2 carries on from page 1.
+add_filter( 'get_pagenum_link', function( $link ) {
+	if ( ! sl_esf_main_query_is_shuffled() ) {
+		return $link;
+	}
+
+	// get_pagenum_link() returns an escaped address unless asked not to; keep it as it came.
+	$escaped = strpos( $link, '&#038;' ) !== false;
+	$url = add_query_arg( 'shuffle', sl_esf_get_shuffle_seed(), str_replace( '&#038;', '&', $link ) );
+
+	return $escaped ? str_replace( '&', '&#038;', $url ) : $url;
+} );
 
 function blueworx_hiraste_enhancements_get_search_request() {
 	$data = [
@@ -482,7 +651,14 @@ function blueworx_hiraste_enhancements_get_search_request() {
  */
 function sl_esf_get_search_text() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public search query, sanitized before use.
-	return isset( $_GET['s'] ) && ! is_array( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
+	$text = isset( $_GET['s'] ) && ! is_array( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
+
+	// A pretty search address (/search/London/) has no ?s=; use the search WordPress worked out.
+	if ( $text === '' && did_action( 'wp' ) && is_search() ) {
+		$text = trim( sanitize_text_field( get_search_query( false ) ) );
+	}
+
+	return $text;
 }
 
 function sl_esf_find_matching_destination_ids( $text, $limit = 0 ) {
@@ -842,3 +1018,56 @@ add_action( 'pre_get_posts', function( $q ) {
 add_filter( 'posts_search', function( $search, $q ) {
 	return $q->get( 'sl_esf_text_search' ) ? '' : $search;
 }, 10, 2 );
+
+// A custom results page (a search box's results address, such as /results/ or ?page_id=42) is opened with
+// the search words in "s". WordPress would then look for the words in that page's own text, and answer 404
+// when they are not there, before the page's results widget runs. A page asked for by name or ID with
+// search words is opened as the page; its widgets still read the words from the address. Advanced Search
+// also sends post_type=property, which would make WordPress look for a property of that name: dropped too.
+add_filter( 'request', function( $vars ) {
+	if ( ! isset( $vars['s'] ) ) {
+		return $vars;
+	}
+	$names_page = ! empty( $vars['page_id'] ) || ( isset( $vars['pagename'] ) && '' !== $vars['pagename'] );
+	if ( ! $names_page ) {
+		return $vars;
+	}
+	// The blog's posts page is a list that WordPress searches as usual.
+	$posts_page = (int) get_option( 'page_for_posts' );
+	if ( $posts_page ) {
+		$page = ! empty( $vars['page_id'] ) ? get_post( (int) $vars['page_id'] ) : get_page_by_path( (string) $vars['pagename'] );
+		if ( $page && (int) $page->ID === $posts_page ) {
+			return $vars;
+		}
+	}
+
+	unset( $vars['s'] );
+	if ( isset( $vars['post_type'] ) && 'property' === $vars['post_type'] ) {
+		unset( $vars['post_type'] );
+	}
+	sl_esf_results_page_opened( true );
+	return $vars;
+} );
+
+/**
+ * Whether this request is a results page opened with search words (set by the request filter above).
+ */
+function sl_esf_results_page_opened( $set = false ) {
+	static $opened = false;
+	if ( $set ) {
+		$opened = true;
+	}
+	return $opened;
+}
+
+// WordPress sends a request for the static front page by ID (?page_id=2&s=...) on to "/?s=...", which is
+// the site's own search, not the results page asked for: such a request stays where it is.
+add_filter( 'redirect_canonical', function( $redirect ) {
+	return sl_esf_results_page_opened() ? false : $redirect;
+} );
+
+// Search engines are asked not to index a results page opened with search words, as WordPress does for
+// its own search results.
+add_filter( 'wp_robots', function( $robots ) {
+	return sl_esf_results_page_opened() ? wp_robots_no_robots( $robots ) : $robots;
+} );
