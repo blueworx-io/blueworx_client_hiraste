@@ -124,7 +124,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 					'newest'  => __( 'Newest First', 'blueworx-hiraste-enhancements' ),
 				],
 				'default'     => 'shuffle',
-				'description' => __( 'Shuffled gives each search its own order, kept the same across pages.', 'blueworx-hiraste-enhancements' ),
+				'description' => __( 'Shuffled gives every visit its own order, kept the same while moving through the pages.', 'blueworx-hiraste-enhancements' ),
 			]
 		);
 
@@ -182,8 +182,13 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		}
 
 		$query_args = $this->get_query_args( $posts_per_page );
+		$shuffle_seed = null;
 		if ( ( $settings['order'] ?? 'shuffle' ) === 'shuffle' && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
-			$query_args['orderby'] = 'RAND(' . sl_esf_get_shuffle_seed() . ')';
+			$shuffle_seed = sl_esf_get_shuffle_seed();
+			$query_args['orderby'] = sl_esf_get_shuffle_orderby();
+			// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
+			$query_args['cache_results'] = false;
+			sl_esf_shuffle_shown();
 		}
 
 		$query = new WP_Query( $query_args );
@@ -207,7 +212,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		}
 		echo '</div>';
 
-		$this->render_pagination( $query );
+		$this->render_pagination( $query, $shuffle_seed );
 
 		wp_reset_postdata();
 		echo '</div>';
@@ -381,7 +386,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		return sl_esf_render_elementor_template( $template_id, $with_css );
 	}
 
-	private function render_pagination( $query ) {
+	private function render_pagination( $query, $shuffle_seed = null ) {
 		if ( $query->max_num_pages < 2 ) {
 			return;
 		}
@@ -396,7 +401,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 			'type'      => 'list',
 			'prev_text' => __( 'Previous', 'blueworx-hiraste-enhancements' ),
 			'next_text' => __( 'Next', 'blueworx-hiraste-enhancements' ),
-			'add_args'  => $this->get_pagination_add_args(),
+			'add_args'  => $this->get_pagination_add_args( $shuffle_seed ),
 		]);
 
 		if ( $links ) {
@@ -421,7 +426,7 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		return max( 1, $paged );
 	}
 
-	private function get_pagination_add_args() {
+	private function get_pagination_add_args( $shuffle_seed = null ) {
 		$args = [];
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public pagination query.
@@ -437,6 +442,11 @@ class SL_ESF_Results_Widget extends Widget_Base {
 			}
 
 			$args[ $key ] = sanitize_text_field( wp_unslash( $value ) );
+		}
+
+		// Every page link carries the seed this page used, so the next page continues the same order.
+		if ( $shuffle_seed ) {
+			$args['shuffle'] = absint( $shuffle_seed );
 		}
 
 		return $args;
