@@ -15,3 +15,5 @@
 - A search box sent to a custom results page no longer adds `post_type=property`, which made WordPress look for a property there and answer 404. The results page's own query string (such as `?page_id=42`) is kept, because a browser drops it when a form is sent.
 - Shuffled lists are no longer kept in a persistent object cache: each order number is its own list and is rarely asked for twice.
 - A sort link with a list for the direction (`?order[]=asc`) no longer raises a PHP warning.
+- The search box's results address can be written as `?page_id=42`, `results/` or with a `#anchor`; the anchor is kept, repeated names (`tag=a&tag=b`) and names with dots (`filter.type`) are sent as written. Like Advanced Search's Form Action, the address must be one WordPress can open with the search words in it (a search or results template).
+- Asking for the shuffle by name in the address (`?orderby=sl_esf_shuffle`) is treated as no order at all, so it is shuffled and kept out of caches like any other.

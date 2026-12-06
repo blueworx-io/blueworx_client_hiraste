@@ -16,15 +16,19 @@ add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
 
-	if ( get_option( 'sl_esf_test_set_up_done' ) !== 'v2' ) {
-		flush_rewrite_rules();
-	}
-	if ( get_option( 'sl_esf_test_set_up_done' ) ) {
-		update_option( 'sl_esf_test_set_up_done', 'v2' );
+	$done = get_option( 'sl_esf_test_set_up_done' );
+	if ( 'v3' === $done ) {
 		return;
 	}
-	update_option( 'sl_esf_test_set_up_done', 'v2' );
-	wp_insert_term( 'Testshire', 'destinations' );
+	flush_rewrite_rules();
+	// A test site made by an older run may hold cottages with tied dates: start from none.
+	foreach ( get_posts( [ 'post_type' => 'property', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ] ) as $old_id ) {
+		wp_delete_post( $old_id, true );
+	}
+	update_option( 'sl_esf_test_set_up_done', 'v3' );
+	if ( ! term_exists( 'Testshire', 'destinations' ) ) {
+		wp_insert_term( 'Testshire', 'destinations' );
+	}
 	for ( $i = 1; $i <= 12; $i++ ) {
 		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - ( 100 - $i ) * 86400 ) ] );
 		if ( $i <= 5 ) {
@@ -288,8 +292,25 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(withQuery.action).not.toContain('?');
     expect(withQuery.hidden).toEqual(['page_id=42', 'tab=a']);
 
-    const external = await form('/?sl_esf_shortcode=' + encodeURIComponent('https://example.com/find/'));
-    expect(external.action).toBe('https://example.com/find/');
+    const external = await form('/?sl_esf_shortcode=' + encodeURIComponent('https://example.com/find/#top'));
+    expect(external.action).toBe('https://example.com/find/#top');
+
+    // An address that starts with ? or has no leading slash is on this site, not a host name.
+    const relative = await form('/?sl_esf_shortcode=' + encodeURIComponent('?page_id=42'));
+    expect(relative.action.startsWith('http://127.0.0.1')).toBe(true);
+    expect(relative.hidden).toEqual(['page_id=42']);
+    const bare = await form('/?sl_esf_shortcode=' + encodeURIComponent('results/#properties'));
+    expect(bare.action.endsWith('/results/#properties')).toBe(true);
+
+    // Repeated names and names with dots are sent as they are written.
+    const odd = await form('/?sl_esf_shortcode=' + encodeURIComponent('/find/?tag=town&tag=beach&filter.type=a+b'));
+    expect(odd.hidden).toEqual(['tag=town', 'tag=beach', 'filter.type=a b']);
+  });
+
+  test('asking for the shuffle by its own name is the same as no order: shuffled, and not cached', async ({ request }) => {
+    const page = await listed(request, '/destinations/testshire/?orderby=sl_esf_shuffle');
+    expect(page.titles.length).toBe(5);
+    expect(page.headers['cache-control'] || '').toContain('no-store');
   });
 
   test('a sort link with a list for the direction does not raise a PHP warning', async ({ request }) => {

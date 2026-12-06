@@ -88,7 +88,10 @@ class SL_ESF_Site_Search {
 	/**
 	 * Where the box sends the search: the site's search by default. A custom results page (the same
 	 * address as the Form Action of Advanced Search) can be set with the shortcode's action="/results/"
-	 * or the sl_esf_site_search_action filter. A path starting with "/" is on this site.
+	 * or the sl_esf_site_search_action filter. An address without a scheme ("/results/", "results/",
+	 * "?page_id=42", "#top") is on this site. Like Advanced Search's Form Action, the box sends the
+	 * words as "s", so the address must be one WordPress can open with "s" in it (a search or results
+	 * template), not a plain page whose own text has to contain the words.
 	 */
 	private static function get_action_url( $action = '' ) {
 		$action = trim( (string) apply_filters( 'sl_esf_site_search_action', $action ) );
@@ -97,7 +100,17 @@ class SL_ESF_Site_Search {
 			return home_url( '/' );
 		}
 
-		return 0 === strpos( $action, '/' ) && 0 !== strpos( $action, '//' ) ? home_url( $action ) : $action;
+		// With a scheme (https://...) or a leading "//" it is used as given.
+		if ( preg_match( '#^([a-z][a-z0-9+.-]*:|//)#i', $action ) ) {
+			return $action;
+		}
+
+		// Anything else is on this site: "?page_id=42" is not a host name.
+		if ( 0 === strpos( $action, '?' ) || 0 === strpos( $action, '#' ) ) {
+			return home_url( '/' ) . $action;
+		}
+
+		return home_url( '/' . ltrim( $action, '/' ) );
 	}
 
 	/**
@@ -110,32 +123,26 @@ class SL_ESF_Site_Search {
 	 * @return array{0:string,1:array<int,array{0:string,1:string}>} Address, and name/value pairs.
 	 */
 	private static function get_action_parts( $action = '' ) {
-		$url   = self::get_action_url( $action );
-		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
-		$url   = (string) strtok( $url, '?#' );
+		$full     = self::get_action_url( $action );
+		$query    = (string) wp_parse_url( $full, PHP_URL_QUERY );
+		$fragment = (string) wp_parse_url( $full, PHP_URL_FRAGMENT );
+		$url      = (string) preg_replace( '/[?#].*$/s', '', $full );
 
 		if ( home_url( '/' ) === $url && $query === '' ) {
-			return [ $url, [ [ 'post_type', 'property' ] ] ];
+			return [ $url . ( $fragment !== '' ? '#' . $fragment : '' ), [ [ 'post_type', 'property' ] ] ];
 		}
 
-		parse_str( $query, $values );
-
-		return [ $url, self::flatten_fields( $values ) ];
-	}
-
-	private static function flatten_fields( $values, $prefix = '' ) {
+		// Each name=value pair as written, so repeated names (tag=a&tag=b) and names with dots stay as they are.
 		$pairs = [];
-
-		foreach ( $values as $key => $value ) {
-			$name = $prefix === '' ? (string) $key : $prefix . '[' . $key . ']';
-			if ( is_array( $value ) ) {
-				$pairs = array_merge( $pairs, self::flatten_fields( $value, $name ) );
-			} else {
-				$pairs[] = [ $name, (string) $value ];
+		foreach ( explode( '&', $query ) as $part ) {
+			if ( $part === '' ) {
+				continue;
 			}
+			$bits    = explode( '=', $part, 2 );
+			$pairs[] = [ urldecode( $bits[0] ), urldecode( $bits[1] ?? '' ) ];
 		}
 
-		return $pairs;
+		return [ $url . ( $fragment !== '' ? '#' . $fragment : '' ), $pairs ];
 	}
 
 	/**

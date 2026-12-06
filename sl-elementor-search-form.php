@@ -527,6 +527,14 @@ add_filter( 'posts_orderby', function( $orderby, $q ) {
 	return $wpdb->prepare( "MD5(CONCAT(%d, '-', {$wpdb->posts}.ID)) ASC, {$wpdb->posts}.ID ASC", sl_esf_get_shuffle_seed() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb.
 }, 10, 2 );
 
+// Each order number is its own result list, rarely asked for twice: keep every shuffled query (the
+// standard pages, the results widget, or anyone asking for the shuffle by name) out of a persistent cache.
+add_action( 'pre_get_posts', function( $q ) {
+	if ( sl_esf_get_shuffle_orderby() === $q->get( 'orderby' ) ) {
+		$q->set( 'cache_results', false );
+	}
+}, 99 );
+
 // With cache_results off WordPress also stops loading the posts' meta and terms in one go; do that here.
 add_filter( 'the_posts', function( $posts, $q ) {
 	if ( 'sl_esf_shuffle' === $q->get( 'orderby' ) && $posts ) {
@@ -566,8 +574,13 @@ add_action( 'pre_get_posts', function( $q ) {
 	if ( is_admin() || ! $q->is_main_query() || $q->is_feed() ) return;
 	if ( ! $q->is_search() && ! $q->is_tax( [ 'destinations', 'collections', 'amenities' ] ) ) return;
 
-	// orderby can be a word or, for several sort fields, a list.
+	// orderby can be a word or, for several sort fields, a list. Asking for the shuffle by its own
+	// name (?orderby=sl_esf_shuffle) is the same as no order at all.
 	$orderby = $q->get( 'orderby' );
+	if ( sl_esf_get_shuffle_orderby() === $orderby ) {
+		$q->set( 'orderby', '' );
+		$orderby = '';
+	}
 	if ( ! empty( $orderby ) ) return;
 	// A sort link that sets only the direction (?order=asc) is a sort request too.
 	$order = $q->get( 'order' );
@@ -575,8 +588,6 @@ add_action( 'pre_get_posts', function( $q ) {
 	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
 
 	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
-	// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
-	$q->set( 'cache_results', false );
 	sl_esf_main_query_is_shuffled( true );
 	sl_esf_shuffle_shown();
 }, 30 );
