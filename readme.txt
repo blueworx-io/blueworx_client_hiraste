@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.0
+Stable tag: 0.15.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.1 =
+* Fix: the Site Kit analytics dashboard in the admin can no longer hold the server for minutes. Every call to Google now has a 12-second timeout, and one Site Kit request gets 15 seconds in total. A report that cannot load in time shows Site Kit's usual "could not load" message instead. Needs Site Kit 1.177.0 or newer; an older Site Kit shows an administrator a warning.
 
 = 0.15.0 =
 * A plain search box now shows at the top of every page (add [hiraste_simple_search] to put one elsewhere). It searches property and destination names and gives the same results as the Where box in Advanced Search. Property and destination results are now shuffled into a new order on every visit instead of one order for the whole day; a page opened without an order number is kept out of page caches so the order can change, and the page links carry the order number so page 2 carries on from page 1.
