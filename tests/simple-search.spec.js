@@ -16,23 +16,27 @@ add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
 
+	add_shortcode( 'sl_esf_test_words', function () {
+		return 'Results for: ' . esc_html( sl_esf_get_search_text() );
+	} );
+
 	$done = get_option( 'sl_esf_test_set_up_done' );
-	if ( 'v3' === $done ) {
+	if ( 'v4' === $done ) {
 		return;
 	}
 	flush_rewrite_rules();
-	// A test site made by an older run may hold cottages with tied dates: start from none.
-	foreach ( get_posts( [ 'post_type' => 'property', 'post_status' => 'any', 'numberposts' => -1 ] ) as $old ) {
-		if ( 0 === strpos( $old->post_title, 'Fixture Cottage ' ) ) {
-			wp_delete_post( $old->ID, true );
-		}
+	// Start from none of this test's own posts (marked when made), so nothing else on the site is touched.
+	foreach ( get_posts( [ 'post_type' => [ 'property', 'page' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_test_fixture', 'meta_value' => '1' ] ) as $old ) {
+		wp_delete_post( $old->ID, true );
 	}
-	update_option( 'sl_esf_test_set_up_done', 'v3' );
+	update_option( 'sl_esf_test_set_up_done', 'v4' );
+	// A custom results page whose own text never holds the search words.
+	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Results Page', 'post_name' => 'results-page', 'post_content' => '[sl_esf_test_words]', 'meta_input' => [ '_sl_esf_test_fixture' => '1' ] ] );
 	if ( ! term_exists( 'Testshire', 'destinations' ) ) {
 		wp_insert_term( 'Testshire', 'destinations' );
 	}
 	for ( $i = 1; $i <= 12; $i++ ) {
-		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - ( 100 - $i ) * 86400 ) ] );
+		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i, 'meta_input' => [ '_sl_esf_test_fixture' => '1' ], 'post_date' => gmdate( 'Y-m-d H:i:s', time() - ( 100 - $i ) * 86400 ) ] );
 		if ( $i <= 5 ) {
 			wp_set_object_terms( $id, 'Testshire', 'destinations' );
 		}
@@ -59,6 +63,9 @@ add_action( 'template_redirect', function () {
 		'post_type'      => 'property',
 		'post_status'    => 'publish',
 		'posts_per_page' => -1,
+		// Only this test's own properties: any other property saved on the test site is left out.
+		'meta_key'       => '_sl_esf_test_fixture',
+		'meta_value'     => '1',
 		'orderby'        => sl_esf_get_shuffle_orderby(),
 	] );
 	// What the results widget does once it shows the order.
@@ -297,19 +304,44 @@ test.describe.serial('Simple search and shuffled order', () => {
     const external = await form('/?sl_esf_shortcode=' + encodeURIComponent('https://example.com/find/#top'));
     expect(external.action).toBe('https://example.com/find/#top');
 
-    // An address that starts with ? or has no leading slash is on this site, not a host name.
+    // An address that starts with ? is on this site, not a host name.
     const relative = await form('/?sl_esf_shortcode=' + encodeURIComponent('?page_id=42'));
     expect(relative.action).toBe(plain.action);
     expect(relative.hidden).toEqual(['page_id=42']);
-    // A host name with no scheme is another site, as before.
-    const host = await form('/?sl_esf_shortcode=' + encodeURIComponent('search.example.com/find/'));
-    expect(host.action).toBe('http://search.example.com/find/');
-    const bare = await form('/?sl_esf_shortcode=' + encodeURIComponent('results/#properties'));
-    expect(bare.action.endsWith('/results/#properties')).toBe(true);
+    const anchored = await form('/?sl_esf_shortcode=' + encodeURIComponent('/results/#properties'));
+    expect(anchored.action.endsWith('/results/#properties')).toBe(true);
+    expect(anchored.action.startsWith(plain.action)).toBe(true);
+    const file = await form('/?sl_esf_shortcode=' + encodeURIComponent('results.php'));
+    expect(file.action).toBe(plain.action + 'results.php');
+    // Anything else is read as Advanced Search's Form Action is (esc_url): a host name, with or without a dot.
+    for (const [given, expected] of [
+      ['search.example.com/find/', 'http://search.example.com/find/'],
+      ['search.example.com./find/', 'http://search.example.com./find/'],
+      ['results.cgi', 'http://results.cgi'],
+    ]) {
+      expect((await form('/?sl_esf_shortcode=' + encodeURIComponent(given))).action, given).toBe(expected);
+    }
 
     // Repeated names and names with dots are sent as they are written.
     const odd = await form('/?sl_esf_shortcode=' + encodeURIComponent('/find/?tag=town&tag=beach&filter.type=a+b'));
     expect(odd.hidden).toEqual(['tag=town', 'tag=beach', 'filter.type=a b']);
+  });
+
+  test('a custom results page opens with the search words, even when its own text does not hold them', async ({ page, request }) => {
+    for (const url of ['/results-page/?s=Testshire', '/results-page/?s=Testshire&post_type=property']) {
+      const response = await request.get(url);
+      expect(response.status(), url).toBe(200);
+      const body = await response.text();
+      expect(body).not.toMatch(PHP_ERROR);
+      expect(body, url).toContain('Results for: Testshire');
+    }
+    // Sent from the box itself, set to the results page.
+    await page.goto('/hello-world/?sl_esf_action=1');
+    await page.fill('.sl-esf-site-search__input', 'Testshire');
+    const [response] = await Promise.all([page.waitForNavigation(), page.click('.sl-esf-site-search__button')]);
+    expect(response.status()).toBe(200);
+    expect(new URL(page.url()).pathname).toBe('/results-page/');
+    await expect(page.locator('body')).toContainText('Results for: Testshire');
   });
 
   test('asking for the shuffle by its own name is the same as no order: shuffled, and not cached', async ({ request }) => {

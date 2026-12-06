@@ -1014,3 +1014,32 @@ add_action( 'pre_get_posts', function( $q ) {
 add_filter( 'posts_search', function( $search, $q ) {
 	return $q->get( 'sl_esf_text_search' ) ? '' : $search;
 }, 10, 2 );
+
+// A custom results page (a search box's results address, such as /results/ or ?page_id=42) is opened with
+// the search words in "s". WordPress would then look for the words in that page's own text, and answer 404
+// when they are not there, before the page's results widget runs. A page asked for by name or ID with
+// search words is opened as the page; its widgets still read the words from the address. Advanced Search
+// also sends post_type=property, which would make WordPress look for a property of that name: dropped too.
+add_filter( 'request', function( $vars ) {
+	if ( ! isset( $vars['s'] ) ) {
+		return $vars;
+	}
+	$names_page = ! empty( $vars['page_id'] ) || ( isset( $vars['pagename'] ) && '' !== $vars['pagename'] );
+	if ( ! $names_page ) {
+		return $vars;
+	}
+	// The blog's posts page is a list that WordPress searches as usual.
+	$posts_page = (int) get_option( 'page_for_posts' );
+	if ( $posts_page ) {
+		$page = ! empty( $vars['page_id'] ) ? get_post( (int) $vars['page_id'] ) : get_page_by_path( (string) $vars['pagename'] );
+		if ( $page && (int) $page->ID === $posts_page ) {
+			return $vars;
+		}
+	}
+
+	unset( $vars['s'] );
+	if ( isset( $vars['post_type'] ) && 'property' === $vars['post_type'] ) {
+		unset( $vars['post_type'] );
+	}
+	return $vars;
+} );

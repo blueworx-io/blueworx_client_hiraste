@@ -13,8 +13,8 @@
 ### Added
 - The simple search box can send searches to a custom results page, the same address as the Form Action of Advanced Search: `[hiraste_simple_search action="/results/"]`, or `add_filter( 'sl_esf_site_search_action', ... )` for the automatic box.
 - A search box sent to a custom results page no longer adds `post_type=property`, which made WordPress look for a property there and answer 404. The results page's own query string (such as `?page_id=42`) is kept, because a browser drops it when a form is sent.
+- A custom results page opens even when its own text does not hold the search words (WordPress used to look for the words in the page itself and answer 404). This also lets Advanced Search's Form Action point at a page.
+- The search box's results address is read the way WordPress reads Advanced Search's Form Action: `https://...` or `//...` as given; `/results/`, `?page_id=42` or `#anchor` on this site; `results.php` on this site; anything else is another site's host name (`search.example.com/find/`). A page on this site is written with a leading `/`. The anchor is kept, and repeated names (`tag=a&tag=b`) and names with dots (`filter.type`) are sent as written.
 - Shuffled lists are no longer kept in a persistent object cache: each order number is its own list and is rarely asked for twice.
 - A sort link with a list for the direction (`?order[]=asc`) no longer raises a PHP warning.
-- The search box's results address can be written as `?page_id=42`, `results/` or with a `#anchor`; the anchor is kept, repeated names (`tag=a&tag=b`) and names with dots (`filter.type`) are sent as written. Like Advanced Search's Form Action, the address must be one WordPress can open with the search words in it (a search or results template).
 - Asking for the shuffle by name in the address (`?orderby=sl_esf_shuffle`) is treated as no order at all, so it is shuffled and kept out of caches like any other.
-- A results address written as a host name with no scheme (`search.example.com/find/`) still opens that other site, as it did before.

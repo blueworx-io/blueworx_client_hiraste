@@ -88,10 +88,11 @@ class SL_ESF_Site_Search {
 	/**
 	 * Where the box sends the search: the site's search by default. A custom results page (the same
 	 * address as the Form Action of Advanced Search) can be set with the shortcode's action="/results/"
-	 * or the sl_esf_site_search_action filter. An address without a scheme ("/results/", "results/",
-	 * "?page_id=42", "#top") is on this site. Like Advanced Search's Form Action, the box sends the
-	 * words as "s", so the address must be one WordPress can open with "s" in it (a search or results
-	 * template), not a plain page whose own text has to contain the words.
+	 * or the sl_esf_site_search_action filter. The address is read the way WordPress reads Advanced
+	 * Search's Form Action (esc_url), with one fixed rule and no guessing: with a scheme (https://...)
+	 * or "//" it is used as given; starting with "/", "?" or "#" it is on this site; a name ending in
+	 * .php is a file on this site; anything else is a host name (search.example.com/find/ opens that
+	 * site, and so does results/). A page on this site is written with a leading "/".
 	 */
 	private static function get_action_url( $action = '' ) {
 		$action = trim( (string) apply_filters( 'sl_esf_site_search_action', $action ) );
@@ -100,23 +101,20 @@ class SL_ESF_Site_Search {
 			return home_url( '/' );
 		}
 
-		// With a scheme (https://...) or a leading "//" it is used as given.
 		if ( preg_match( '#^([a-z][a-z0-9+.-]*:|//)#i', $action ) ) {
 			return $action;
 		}
 
-		// A host name without a scheme (search.example.com/find/) is another site, as it always was (esc_url adds http://).
-		// A file name such as results.php is not a host.
-		if ( preg_match( '~^[a-z0-9-]+([.][a-z0-9-]+)+([:][0-9]+)?([/?#]|$)~i', $action ) && ! preg_match( '~^[^/?#]+[.](php|html?|aspx?)([/?#]|$)~i', $action ) ) {
-			return $action;
-		}
-
-		// Anything else is on this site: "?page_id=42" is not a host name.
 		if ( 0 === strpos( $action, '?' ) || 0 === strpos( $action, '#' ) ) {
 			return home_url( '/' ) . $action;
 		}
 
-		return home_url( '/' . ltrim( $action, '/' ) );
+		// The same test esc_url() uses to keep an address on this site instead of adding http://.
+		if ( 0 === strpos( $action, '/' ) || preg_match( '/^[a-z0-9-]+?\.php/i', $action ) ) {
+			return home_url( '/' . ltrim( $action, '/' ) );
+		}
+
+		return 'http://' . $action;
 	}
 
 	/**
