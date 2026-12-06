@@ -26,7 +26,7 @@ add_action( 'init', function () {
 	update_option( 'sl_esf_test_set_up_done', 'v2' );
 	wp_insert_term( 'Testshire', 'destinations' );
 	for ( $i = 1; $i <= 12; $i++ ) {
-		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i ] );
+		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Fixture Cottage ' . $i, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - ( 100 - $i ) * 86400 ) ] );
 		if ( $i <= 5 ) {
 			wp_set_object_terms( $id, 'Testshire', 'destinations' );
 		}
@@ -258,16 +258,43 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(page.headers['cache-control'] || '').not.toContain('no-store');
     const again = await listed(request, '/destinations/testshire/?order=asc');
     expect(again.titles).toEqual(page.titles);
-    // Oldest first: the fixtures were made in number order.
+    // Oldest first: the fixtures have one day between them, in number order.
     expect(page.titles).toEqual(['Fixture Cottage 1', 'Fixture Cottage 2', 'Fixture Cottage 3', 'Fixture Cottage 4', 'Fixture Cottage 5']);
   });
 
   test('the box can send the search to a custom results page', async ({ request }) => {
-    const form = async (url) => (await (await request.get(url)).text()).match(/<form class="sl-esf-site-search__form"[^>]*action="([^"]*)"/)[1];
-    expect(await form('/hello-world/')).toMatch(/\/$/);
-    expect(await form('/hello-world/?sl_esf_action=1')).toMatch(/\/results-page\/$/);
-    expect(await form('/?sl_esf_shortcode=/other-results/')).toMatch(/\/other-results\/$/);
-    expect(await form('/?sl_esf_shortcode=https://example.com/find/')).toBe('https://example.com/find/');
+    const form = async (url) => {
+      const body = await (await request.get(url)).text();
+      const start = body.indexOf('<form class="sl-esf-site-search__form"');
+      const html = body.slice(start, body.indexOf('</form>', start));
+      const hidden = [...html.matchAll(/<input type="hidden" name="([^"]*)" value="([^"]*)"/g)].map((m) => m[1] + '=' + m[2]);
+      return { action: html.match(/action="([^"]*)"/)[1], hidden };
+    };
+    const plain = await form('/hello-world/');
+    expect(plain.action.endsWith('/')).toBe(true);
+    expect(plain.hidden).toEqual(['post_type=property']);
+
+    const filtered = await form('/hello-world/?sl_esf_action=1');
+    expect(filtered.action.endsWith('/results-page/')).toBe(true);
+    // A normal page is not a property: no post_type, or WordPress would look for a property there.
+    expect(filtered.hidden).toEqual([]);
+
+    const short = await form('/?sl_esf_shortcode=' + encodeURIComponent('/other-results/'));
+    expect(short.action.endsWith('/other-results/')).toBe(true);
+
+    // The address's own query string is kept as hidden fields, as a GET form drops it.
+    const withQuery = await form('/?sl_esf_shortcode=' + encodeURIComponent('/?page_id=42&tab=a'));
+    expect(withQuery.action.endsWith('/')).toBe(true);
+    expect(withQuery.action).not.toContain('?');
+    expect(withQuery.hidden).toEqual(['page_id=42', 'tab=a']);
+
+    const external = await form('/?sl_esf_shortcode=' + encodeURIComponent('https://example.com/find/'));
+    expect(external.action).toBe('https://example.com/find/');
+  });
+
+  test('a sort link with a list for the direction does not raise a PHP warning', async ({ request }) => {
+    const page = await listed(request, '/destinations/testshire/?order[]=asc');
+    expect(page.titles.length).toBe(5);
   });
 
   test('the box shows the search words on a pretty search address', async ({ request }) => {

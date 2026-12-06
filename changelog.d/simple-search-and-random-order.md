@@ -12,3 +12,6 @@
 
 ### Added
 - The simple search box can send searches to a custom results page, the same address as the Form Action of Advanced Search: `[hiraste_simple_search action="/results/"]`, or `add_filter( 'sl_esf_site_search_action', ... )` for the automatic box.
+- A search box sent to a custom results page no longer adds `post_type=property`, which made WordPress look for a property there and answer 404. The results page's own query string (such as `?page_id=42`) is kept, because a browser drops it when a form is sent.
+- Shuffled lists are no longer kept in a persistent object cache: each order number is its own list and is rarely asked for twice.
+- A sort link with a list for the direction (`?order[]=asc`) no longer raises a PHP warning.

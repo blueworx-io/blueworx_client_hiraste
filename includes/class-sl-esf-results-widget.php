@@ -186,6 +186,8 @@ class SL_ESF_Results_Widget extends Widget_Base {
 		if ( ( $settings['order'] ?? 'shuffle' ) === 'shuffle' && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
 			$shuffle_seed = sl_esf_get_shuffle_seed();
 			$query_args['orderby'] = sl_esf_get_shuffle_orderby();
+			// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
+			$query_args['cache_results'] = false;
 			sl_esf_shuffle_shown();
 		}
 

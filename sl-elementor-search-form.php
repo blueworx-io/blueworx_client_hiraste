@@ -527,6 +527,14 @@ add_filter( 'posts_orderby', function( $orderby, $q ) {
 	return $wpdb->prepare( "MD5(CONCAT(%d, '-', {$wpdb->posts}.ID)) ASC, {$wpdb->posts}.ID ASC", sl_esf_get_shuffle_seed() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb.
 }, 10, 2 );
 
+// With cache_results off WordPress also stops loading the posts' meta and terms in one go; do that here.
+add_filter( 'the_posts', function( $posts, $q ) {
+	if ( 'sl_esf_shuffle' === $q->get( 'orderby' ) && $posts ) {
+		update_post_caches( $posts, array_values( array_unique( wp_list_pluck( $posts, 'post_type' ) ) ), true, true );
+	}
+	return $posts;
+}, 10, 2 );
+
 /**
  * Called when a page shows the shuffled order. If the seed was made up for this visit, a cached
  * copy would show the same order to everyone until the cache cleared, so the page is kept out of caches.
@@ -562,10 +570,13 @@ add_action( 'pre_get_posts', function( $q ) {
 	$orderby = $q->get( 'orderby' );
 	if ( ! empty( $orderby ) ) return;
 	// A sort link that sets only the direction (?order=asc) is a sort request too.
-	if ( in_array( strtoupper( (string) $q->get( 'order' ) ), [ 'ASC', 'DESC' ], true ) ) return;
+	$order = $q->get( 'order' );
+	if ( is_array( $order ) || in_array( strtoupper( (string) $order ), [ 'ASC', 'DESC' ], true ) ) return;
 	if ( ! apply_filters( 'sl_esf_shuffle_main_query', true, $q ) ) return;
 
 	$q->set( 'orderby', sl_esf_get_shuffle_orderby() );
+	// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
+	$q->set( 'cache_results', false );
 	sl_esf_main_query_is_shuffled( true );
 	sl_esf_shuffle_shown();
 }, 30 );

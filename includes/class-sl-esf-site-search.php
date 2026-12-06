@@ -101,6 +101,44 @@ class SL_ESF_Site_Search {
 	}
 
 	/**
+	 * The address the form goes to (without a query string) and the hidden fields it sends. The site's
+	 * search needs post_type=property. A custom results page is a normal page, and post_type=property
+	 * would make WordPress look for a property there (a 404), so it gets none. A browser drops the action
+	 * address's own query string when it sends a GET form (/?page_id=42 would lose page_id), so each of
+	 * its values is sent as a hidden field instead.
+	 *
+	 * @return array{0:string,1:array<int,array{0:string,1:string}>} Address, and name/value pairs.
+	 */
+	private static function get_action_parts( $action = '' ) {
+		$url   = self::get_action_url( $action );
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+		$url   = (string) strtok( $url, '?#' );
+
+		if ( home_url( '/' ) === $url && $query === '' ) {
+			return [ $url, [ [ 'post_type', 'property' ] ] ];
+		}
+
+		parse_str( $query, $values );
+
+		return [ $url, self::flatten_fields( $values ) ];
+	}
+
+	private static function flatten_fields( $values, $prefix = '' ) {
+		$pairs = [];
+
+		foreach ( $values as $key => $value ) {
+			$name = $prefix === '' ? (string) $key : $prefix . '[' . $key . ']';
+			if ( is_array( $value ) ) {
+				$pairs = array_merge( $pairs, self::flatten_fields( $value, $name ) );
+			} else {
+				$pairs[] = [ $name, (string) $value ];
+			}
+		}
+
+		return $pairs;
+	}
+
+	/**
 	 * The box. A plain GET form to the site's search, limited to properties.
 	 */
 	public static function render( $placeholder = '', $button = '', $action = '' ) {
@@ -113,14 +151,16 @@ class SL_ESF_Site_Search {
 		if ( $button === '' ) {
 			$button = __( 'Search', 'blueworx-hiraste-enhancements' );
 		}
-		$action_url = self::get_action_url( $action );
+		[ $action_url, $hidden ] = self::get_action_parts( $action );
 		$value = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
 
 		ob_start();
 		?>
 		<div class="sl-esf-site-search">
 			<form class="sl-esf-site-search__form" role="search" method="get" action="<?php echo esc_url( $action_url ); ?>" data-sl-esf-site-search>
-				<input type="hidden" name="post_type" value="property" />
+				<?php foreach ( $hidden as $pair ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( $pair[0] ); ?>" value="<?php echo esc_attr( $pair[1] ); ?>" />
+				<?php endforeach; ?>
 				<label class="sl-esf-site-search__label" for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html__( 'Search', 'blueworx-hiraste-enhancements' ); ?></label>
 				<input type="search" id="<?php echo esc_attr( $id ); ?>" class="sl-esf-site-search__input" name="s"
 					   value="<?php echo esc_attr( $value ); ?>"
