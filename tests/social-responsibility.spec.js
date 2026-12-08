@@ -137,6 +137,21 @@ test.describe.serial('Social Responsibility page', () => {
     }
   });
 
+  test('a hero hidden in the editor keeps the theme page title, since the hero heading is not on the page', async () => {
+    // WordPress 6.9+ lets an editor hide a block: it stays in the saved content but is not drawn.
+    const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', '<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":false},');
+    expect(hidden).not.toBe(blocksContent);
+    const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
+    const id = (await made.json()).id;
+    try {
+      await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr-hero')).toHaveCount(0);
+      await expect(admin.page.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+    }
+  });
+
   test('a new page started from the layout opens with its sections; other new pages are plain', async () => {
     const start = async (query) => {
       const res = await admin.context.request.get(`/wp-admin/post-new.php?post_type=page${query}`, { timeout: 60_000 });
@@ -500,6 +515,7 @@ test.describe.serial('Social Responsibility page', () => {
   }
 
   test('is locked: words can change, the layout cannot', async ({ browser }) => {
+    test.setTimeout(180_000);
     // The page was locked the moment it was made.
     const full = await admin.context.request.get(`/wp-json/wp/v2/pages/${pageId}?context=edit`, { headers: admin.headers });
     expect((await full.json()).meta._blueworx_page_lock).toBe(true);

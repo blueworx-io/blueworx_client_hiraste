@@ -796,6 +796,10 @@ final class SL_ESF_Blocks {
 	 */
 	private static function blocks_show_hero_title( array $blocks ): bool {
 		foreach ( $blocks as $block ) {
+			// A block hidden in the editor (WordPress 6.9+) stays in the content but is not drawn, nor is anything inside it.
+			if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+				continue;
+			}
 			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {
 				return true;
 			}
