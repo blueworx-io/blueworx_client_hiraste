@@ -774,19 +774,47 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether any of these blocks, at any depth, is a hero with a title.
+	 * Whether any of these blocks, at any depth, is a hero with a title. A hero that an editor has hidden (on every
+	 * screen or only on some, with WordPress's block visibility), or one inside a hidden block, does not count: the
+	 * theme's own title stays wherever the hero is not there to carry the heading.
 	 *
 	 * @param array $blocks Parsed blocks.
 	 * @return bool
 	 */
 	private static function blocks_show_hero_title( array $blocks ): bool {
 		foreach ( $blocks as $block ) {
+			if ( self::block_is_hidden( $block ) ) {
+				continue;
+			}
 			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {
 				return true;
 			}
 			if ( ! empty( $block['innerBlocks'] ) && self::blocks_show_hero_title( $block['innerBlocks'] ) ) {
 				return true;
 			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether a block has been hidden, on every screen or on some of them (WordPress's block visibility setting).
+	 *
+	 * @param array $block A parsed block.
+	 * @return bool
+	 */
+	private static function block_is_hidden( array $block ): bool {
+		$attrs = $block['attrs'] ?? null;
+		if ( ! is_array( $attrs ) || ! is_array( $attrs['metadata'] ?? null ) || ! array_key_exists( 'blockVisibility', $attrs['metadata'] ) ) {
+			return false;
+		}
+
+		$visibility = $attrs['metadata']['blockVisibility'];
+		if ( false === $visibility ) {
+			return true;
+		}
+		if ( is_array( $visibility ) && is_array( $visibility['viewport'] ?? null ) ) {
+			return in_array( false, $visibility['viewport'], true );
 		}
 
 		return false;

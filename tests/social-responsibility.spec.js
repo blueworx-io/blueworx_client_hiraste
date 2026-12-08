@@ -93,6 +93,29 @@ test.describe.serial('Social Responsibility page', () => {
     await expect(p.locator('body')).not.toHaveClass(/hiraste-hero-page/);
   });
 
+  test('a hero an editor has hidden leaves the theme title bar alone', async () => {
+    const ids = [];
+    try {
+      const hero = (meta) => `<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"social-responsibility/hero.jpg","imageAlt":"Aerial view","metadata":${meta}} /-->`;
+      const cases = {
+        'hidden everywhere': '{"blockVisibility":false}',
+        'hidden on phones': '{"blockVisibility":{"viewport":{"mobile":false}}}',
+      };
+      for (const [label, meta] of Object.entries(cases)) {
+        const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: `Hidden hero ${label}`, status: 'draft', content: hero(meta) } });
+        expect(made.ok()).toBeTruthy();
+        const id = (await made.json()).id;
+        ids.push(id);
+        await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+        await expect(admin.page.locator('body'), label).not.toHaveClass(/hiraste-hero-page/);
+      }
+    } finally {
+      for (const id of ids) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
   test('has the sections, words and headings from the design', async () => {
     await open();
     const p = admin.page;
