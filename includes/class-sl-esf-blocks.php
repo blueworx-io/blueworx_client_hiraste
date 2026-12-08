@@ -280,13 +280,13 @@ final class SL_ESF_Blocks {
 	 * @var array<string, string[]>
 	 */
 	const LAYOUT_SETTINGS = array(
-		'hiraste/section-hero'    => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-intro'   => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
-		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-criteria' => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-form'    => array( 'align', 'className', 'anchor', 'formId' ),
+		'hiraste/section-hero'    => array( 'align', 'className', 'anchor', 'metadata' ),
+		'hiraste/section-intro'   => array( 'align', 'className', 'anchor', 'metadata' ),
+		'hiraste/section-photo'   => array( 'align', 'className', 'anchor', 'metadata' ),
+		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'metadata', 'photoSide', 'band', 'photoHeight' ),
+		'hiraste/section-cards'   => array( 'align', 'className', 'anchor', 'metadata' ),
+		'hiraste/section-criteria' => array( 'align', 'className', 'anchor', 'metadata' ),
+		'hiraste/section-form'    => array( 'align', 'className', 'anchor', 'metadata', 'formId' ),
 	);
 
 	/**

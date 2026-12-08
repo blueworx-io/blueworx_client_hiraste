@@ -146,8 +146,10 @@ test.describe.serial('Social Responsibility page', () => {
       const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
       const id = (await made.json()).id;
       try {
-        await admin.page.setViewportSize({ width: 1440, height: 900 });
+        // Where the hero is hidden: everywhere, or on a phone. (On a desktop a phone-only hide leaves the hero on show.)
+        await admin.page.setViewportSize({ width: visibility === 'false' ? 1440 : 375, height: 900 });
         await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+        await expect(admin.page.locator('.hiraste-sr-hero')).toBeHidden();
         // The draft really opened (a 404 would pass the checks below), and its own title is on show.
         await expect(admin.page.getByRole('heading', { level: 1, name: 'Hidden hero' })).toBeVisible();
         await expect(admin.page.locator('body')).not.toHaveClass(/hiraste-layout-page/);
@@ -561,6 +563,14 @@ test.describe.serial('Social Responsibility page', () => {
       expect(afterLayout).not.toContain('"photoHeight":900');
       expect(afterLayout).toContain('"band":true');
       expect(afterLayout).toContain('"photoSide":"right"');
+      // Hiding a section (all screens, or only phones) is layout too: a save that hides one is put back.
+      for (const visibility of ['false', '{"viewport":{"mobile":false}}']) {
+        const hideTry = afterLayout.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
+        expect(hideTry).toContain('blockVisibility');
+        expect((await client.context.request.post(url, { headers: client.headers, data: { content: hideTry } })).ok()).toBeTruthy();
+        const afterHide = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
+        expect(afterHide).not.toContain('blockVisibility');
+      }
       // Extra CSS classes are layout too, and the two photo cards can be edited but not added to or taken away.
       const cardsTag = /<!-- wp:hiraste\/section-cards (\{.*\}) \/-->/.exec(afterLayout);
       expect(cardsTag).toBeTruthy();
