@@ -155,8 +155,9 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether the page being drawn is the Social Responsibility layout: photo-and-text sections, and none of the
-	 * List With Us ones (the three points, the enquiry form).
+	 * Whether the page being drawn is the Social Responsibility layout: a hero, an intro, photo-and-text sections and
+	 * the cards together, and none of the List With Us ones (the three points, the enquiry form). A page that only
+	 * uses one or two of the sections is an ordinary page, and its wide photos are left alone.
 	 *
 	 * @return bool
 	 */
@@ -169,7 +170,11 @@ final class SL_ESF_Blocks {
 		$key = $post->ID . ':' . md5( (string) $post->post_content );
 		if ( ! isset( $found[ $key ] ) ) {
 			$blocks         = parse_blocks( (string) $post->post_content );
-			$found[ $key ] = self::blocks_have( $blocks, array( 'hiraste/section-feature' ) ) && ! self::blocks_have( $blocks, array( 'hiraste/section-criteria', 'hiraste/section-form' ) );
+			$found[ $key ] = self::blocks_have( $blocks, array( 'hiraste/section-hero' ) )
+				&& self::blocks_have( $blocks, array( 'hiraste/section-intro' ) )
+				&& self::blocks_have( $blocks, array( 'hiraste/section-feature' ) )
+				&& self::blocks_have( $blocks, array( 'hiraste/section-cards' ) )
+				&& ! self::blocks_have( $blocks, array( 'hiraste/section-criteria', 'hiraste/section-form' ) );
 		}
 
 		return $found[ $key ];
@@ -205,7 +210,28 @@ final class SL_ESF_Blocks {
 		}
 		$blocks = parse_blocks( self::shown_part( $post ) );
 
-		return self::blocks_have( $blocks, array( 'hiraste/section-hero' ) ) && self::blocks_have( $blocks, array( 'hiraste/section-intro', 'hiraste/section-feature', 'hiraste/section-criteria', 'hiraste/section-form', 'hiraste/section-cards' ) );
+		return self::blocks_have( $blocks, array( 'hiraste/section-hero' ) ) && self::blocks_draw_other_section( $blocks );
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is a section other than the hero and the wide photo that has
+	 * something to draw (an empty one is not a section of the page).
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function blocks_draw_other_section( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			$name = (string) ( $block['blockName'] ?? '' );
+			if ( isset( self::LAYOUT_SETTINGS[ $name ] ) && 'hiraste/section-hero' !== $name && 'hiraste/section-photo' !== $name && self::section_draws( $name, is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array() ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_draw_other_section( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

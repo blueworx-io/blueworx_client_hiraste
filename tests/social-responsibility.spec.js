@@ -628,6 +628,22 @@ test.describe.serial('Social Responsibility page', () => {
       const gap = await p.evaluate(() => document.querySelector('.hiraste-sr__line').getBoundingClientRect().top - document.querySelector('.hiraste-sr-hero__title').getBoundingClientRect().bottom);
       expect(gap).toBeGreaterThanOrEqual(-1);
 
+      // An ordinary page with a photo-and-text section keeps its wide photos' lines.
+      const galleryId = await make('Gallery', `${block('feature')}
+
+<!-- wp:hiraste/section-photo {"imageUrl":"https://example.com/a.jpg","line":true} /-->`);
+      await p.goto(`/?page_id=${galleryId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(1);
+      // A hero, an empty intro and a paragraph: not a whole-page layout.
+      const emptyId = await make('Empty intro', `${block('hero')}
+
+<!-- wp:hiraste/section-intro {} /-->
+
+<!-- wp:paragraph --><p>Hello there</p><!-- /wp:paragraph -->`);
+      await p.goto(`/?page_id=${emptyId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-full-layout/);
+      expect(await stray()).toBe('block');
+
       // A hero followed by an ordinary paragraph is not pulled over it; the stray line stays on a page of one section.
       const plainId = await make('Hero then paragraph', `${block('hero')}\n\n<!-- wp:paragraph --><p>Hello there</p><!-- /wp:paragraph -->`);
       await p.goto(`/?page_id=${plainId}&preview=true`, { waitUntil: 'load' });
