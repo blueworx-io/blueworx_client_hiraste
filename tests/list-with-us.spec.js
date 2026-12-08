@@ -190,6 +190,124 @@ test.describe.serial('List With Us page', () => {
     await p.screenshot({ path: path.join(SHOTS, 'page-desktop.png'), fullPage: true });
   });
 
+  test('sits where Figma has it on desktop: lines, gaps, form box, fields and band', async () => {
+    await open(1440);
+    const p = admin.page;
+    // Everything is measured in px from the top of the hero, as the design is.
+    const m = await p.evaluate(() => {
+      const hero = document.querySelector('.hiraste-sr-hero').getBoundingClientRect().top + window.scrollY;
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top + window.scrollY - hero, bottom: r.bottom + window.scrollY - hero, left: r.left, right: r.right, w: r.width, h: r.height };
+      };
+      const one = (sel) => box(document.querySelector(sel));
+      const style = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
+      const label = document.querySelector('.hiraste-lwu-field--property-name .srfm-block-label');
+      const word = document.createRange();
+      word.setStart(label.firstChild, 0);
+      word.setEnd(label.firstChild, label.firstChild.textContent.trimEnd().length);
+      return {
+        lines: [...document.querySelectorAll('.hiraste-sr__line')].map(box),
+        heroImage: style('.hiraste-sr-hero__image', 'objectPosition'),
+        photo: one('.hiraste-sr-photo__image'),
+        heading: one('.hiraste-sr-criteria__heading'),
+        headingLines: Math.round(one('.hiraste-sr-criteria__heading').h / parseFloat(style('.hiraste-sr-criteria__heading', 'lineHeight'))),
+        list: one('.hiraste-sr-criteria__list'),
+        bar: one('.hiraste-sr-criteria__bar'),
+        title: one('.hiraste-sr-criteria__title'),
+        closing: one('.hiraste-sr-criteria__closing'),
+        signoff: one('.hiraste-sr__signoff'),
+        formBox: one('.hiraste-sr-form__box'),
+        formHeading: one('.hiraste-sr-form__heading'),
+        formIntro: one('.hiraste-sr-form__intro'),
+        name: one('.hiraste-lwu-field--property-name'),
+        nameInput: one('.hiraste-lwu-field--property-name input'),
+        website: one('.hiraste-lwu-field--website'),
+        special: one('.hiraste-lwu-field--special'),
+        area: one('.hiraste-lwu-field--special textarea'),
+        submit: one('.srfm-submit-button'),
+        band: one('.hiraste-sr-cards__band'),
+        cards: one('.hiraste-sr-cards__list'),
+        radius: ['.hiraste-lwu-field--property-name input', '.hiraste-lwu-field--capacity input', '.hiraste-lwu-field--special textarea', '.srfm-submit-button'].map((sel) => style(sel, 'borderTopLeftRadius')),
+        labelWeight: style('.hiraste-lwu-field--property-name .srfm-block-label', 'fontWeight'),
+        labelLine: style('.hiraste-lwu-field--property-name .srfm-block-label', 'lineHeight'),
+        labelGap: Math.round(box(document.querySelector('.hiraste-lwu-field--property-name input')).top - box(label).bottom),
+        labelColor: style('.hiraste-lwu-field--property-name .srfm-block-label', 'color'),
+        starColor: style('.hiraste-lwu-field--property-name .srfm-required', 'color'),
+        starGap: document.querySelector('.hiraste-lwu-field--property-name .srfm-required').getBoundingClientRect().left - word.getBoundingClientRect().right,
+        resize: style('.hiraste-lwu-field--special textarea', 'resize'),
+        buttonSpacing: style('.srfm-submit-button', 'letterSpacing'),
+        buttonPadding: style('.srfm-submit-button', 'padding'),
+        pageEnd: box(document.querySelector('.hiraste-sr-cards__band')).bottom,
+      };
+    });
+    const near = (value, want, why) => expect(Math.abs(value - want), why + ' (got ' + value.toFixed(1) + ', want ' + want + ')').toBeLessThanOrEqual(1.5);
+
+    expect(m.heroImage).toBe('50% 25%');
+    // Orange lines: under the hero, over the top and bottom of the wide photo, and over the top of the band.
+    [372, 872, 1356, null, 3163].forEach((top, i) => top !== null && near(m.lines[i].top, top, 'line ' + i + ' top'));
+    near(m.lines[0].bottom, 532, 'line under the hero');
+    expect(m.lines[1].bottom).toBeGreaterThan(m.photo.top);
+    near(m.photo.top, 941, 'wide photo top');
+    expect(m.lines[2].top).toBeLessThan(m.photo.bottom);
+    near(m.photo.bottom, 1434, 'wide photo bottom');
+    expect(m.lines[4].bottom).toBeGreaterThan(m.band.top);
+    near(m.band.top, 3237, 'band top');
+
+    // Gaps around the three points.
+    near(m.heading.top - m.lines[2].bottom, 51, 'line to heading');
+    expect(m.headingLines).toBe(1);
+    near(m.list.top - m.heading.bottom, 56, 'heading to columns');
+    near(m.title.top - m.bar.bottom, 16, 'bar to title');
+    near(m.closing.top - m.list.bottom, 60, 'columns to closing line');
+    near(m.signoff.top - m.closing.bottom, 40, 'closing line to sign-off');
+    near(m.lines[3].top - m.signoff.bottom, 48, 'sign-off to next line');
+    const intro = await p.locator('.hiraste-sr-intro .hiraste-sr__eyebrow').evaluate((e) => e.getBoundingClientRect().top + window.scrollY - document.querySelector('.hiraste-sr-hero').getBoundingClientRect().top - window.scrollY);
+    near(intro - m.lines[0].bottom, 41, 'line to LIST WITH US');
+
+    // The form box.
+    near(m.formBox.h, 760, 'form box height');
+    near(m.formHeading.top - m.formBox.top, 34, 'box top to heading');
+    near(m.formIntro.top - m.formHeading.bottom, 29, 'heading to intro');
+    near(m.name.top - m.formIntro.bottom, 40, 'intro to first labels');
+    near(m.name.left - m.formBox.left, 44, 'fields inset');
+    near(m.name.w, 308, 'left column width');
+    near(m.website.left - m.name.right, 20, 'column gap');
+    near(m.special.left - m.website.right, 62, 'gap before the long answer');
+    near(m.special.w, 494, 'long answer width');
+    near(m.special.right - m.name.left, 1192, 'fields width');
+    near(m.area.h, 399, 'long answer height');
+    near(m.submit.top - m.area.bottom, 50, 'long answer to Submit');
+    near(m.submit.h, 44, 'Submit height');
+    near(m.formBox.bottom - m.submit.bottom, 56, 'Submit to box bottom');
+    expect(m.buttonSpacing).toBe('0.7px');
+    expect(m.buttonPadding).toBe('12px 32px');
+
+    // Fields: square, regular labels 8px above the box, the star in the label's colour straight after the word.
+    m.radius.forEach((r) => expect(r).toBe('0px'));
+    expect(m.labelWeight).toBe('400');
+    expect(m.labelLine).toBe('25.6px');
+    expect(m.labelGap).toBe(8);
+    expect(m.starColor).toBe(m.labelColor);
+    expect(m.labelColor).toBe('rgb(37, 90, 107)');
+    expect(Math.abs(m.starGap)).toBeLessThan(1);
+    expect(m.resize).toBe('none');
+
+    // The sand band: 151px above the cards, 185px below.
+    near(m.cards.top - m.band.top, 151, 'band top to cards');
+    near(m.band.bottom - m.cards.bottom, 185, 'cards to band bottom');
+    near(m.pageEnd, 3957, 'hero top to band bottom');
+  });
+
+  test('the point titles and the text below them use the same curly apostrophe, and no photo has a hover title', async () => {
+    await open(1440);
+    const p = admin.page;
+    await expect(p.locator('.hiraste-sr-criteria__title').nth(2)).toHaveText('Somewhere we\u2019d love to stay');
+    const titles = await p.locator('.hiraste-sr img').evaluateAll((list) => list.map((i) => i.getAttribute('title')));
+    expect(titles).toHaveLength(4);
+    titles.forEach((t) => expect(t).toBeNull());
+  });
+
   test('has the eight fields, the six starred in the design required, and no extras', async () => {
     await open();
     const p = admin.page;
@@ -203,6 +321,88 @@ test.describe.serial('List With Us page', () => {
     expect(unlabelled).toBe(0);
     await expect(form.locator('select')).toHaveCount(0);
     await expect(form.locator('input[type=checkbox]')).toHaveCount(0);
+  });
+
+  test('a photo description that looks like title=... is left whole, and with no wide photo the next line stays in its normal place', async () => {
+    const photoBlock = /<!-- wp:hiraste\/section-photo [^]*?\/-->/;
+    const made = [];
+    const makePage = async (content) => {
+      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Photo check', status: 'draft', content } });
+      expect(res.ok()).toBeTruthy();
+      const id = (await res.json()).id;
+      made.push(id);
+      return id;
+    };
+    try {
+      const tricky = blocksContent.replace(/"imageAlt":"An aerial view[^"]*"/, '"imageAlt":"A lake title=Castle name"');
+      expect(tricky).not.toBe(blocksContent);
+      const withAlt = await makePage(tricky);
+      await admin.page.setViewportSize({ width: 1440, height: 900 });
+      await admin.page.goto(`/?page_id=${withAlt}&preview=true`, { waitUntil: 'load' });
+      const photo = admin.page.locator('.hiraste-sr-photo__image');
+      await expect(photo).toHaveAttribute('alt', 'A lake title=Castle name');
+      expect(await photo.getAttribute('title')).toBeNull();
+
+      // No wide photo: the line before the points sits at the top of its own section, not pulled up over the intro.
+      expect(blocksContent).toMatch(photoBlock);
+      const noPhoto = await makePage(blocksContent.replace(photoBlock, ''));
+      await admin.page.goto(`/?page_id=${noPhoto}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr-photo')).toHaveCount(0);
+      const gap = await admin.page.evaluate(() => {
+        const section = document.querySelector('.hiraste-sr-criteria');
+        const line = section.querySelector('.hiraste-sr__line');
+        return line.getBoundingClientRect().top - section.getBoundingClientRect().top;
+      });
+      expect(gap).toBe(0);
+    } finally {
+      for (const id of made) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
+  test('a new form has a plain Telephone box that still opens the phone keypad (built fresh, the saved form is left as it is)', async () => {
+    // A site that already holds a form made by an older plugin keeps that form's Phone Number field on purpose, so this
+    // makes a throwaway form from today's definition and shows it on a second page.
+    const definition = await admin.context.request.get('/wp-json/sl-esf/v1/list-with-us-form', { headers: admin.headers });
+    expect(definition.ok()).toBeTruthy();
+    const { fields } = await definition.json();
+    expect(fields).not.toContain('wp:srfm/phone');
+    let freshId = 0;
+    let otherId = 0;
+    // Cleanup is in place before anything is made, so a failure part-way leaves nothing published.
+    try {
+      const fresh = await admin.context.request.post('/wp-json/wp/v2/sureforms_form', { headers: admin.headers, data: { title: 'Telephone check', status: 'publish', content: fields } });
+      const freshBody = await fresh.json();
+      freshId = freshBody.id || 0;
+      expect(fresh.ok()).toBeTruthy();
+      const withFresh = blocksContent.replace('wp:hiraste/section-form {', `wp:hiraste/section-form {"formId":${freshId},`);
+      const other = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Telephone check page', status: 'draft', content: withFresh } });
+      const otherBody = await other.json();
+      otherId = otherBody.id || 0;
+      expect(other.ok()).toBeTruthy();
+      await admin.page.setViewportSize({ width: 1440, height: 900 });
+      await admin.page.goto(`/?page_id=${otherId}&preview=true`, { waitUntil: 'load' });
+      const form = admin.page.locator('.hiraste-sr-form form.srfm-form');
+      await expect(form).toBeVisible();
+      await expect(form.locator('input[name$="-telephone"]')).toHaveCount(1);
+      await expect(form.locator('.iti, .iti__flag, .iti__selected-dial-code')).toHaveCount(0);
+      const phone = form.locator('.hiraste-lwu-field--telephone input.srfm-input-common');
+      await expect(phone).toHaveCount(1);
+      await expect(phone).toHaveValue('');
+      await expect(phone).toHaveAttribute('type', 'text');
+      await expect(phone).toHaveAttribute('inputmode', 'tel');
+      await expect(phone).toHaveAttribute('autocomplete', 'tel');
+      // The other text boxes are left alone.
+      await expect(form.locator('.hiraste-lwu-field--name input.srfm-input-common')).not.toHaveAttribute('inputmode', /.*/);
+    } finally {
+      if (otherId) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${otherId}?force=true`, { headers: admin.headers });
+      }
+      if (freshId) {
+        await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${freshId}?force=true`, { headers: admin.headers });
+      }
+    }
   });
 
   test('sends nothing when a required field is empty, and one entry when it is filled in', async ({ browser }) => {

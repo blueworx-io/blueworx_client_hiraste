@@ -330,7 +330,7 @@ body.hiraste-layout-page .page-header {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--point-gap);
 	max-width: 1280px;
-	margin: 0 auto var(--space-5);
+	margin: 0 auto var(--criteria-list-gap);
 	padding: 0;
 	list-style: none;
 	text-align: center;
@@ -346,7 +346,7 @@ body.hiraste-layout-page .page-header {
 	display: block;
 	width: var(--bar-width);
 	height: var(--bar-height);
-	margin: 0 auto var(--space-3);
+	margin: 0 auto var(--criteria-bar-gap);
 	background: var(--color-heading);
 }
 
@@ -366,7 +366,22 @@ body.hiraste-layout-page .page-header {
 	text-align: center;
 }
 
-.hiraste-sr-criteria__inner,
+.hiraste-sr-criteria__inner {
+	padding-top: var(--criteria-top);
+	padding-bottom: var(--criteria-bottom);
+}
+
+/* The points' heading runs the width of the three columns, and its letters sit tighter, as in the design. */
+.hiraste-sr .hiraste-sr-criteria__heading {
+	max-width: 1280px;
+	margin-bottom: var(--criteria-heading-gap);
+	letter-spacing: var(--letter-spacing-heading);
+}
+
+.hiraste-sr.hiraste-sr-criteria .hiraste-sr__signoff {
+	margin-top: var(--criteria-signoff-gap);
+}
+
 .hiraste-sr-form__inner {
 	padding-bottom: var(--space-6);
 }
@@ -376,18 +391,18 @@ body.hiraste-layout-page .page-header {
 	max-width: 1280px;
 	min-height: var(--form-box-height);
 	margin-inline: auto;
-	padding: var(--space-6) var(--form-padding);
+	padding: var(--form-pad-top) var(--form-padding) var(--form-pad-bottom);
 	border: 1px solid var(--color-text);
 	background: var(--color-surface);
 }
 
 .hiraste-sr .hiraste-sr-form__heading {
-	margin-bottom: var(--space-2);
+	margin-bottom: var(--form-heading-gap);
 	font-size: var(--text-form-heading);
 }
 
 .hiraste-sr .hiraste-sr-form__intro {
-	margin: 0 0 var(--space-5);
+	margin: 0 0 var(--form-intro-gap);
 	text-align: center;
 }
 
@@ -410,6 +425,10 @@ body.hiraste-layout-page .page-header {
 	--srfm-color-input-border: var(--color-text);
 	--srfm-color-input-border-hover: var(--color-text);
 	--srfm-btn-color-hover: var(--color-text);
+	--srfm-input-field-border-radius: 0;
+	--srfm-btn-border-radius: 0;
+	--srfm-label-font-weight: 400;
+	--srfm-btn-font-weight: 600;
 	--srfm-instant-form-padding-top: 0;
 	--srfm-instant-form-padding-right: 0;
 	--srfm-instant-form-padding-bottom: 0;
@@ -427,50 +446,55 @@ body.hiraste-layout-page .page-header {
 
 .hiraste-sr-form .srfm-form-container .srfm-form {
 	display: grid;
-	grid-template-columns: 308fr 308fr 494fr;
+	/* Two short columns (308px each, 20px apart), 62px of space, then the long answer (494px). The 22px column is the
+	 * rest of that space once the two 20px gaps either side of it are counted. */
+	grid-template-columns: minmax(0, 308fr) minmax(0, 308fr) 22px minmax(0, 494fr);
 	grid-template-rows: repeat(4, auto) auto;
-	gap: var(--space-1) var(--space-2);
-	max-width: 1150px;
-	margin-inline: auto;
+	gap: var(--field-row-gap) var(--field-column-gap);
+	width: 100%;
+	max-width: none;
+	margin: 0;
 	font-family: var(--font-body);
 }
 
 /* The hidden helper fields and the error notes take no room. */
-.hiraste-sr-form .srfm-form > input[type="hidden"],
-.hiraste-sr-form .srfm-form > .srfm-error-message {
+.hiraste-sr-form .srfm-form-container .srfm-form > input[type="hidden"],
+.hiraste-sr-form .srfm-form-container .srfm-form > .srfm-error-message {
 	display: none;
 }
 
-.hiraste-sr-form .srfm-form .hiraste-lwu-field {
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field {
 	width: auto;
 	max-width: none;
 	margin: 0;
 	padding: 0;
 }
 
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--property-name { grid-column: 1; grid-row: 1; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--website { grid-column: 2; grid-row: 1; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--location { grid-column: 1; grid-row: 2; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--capacity { grid-column: 2; grid-row: 2; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--name { grid-column: 1; grid-row: 3; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--email { grid-column: 2; grid-row: 3; }
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--telephone { grid-column: 1; grid-row: 4; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--property-name { grid-column: 1; grid-row: 1; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--website { grid-column: 2; grid-row: 1; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--location { grid-column: 1; grid-row: 2; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--capacity { grid-column: 2; grid-row: 2; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--name { grid-column: 1; grid-row: 3; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--email { grid-column: 2; grid-row: 3; }
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--telephone { grid-column: 1; grid-row: 4; }
 
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--special {
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--special {
 	display: flex;
 	flex-direction: column;
-	grid-column: 3;
+	grid-column: 4;
 	grid-row: 1 / span 4;
 }
 
-.hiraste-sr-form .srfm-form .hiraste-lwu-field--special .srfm-block-wrap {
+.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--special .srfm-block-wrap {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block-label {
-	display: block;
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block-label {
+	/* A row, so the star sits straight after the word: a flex container drops the space between the two. */
+	display: flex;
+	align-items: baseline;
 	margin-bottom: var(--space-1);
 	color: var(--color-text);
 	font-family: var(--font-body);
@@ -479,11 +503,12 @@ body.hiraste-layout-page .page-header {
 	line-height: 1.6;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block input.srfm-input-common,
-.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block input.srfm-input-common,
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block textarea.srfm-input-common {
 	box-sizing: border-box;
 	width: 100%;
 	min-height: var(--field-height);
+	margin: 0;
 	padding: var(--space-1) var(--space-2);
 	border: 1px solid var(--color-text);
 	border-radius: 0;
@@ -494,54 +519,60 @@ body.hiraste-layout-page .page-header {
 	font-size: var(--text-body);
 }
 
-.hiraste-sr-form .srfm-form .srfm-input-content {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block .srfm-block-wrap .srfm-input-content {
 	min-height: var(--field-height);
+	margin: 0;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block textarea.srfm-input-common {
 	flex: 1;
 	min-height: var(--textarea-height);
-	resize: vertical;
+	resize: none;
 }
 
-.hiraste-sr-form .srfm-form .srfm-required {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-required {
 	color: var(--color-text);
 }
 
-.hiraste-sr-form .srfm-form .iti {
-	width: 100%;
-}
-
-.hiraste-sr-form .srfm-form .srfm-input-common:focus-visible,
-.hiraste-sr-form .srfm-form .srfm-submit-button:focus-visible {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-input-common:focus-visible,
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-button:focus-visible {
 	outline: 2px solid var(--color-text);
 	outline-offset: 2px;
 }
 
-.hiraste-sr-form .srfm-form .srfm-error-message {
+/* SureForms keeps a strip under every box for its error note; here the note only takes room when it shows. */
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-error-wrap {
+	height: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-error-message {
 	color: var(--color-text);
 	font-weight: 700;
 }
 
 /* Submit sits under the fields, centred. */
-.hiraste-sr-form .srfm-form .srfm-submit-container {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-container {
 	display: flex;
 	grid-column: 1 / -1;
 	grid-row: 5;
 	justify-content: center;
-	margin-top: var(--space-2);
+	margin-top: calc(var(--submit-gap) - var(--field-row-gap));
 }
 
-.hiraste-sr-form .srfm-form .srfm-submit-container .wp-block-button {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-container .wp-block-button {
 	width: var(--button-width) !important;
 	max-width: 100%;
 	text-align: center !important;
 }
 
-.hiraste-sr-form .srfm-form .srfm-submit-button {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-button {
 	width: 100%;
-	min-height: var(--field-height);
-	border: 1px solid var(--color-text);
+	min-height: 0;
+	padding: 12px 32px;
+	border: 0;
 	border-radius: 0;
 	background: var(--color-text);
 	color: var(--color-on-image);
@@ -549,12 +580,12 @@ body.hiraste-layout-page .page-header {
 	font-size: var(--text-button);
 	font-weight: 600;
 	letter-spacing: var(--letter-spacing-button);
-	line-height: 1.2;
+	line-height: 1.4;
 	text-transform: uppercase;
 	cursor: pointer;
 }
 
-.hiraste-sr-form .srfm-form .srfm-submit-button:hover {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-button:hover {
 	opacity: 0.9;
 }
 
@@ -575,14 +606,84 @@ body.hiraste-layout-page .page-header {
 		grid-template-rows: none;
 	}
 
-	.hiraste-sr-form .srfm-form .hiraste-lwu-field,
-	.hiraste-sr-form .srfm-form .hiraste-lwu-field--special,
-	.hiraste-sr-form .srfm-form .srfm-submit-container {
+	.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field,
+	.hiraste-sr-form .srfm-form-container .srfm-form .hiraste-lwu-field--special,
+	.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-container {
 		grid-column: 1;
 		grid-row: auto;
 	}
 
-	.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+	.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block textarea.srfm-input-common {
 		min-height: var(--textarea-height-small);
+	}
+}
+
+/*
+ * Desktop only, and only on the List With Us page (the body class is added when the page holds the enquiry
+ * form): where each orange line sits against the picture or sand band beside it, and the space around the
+ * words, as in the design. A line is moved over the section before it (up) or the one after it (under)
+ * without moving the words: the section keeps its place, the line is drawn over the edge.
+ */
+@media (width >= 900px) {
+	/* The theme's own gap between blocks is left out, so every section starts where the one before it ends. */
+	.hiraste-page-list-with-us .hiraste-sr {
+		margin-block: 0;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-hero__image {
+		object-position: 50% 25%;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr__line {
+		position: relative;
+		z-index: 2;
+		top: calc(var(--line-up, 0px) * -1);
+		margin-bottom: calc((var(--line-up, 0px) + var(--line-under, 0px)) * -1);
+	}
+
+	/* Under the hero 73px, over the top of the wide photo 91px, over the bottom of the photo 78px, over the top of the band 86px. */
+	.hiraste-page-list-with-us .hiraste-sr-hero:not(.wp-block-hidden-desktop):not(.wp-block-hidden-tablet) + .hiraste-sr-intro {
+		--line-up: 73px;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-photo {
+		--line-under: 91px;
+	}
+
+	/* Only when the section follows a photo that is shown at desktop and tablet sizes (hiding it on phones only changes nothing here): with no photo the line stays in its normal place. */
+	.hiraste-page-list-with-us .hiraste-sr-photo:not(.wp-block-hidden-desktop):not(.wp-block-hidden-tablet) + .hiraste-sr-criteria {
+		--line-up: 78px;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-cards {
+		--line-under: 86px;
+	}
+
+	/* The intro ends 872px below the top of the page's hero, whatever the length of its words. */
+	.hiraste-page-list-with-us .hiraste-sr-intro {
+		min-height: 427px;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-intro__inner {
+		padding-top: 41px;
+		padding-bottom: 0;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-photo .hiraste-sr__inner {
+		padding-top: 0;
+	}
+
+	/* The line before the sand band sits 42px under the form box. */
+	.hiraste-page-list-with-us .hiraste-sr-form__inner {
+		padding-bottom: 42px;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-cards__band {
+		min-height: 0;
+	}
+
+	.hiraste-page-list-with-us .hiraste-sr-cards__band .hiraste-sr__inner {
+		padding-top: 151px;
+		padding-bottom: 185px;
 	}
 }

@@ -74,6 +74,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
+		add_filter( 'the_content', array( $this, 'strip_photo_titles' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -115,6 +116,12 @@ final class SL_ESF_Blocks {
 			return $classes;
 		}
 
+		// The List With Us page (the one with the enquiry form) has its own spacing around the lines between sections.
+		$post = is_singular() ? get_queried_object() : null;
+		if ( $post instanceof WP_Post && has_block( 'hiraste/section-form', $post ) ) {
+			$classes[] = 'hiraste-page-list-with-us';
+		}
+
 		$screens = self::hero_title_screens();
 		if ( true === $screens ) {
 			$classes[] = 'hiraste-layout-page';
@@ -123,6 +130,37 @@ final class SL_ESF_Blocks {
 		}
 
 		return $classes;
+	}
+
+	/**
+	 * Takes the title attribute off the pictures inside the sections. Something on the site (a theme or an
+	 * image plugin) puts the page's title on every picture, and it shows as a tooltip when a visitor hovers over
+	 * one; the pictures have descriptions of their own (alt text) and need no title.
+	 *
+	 * @param mixed $content The page's content.
+	 * @return mixed
+	 */
+	public function strip_photo_titles( $content ) {
+		if ( ! is_string( $content ) || false === strpos( $content, 'hiraste-sr' ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			return $content;
+		}
+
+		// Only the sections are looked at; inside them the HTML is read tag by tag, so only a real title attribute
+		// is taken off (words inside a description that look like title=... are left alone).
+		$changed = preg_replace_callback(
+			'#<section\b[^>]*\bhiraste-sr\b[^>]*>.*?</section>#is',
+			static function ( $section ) {
+				$tags = new WP_HTML_Tag_Processor( $section[0] );
+				while ( $tags->next_tag( 'img' ) ) {
+					$tags->remove_attribute( 'title' );
+				}
+
+				return $tags->get_updated_html();
+			},
+			$content
+		);
+
+		return is_string( $changed ) ? $changed : $content;
 	}
 
 	/**

@@ -30,12 +30,26 @@
 	--bar-width: 40px;
 	--bar-height: 3px;
 	--form-box-height: 760px;
-	--form-padding: 65px;
+	--form-padding: 43px;
+	--form-pad-top: 33px;
+	--form-pad-bottom: 55px;
+	--form-heading-gap: 29px;
+	--form-intro-gap: 40px;
+	--field-row-gap: 27.4px;
+	--field-column-gap: 20px;
+	--submit-gap: 50px;
+	--criteria-top: 51px;
+	--criteria-heading-gap: 56px;
+	--criteria-bar-gap: 16px;
+	--criteria-list-gap: 60px;
+	--criteria-signoff-gap: 40px;
+	--criteria-bottom: 48px;
 	--field-height: 54px;
 	--textarea-height: 399px;
 	--textarea-height-small: 200px;
 	--button-width: 257px;
-	--letter-spacing-button: 1.4px;
+	--letter-spacing-button: 0.7px;
+	--letter-spacing-heading: -0.04em;
 }
 
 @media (width <= 899px) {
@@ -48,6 +62,19 @@
 		--card-photo-height: 260px;
 		--point-gap: 40px;
 		--form-padding: 40px;
+		--form-pad-top: 64px;
+		--form-pad-bottom: 64px;
+		--form-heading-gap: 16px;
+		--form-intro-gap: 48px;
+		--field-row-gap: 16px;
+		--field-column-gap: 16px;
+		--submit-gap: 24px;
+		--criteria-top: 64px;
+		--criteria-heading-gap: 48px;
+		--criteria-bar-gap: 24px;
+		--criteria-list-gap: 48px;
+		--criteria-signoff-gap: 24px;
+		--criteria-bottom: 64px;
 		--form-box-height: 0px;
 	}
 }
