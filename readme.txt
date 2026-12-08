@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.3
+Stable tag: 0.15.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.4 =
+* Fix: List With Us page matches the Figma design more closely on desktop (hero crop, line and section spacing, form box and fields, plain Telephone box, no photo hover tooltip, curly apostrophe in a point title). Phone and tablet layouts stay one column.
 
 = 0.15.3 =
 * Fix: when the hero is hidden on some screens, the theme's page title shows on just those screens, so each screen has one main heading.

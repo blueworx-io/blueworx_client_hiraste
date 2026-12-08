@@ -36,7 +36,7 @@ if ( '' === $sl_heading . $sl_closing . $sl_signoff && ! $sl_items ) {
 	<span class="hiraste-sr__line" aria-hidden="true"></span>
 	<div class="hiraste-sr__inner hiraste-sr-criteria__inner">
 		<?php if ( '' !== $sl_heading ) : ?>
-			<h2 class="hiraste-sr__heading"><?php echo SL_ESF_Blocks::inline_html( $sl_heading ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></h2>
+			<h2 class="hiraste-sr__heading hiraste-sr-criteria__heading"><?php echo SL_ESF_Blocks::inline_html( $sl_heading ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></h2>
 		<?php endif; ?>
 		<?php if ( $sl_items ) : ?>
 			<ul class="hiraste-sr-criteria__list" role="list">
@@ -44,7 +44,7 @@ if ( '' === $sl_heading . $sl_closing . $sl_signoff && ! $sl_items ) {
 					<li class="hiraste-sr-criteria__item">
 						<span class="hiraste-sr-criteria__bar" aria-hidden="true"></span>
 						<?php if ( '' !== $sl_item['title'] ) : ?>
-							<h3 class="hiraste-sr-criteria__title"><?php echo esc_html( $sl_item['title'] ); ?></h3>
+							<h3 class="hiraste-sr-criteria__title"><?php echo esc_html( wptexturize( $sl_item['title'] ) ); ?></h3>
 						<?php endif; ?>
 						<?php if ( '' !== $sl_item['body'] ) : ?>
 							<p><?php echo SL_ESF_Blocks::inline_html( $sl_item['body'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered by wp_kses. ?></p>

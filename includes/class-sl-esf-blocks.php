@@ -74,6 +74,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
+		add_filter( 'the_content', array( $this, 'strip_photo_titles' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -115,6 +116,12 @@ final class SL_ESF_Blocks {
 			return $classes;
 		}
 
+		// The List With Us page (the one with the enquiry form) has its own spacing around the lines between sections.
+		$post = is_singular() ? get_queried_object() : null;
+		if ( $post instanceof WP_Post && has_block( 'hiraste/section-form', $post ) ) {
+			$classes[] = 'hiraste-page-list-with-us';
+		}
+
 		$screens = self::hero_title_screens();
 		if ( true === $screens ) {
 			$classes[] = 'hiraste-layout-page';
@@ -123,6 +130,38 @@ final class SL_ESF_Blocks {
 		}
 
 		return $classes;
+	}
+
+	/**
+	 * Takes the title attribute off the pictures inside the sections. Something on the site (a theme or an
+	 * image plugin) puts the page's title on every picture, and it shows as a tooltip when a visitor hovers over
+	 * one; the pictures have descriptions of their own (alt text) and need no title.
+	 *
+	 * @param mixed $content The page's content.
+	 * @return mixed
+	 */
+	public function strip_photo_titles( $content ) {
+		if ( ! is_string( $content ) || false === strpos( $content, 'hiraste-sr' ) ) {
+			return $content;
+		}
+
+		$changed = preg_replace_callback(
+				'#<section\b[^>]*\bhiraste-sr\b[^>]*>.*?</section>#is',
+			static function ( $section ) {
+				return preg_replace_callback(
+					'#<img\b[^>]*>#i',
+					static function ( $image ) {
+						$clean = preg_replace( '#\s+title\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $image[0] );
+
+						return is_string( $clean ) ? $clean : $image[0];
+					},
+					$section[0]
+				) ?? $section[0];
+			},
+			$content
+		);
+
+		return is_string( $changed ) ? $changed : $content;
 	}
 
 	/**
