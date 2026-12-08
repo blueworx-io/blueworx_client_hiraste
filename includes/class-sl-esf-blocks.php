@@ -859,8 +859,7 @@ final class SL_ESF_Blocks {
 
 	/**
 	 * The media query for each screen WordPress's block visibility knows (mobile, tablet, desktop), as the theme
-	 * has set its breakpoints. Without viewport settings (WordPress before 7.1) there is none, and nothing is hidden
-	 * by screen.
+	 * has set its breakpoints (WordPress 7.0 has fixed ones, used when the theme cannot set them).
 	 *
 	 * @return array<string, string> Screen name => media query.
 	 */
@@ -870,9 +869,16 @@ final class SL_ESF_Blocks {
 			return $cache;
 		}
 
-		$cache = array();
+		$cache = array(
+			// WordPress 7.0 hides on these fixed screens; they are also the defaults WordPress 7.1 starts from.
+			'mobile'  => '@media (width <= 480px)',
+			'tablet'  => '@media (480px < width <= 782px)',
+			'desktop' => '@media (width > 782px)',
+		);
 		if ( class_exists( 'WP_Theme_JSON' ) && method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			// From 7.1 a theme can set its own breakpoints: use the ones WordPress hides the hero with.
 			$queries = WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) );
+			$cache   = array();
 			foreach ( (array) $queries as $state => $query ) {
 				$cache[ ltrim( (string) $state, '@' ) ] = (string) $query;
 			}
