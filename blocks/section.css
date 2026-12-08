@@ -642,7 +642,7 @@ body.hiraste-layout-page .page-header {
 	}
 
 	/* Under the hero 73px, over the top of the wide photo 91px, over the bottom of the photo 78px, over the top of the band 86px. */
-	.hiraste-page-list-with-us .hiraste-sr-intro {
+	.hiraste-page-list-with-us .hiraste-sr-hero:not(.wp-block-hidden-desktop) + .hiraste-sr-intro {
 		--line-up: 73px;
 	}
 
@@ -650,7 +650,8 @@ body.hiraste-layout-page .page-header {
 		--line-under: 91px;
 	}
 
-	.hiraste-page-list-with-us .hiraste-sr-criteria {
+	/* Only when the section really follows a shown photo: with no photo the line stays in its normal place. */
+	.hiraste-page-list-with-us .hiraste-sr-photo:not(.wp-block-hidden-desktop) + .hiraste-sr-criteria {
 		--line-up: 78px;
 	}
 

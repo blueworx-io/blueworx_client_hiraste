@@ -43,6 +43,32 @@ final class SL_ESF_List_With_Us_Form {
 	public function __construct() {
 		add_action( 'admin_init', array( __CLASS__, 'ensure_form' ) );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_route' ) );
+		add_filter( 'render_block_srfm/input', array( __CLASS__, 'make_telephone_a_phone_box' ), 10, 2 );
+	}
+
+	/**
+	 * The telephone is a plain text box to look at, but a phone keeps its number keypad and its saved number:
+	 * the box is told it takes a telephone number.
+	 *
+	 * @param mixed $html  The field's markup.
+	 * @param mixed $block The parsed block.
+	 * @return mixed
+	 */
+	public static function make_telephone_a_phone_box( $html, $block = array() ) {
+		$classes = is_array( $block ) && is_array( $block['attrs'] ?? null ) ? (string) ( $block['attrs']['className'] ?? '' ) : '';
+		if ( ! is_string( $html ) || false === strpos( $classes, 'hiraste-lwu-field--telephone' ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			return $html;
+		}
+
+		$tags = new WP_HTML_Tag_Processor( $html );
+		while ( $tags->next_tag( 'input' ) ) {
+			if ( 'text' === strtolower( (string) $tags->get_attribute( 'type' ) ) ) {
+				$tags->set_attribute( 'inputmode', 'tel' );
+				$tags->set_attribute( 'autocomplete', 'tel' );
+			}
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**
@@ -55,11 +81,23 @@ final class SL_ESF_List_With_Us_Form {
 			'sl-esf/v1',
 			'/list-with-us-form',
 			array(
-				'methods'             => 'POST',
-				'callback'            => array( __CLASS__, 'remake_if_gone' ),
-				'permission_callback' => static function () {
-					return current_user_can( 'manage_options' );
-				},
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'remake_if_gone' ),
+					'permission_callback' => static function () {
+						return current_user_can( 'manage_options' );
+					},
+				),
+				// What a new form is made of today, so a check can build a fresh form without touching the saved one.
+				array(
+					'methods'             => 'GET',
+					'callback'            => static function (): array {
+						return array( 'fields' => self::fields() );
+					},
+					'permission_callback' => static function () {
+						return current_user_can( 'manage_options' );
+					},
+				),
 			)
 		);
 	}

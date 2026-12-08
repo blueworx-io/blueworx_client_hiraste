@@ -319,14 +319,81 @@ test.describe.serial('List With Us page', () => {
     // Every box has its label, reached by keyboard in reading order.
     const unlabelled = await form.locator('input.srfm-input-common, textarea.srfm-input-common').evaluateAll((list) => list.filter((i) => !i.labels || i.labels.length === 0).length);
     expect(unlabelled).toBe(0);
-    // The telephone is a plain, empty box: no country flag picker, no dialling code.
-    await expect(form.locator('.iti, .iti__flag, .iti__selected-dial-code')).toHaveCount(0);
-    const phone = form.locator('.hiraste-lwu-field--telephone input.srfm-input-common');
-    await expect(phone).toHaveCount(1);
-    await expect(phone).toHaveValue('');
-    await expect(phone).toHaveAttribute('type', 'text');
     await expect(form.locator('select')).toHaveCount(0);
     await expect(form.locator('input[type=checkbox]')).toHaveCount(0);
+  });
+
+  test('a photo description that looks like title=... is left whole, and with no wide photo the next line stays in its normal place', async () => {
+    const photoBlock = /<!-- wp:hiraste\/section-photo [^]*?\/-->/;
+    const made = [];
+    const makePage = async (content) => {
+      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Photo check', status: 'draft', content } });
+      expect(res.ok()).toBeTruthy();
+      const id = (await res.json()).id;
+      made.push(id);
+      return id;
+    };
+    try {
+      const tricky = blocksContent.replace(/"imageAlt":"An aerial view[^"]*"/, '"imageAlt":"A lake title=Castle name"');
+      expect(tricky).not.toBe(blocksContent);
+      const withAlt = await makePage(tricky);
+      await admin.page.setViewportSize({ width: 1440, height: 900 });
+      await admin.page.goto(`/?page_id=${withAlt}&preview=true`, { waitUntil: 'load' });
+      const photo = admin.page.locator('.hiraste-sr-photo__image');
+      await expect(photo).toHaveAttribute('alt', 'A lake title=Castle name');
+      expect(await photo.getAttribute('title')).toBeNull();
+
+      // No wide photo: the line before the points sits at the top of its own section, not pulled up over the intro.
+      expect(blocksContent).toMatch(photoBlock);
+      const noPhoto = await makePage(blocksContent.replace(photoBlock, ''));
+      await admin.page.goto(`/?page_id=${noPhoto}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr-photo')).toHaveCount(0);
+      const gap = await admin.page.evaluate(() => {
+        const section = document.querySelector('.hiraste-sr-criteria');
+        const line = section.querySelector('.hiraste-sr__line');
+        return line.getBoundingClientRect().top - section.getBoundingClientRect().top;
+      });
+      expect(gap).toBe(0);
+    } finally {
+      for (const id of made) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
+  test('a new form has a plain Telephone box that still opens the phone keypad (built fresh, the saved form is left as it is)', async () => {
+    // A site that already holds a form made by an older plugin keeps that form's Phone Number field on purpose, so this
+    // makes a throwaway form from today's definition and shows it on a second page.
+    const definition = await admin.context.request.get('/wp-json/sl-esf/v1/list-with-us-form', { headers: admin.headers });
+    expect(definition.ok()).toBeTruthy();
+    const { fields } = await definition.json();
+    expect(fields).not.toContain('wp:srfm/phone');
+    const fresh = await admin.context.request.post('/wp-json/wp/v2/sureforms_form', { headers: admin.headers, data: { title: 'Telephone check', status: 'publish', content: fields } });
+    expect(fresh.ok()).toBeTruthy();
+    const freshId = (await fresh.json()).id;
+    const withFresh = blocksContent.replace('wp:hiraste/section-form {', `wp:hiraste/section-form {"formId":${freshId},`);
+    const other = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Telephone check page', status: 'draft', content: withFresh } });
+    expect(other.ok()).toBeTruthy();
+    const otherId = (await other.json()).id;
+    try {
+      await admin.page.setViewportSize({ width: 1440, height: 900 });
+      await admin.page.goto(`/?page_id=${otherId}&preview=true`, { waitUntil: 'load' });
+      const form = admin.page.locator('.hiraste-sr-form form.srfm-form');
+      await expect(form).toBeVisible();
+      await expect(form.locator('input[name$="-telephone"]')).toHaveCount(1);
+      await expect(form.locator('.iti, .iti__flag, .iti__selected-dial-code')).toHaveCount(0);
+      const phone = form.locator('.hiraste-lwu-field--telephone input.srfm-input-common');
+      await expect(phone).toHaveCount(1);
+      await expect(phone).toHaveValue('');
+      await expect(phone).toHaveAttribute('type', 'text');
+      await expect(phone).toHaveAttribute('inputmode', 'tel');
+      await expect(phone).toHaveAttribute('autocomplete', 'tel');
+      // The other text boxes are left alone.
+      await expect(form.locator('.hiraste-lwu-field--name input.srfm-input-common')).not.toHaveAttribute('inputmode', /.*/);
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${otherId}?force=true`, { headers: admin.headers });
+      await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${freshId}?force=true`, { headers: admin.headers });
+    }
   });
 
   test('sends nothing when a required field is empty, and one entry when it is filled in', async ({ browser }) => {

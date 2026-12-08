@@ -141,22 +141,21 @@ final class SL_ESF_Blocks {
 	 * @return mixed
 	 */
 	public function strip_photo_titles( $content ) {
-		if ( ! is_string( $content ) || false === strpos( $content, 'hiraste-sr' ) ) {
+		if ( ! is_string( $content ) || false === strpos( $content, 'hiraste-sr' ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
 			return $content;
 		}
 
+		// Only the sections are looked at; inside them the HTML is read tag by tag, so only a real title attribute
+		// is taken off (words inside a description that look like title=... are left alone).
 		$changed = preg_replace_callback(
-				'#<section\b[^>]*\bhiraste-sr\b[^>]*>.*?</section>#is',
+			'#<section\b[^>]*\bhiraste-sr\b[^>]*>.*?</section>#is',
 			static function ( $section ) {
-				return preg_replace_callback(
-					'#<img\b[^>]*>#i',
-					static function ( $image ) {
-						$clean = preg_replace( '#\s+title\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $image[0] );
+				$tags = new WP_HTML_Tag_Processor( $section[0] );
+				while ( $tags->next_tag( 'img' ) ) {
+					$tags->remove_attribute( 'title' );
+				}
 
-						return is_string( $clean ) ? $clean : $image[0];
-					},
-					$section[0]
-				) ?? $section[0];
+				return $tags->get_updated_html();
 			},
 			$content
 		);
