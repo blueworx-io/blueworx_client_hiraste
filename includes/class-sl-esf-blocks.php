@@ -859,13 +859,21 @@ final class SL_ESF_Blocks {
 
 	/**
 	 * The media query for each screen WordPress's block visibility knows (mobile, tablet, desktop), as the theme
-	 * has set its breakpoints (WordPress 7.0 has fixed ones, used when the theme cannot set them).
+	 * has set its breakpoints (WordPress 7.0 has fixed ones, used when the theme cannot set them). Empty before 7.0, which cannot hide by screen.
 	 *
 	 * @return array<string, string> Screen name => media query.
 	 */
 	private static function viewport_queries(): array {
 		static $cache = null;
 		if ( null !== $cache ) {
+			return $cache;
+		}
+
+		$cache = array();
+
+		// Before WordPress 7.0 a block can only be hidden everywhere: a screen setting does nothing and the hero shows on every screen.
+		$version = preg_replace( '/[^0-9.].*$/', '', (string) get_bloginfo( 'version' ) );
+		if ( version_compare( $version, '7.0', '<' ) ) {
 			return $cache;
 		}
 
