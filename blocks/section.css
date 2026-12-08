@@ -113,8 +113,7 @@ body.hiraste-layout-page .page-header {
 
 /* The site's own Additional CSS draws a short orange line at the top of the content (UiCore's .content-area), which
    would run through the search bar above the hero. It is hidden on a page built from these sections only. */
-body.hiraste-layout-page .content-area::before,
-body.hiraste-hero-some-screens .content-area::before {
+body.hiraste-full-layout .content-area::before {
 	content: none !important;
 	display: none !important;
 }
@@ -242,6 +241,11 @@ body.hiraste-hero-some-screens .content-area::before {
 
 .hiraste-sr-feature .hiraste-sr__heading {
 	margin-bottom: var(--row-gap);
+}
+
+.hiraste-sr-feature__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .hiraste-sr-feature__columns {

@@ -131,10 +131,14 @@ final class SL_ESF_Blocks {
 			if ( '' === $path ) {
 				$path = ltrim( $url, '/' );
 			}
-			if ( 'hiraste/section-hero' === $name && 'social-responsibility/hero.jpg' === $path && ! array_key_exists( 'imagePosition', $attrs ) ) {
+			// The editor's preview fills in a missing setting with its default before asking for the section, so the
+			// default is treated as "not set". Both settings are layout, which an editor cannot change.
+			if ( 'hiraste/section-hero' === $name && 'social-responsibility/hero.jpg' === $path && '50% 50%' === ( $attrs['imagePosition'] ?? '50% 50%' ) ) {
 				$block['attrs']['imagePosition'] = '50% 7%';
 			}
-			if ( 'hiraste/section-photo' === $name && 'social-responsibility/wide.jpg' === $path && ! array_key_exists( 'line', $attrs ) ) {
+			// The wide photo's line follows the page's layout, so it is dropped on a Social Responsibility page even when
+			// the photo has been replaced.
+			if ( 'hiraste/section-photo' === $name && true === ( $attrs['line'] ?? true ) && ( 'social-responsibility/wide.jpg' === $path || self::is_social_responsibility_page() ) ) {
 				$block['attrs']['line'] = false;
 			}
 		} elseif ( 'hiraste/section-intro' === $name && '' === self::text_value( $attrs['lead'] ?? '' ) && '' !== self::text_value( $attrs['signoff'] ?? '' ) ) {
@@ -148,6 +152,60 @@ final class SL_ESF_Blocks {
 		}
 
 		return $block;
+	}
+
+	/**
+	 * Whether the page being drawn is the Social Responsibility layout: photo-and-text sections, and none of the
+	 * List With Us ones (the three points, the enquiry form).
+	 *
+	 * @return bool
+	 */
+	private static function is_social_responsibility_page(): bool {
+		static $found = array();
+		$post = get_post();
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		$key = $post->ID . ':' . md5( (string) $post->post_content );
+		if ( ! isset( $found[ $key ] ) ) {
+			$blocks         = parse_blocks( (string) $post->post_content );
+			$found[ $key ] = self::blocks_have( $blocks, array( 'hiraste/section-feature' ) ) && ! self::blocks_have( $blocks, array( 'hiraste/section-criteria', 'hiraste/section-form' ) );
+		}
+
+		return $found[ $key ];
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is one of these.
+	 *
+	 * @param array    $blocks Parsed blocks.
+	 * @param string[] $names  Block names.
+	 * @return bool
+	 */
+	private static function blocks_have( array $blocks, array $names ): bool {
+		foreach ( $blocks as $block ) {
+			if ( in_array( (string) ( $block['blockName'] ?? '' ), $names, true ) || ( ! empty( $block['innerBlocks'] ) && self::blocks_have( $block['innerBlocks'], $names ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the page being viewed is a whole-page layout: a hero followed by at least one other section (a page
+	 * with a lone hero, or one section on its own, is an ordinary page that uses a block).
+	 *
+	 * @return bool
+	 */
+	private static function is_full_layout_page(): bool {
+		$post = is_singular() ? get_queried_object() : null;
+		if ( ! $post instanceof WP_Post || post_password_required( $post ) ) {
+			return false;
+		}
+		$blocks = parse_blocks( self::shown_part( $post ) );
+
+		return self::blocks_have( $blocks, array( 'hiraste/section-hero' ) ) && self::blocks_have( $blocks, array( 'hiraste/section-intro', 'hiraste/section-feature', 'hiraste/section-criteria', 'hiraste/section-form', 'hiraste/section-cards' ) );
 	}
 
 	/**
@@ -168,6 +226,10 @@ final class SL_ESF_Blocks {
 			$classes[] = 'hiraste-layout-page';
 		} elseif ( is_string( $screens ) ) {
 			$classes[] = 'hiraste-hero-some-screens';
+		}
+		// Only a whole-page layout (not a page that happens to hold one section) loses the theme's own top line.
+		if ( false !== $screens && self::is_full_layout_page() ) {
+			$classes[] = 'hiraste-full-layout';
 		}
 
 		return $classes;

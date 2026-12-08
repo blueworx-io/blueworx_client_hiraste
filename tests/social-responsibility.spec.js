@@ -600,6 +600,19 @@ test.describe.serial('Social Responsibility page', () => {
       expect(await p.locator('.hiraste-sr-hero__image').evaluate((e) => getComputedStyle(e).objectPosition)).toBe('50% 7%');
       await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(0);
       await expect(p.locator('.hiraste-sr__lead').last()).toContainText('Because we believe the best stays');
+      // The same page with the editor's defaults written in, as the editor's preview sends them, is brought up to date too.
+      const withDefaults = old.replace('<!-- wp:hiraste/section-hero {', '<!-- wp:hiraste/section-hero {"imagePosition":"50% 50%",').replace('<!-- wp:hiraste/section-photo {', '<!-- wp:hiraste/section-photo {"line":true,');
+      const defaultsId = await make('Older layout with defaults', withDefaults);
+      await p.goto(`/?page_id=${defaultsId}&preview=true`, { waitUntil: 'load' });
+      expect(await p.locator('.hiraste-sr-hero__image').evaluate((e) => getComputedStyle(e).objectPosition)).toBe('50% 7%');
+      await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(0);
+      // A replaced wide photo still follows the layout: no line above it.
+      const replaced = old.replace("\"imageUrl\":\"social-responsibility/wide.jpg\"", '"imageUrl":"https://example.com/other.jpg"');
+      expect(replaced).not.toBe(old);
+      const replacedId = await make('Replaced wide photo', replaced);
+      await p.goto(`/?page_id=${replacedId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('.hiraste-sr-photo')).toHaveCount(1);
+      await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(0);
       // Edited words are left alone: a changed closing line stays a plain paragraph.
       const edited = old.replace('leave you with wonderful memories', 'leave you with lovely memories');
       const editedId = await make('Edited closing', edited);
@@ -621,8 +634,16 @@ test.describe.serial('Social Responsibility page', () => {
       expect(await p.locator('.hiraste-sr-hero').evaluate((e) => getComputedStyle(e).marginBottom)).toBe('0px');
       const cardsId = await make('Only cards', block('cards'));
       await p.goto(`/?page_id=${cardsId}&preview=true`, { waitUntil: 'load' });
-      await expect(p.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-full-layout/);
       expect(await stray()).toBe('block');
+      // A hero with one paragraph under it is not a whole-page layout either.
+      await p.goto(`/?page_id=${plainId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-full-layout/);
+      expect(await stray()).toBe('block');
+      // The whole layout is.
+      await p.goto(`/?page_id=${oldId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).toHaveClass(/hiraste-full-layout/);
+      expect(await stray()).toBe('none');
 
       // A long unbroken word in a photo-right row does not push the photo off the screen.
       const wide = blocksContent.replace('Behind every great stay', 'https://example.com/' + 'a'.repeat(300) + ' Behind every great stay').replace('"photoSide":"left"', '"photoSide":"right"');
@@ -630,6 +651,8 @@ test.describe.serial('Social Responsibility page', () => {
       await p.goto(`/?page_id=${wideId}&preview=true`, { waitUntil: 'load' });
       const photoRight = await p.locator('.hiraste-sr-feature__photo').first().evaluate((e) => e.getBoundingClientRect().right);
       expect(photoRight).toBeLessThanOrEqual(1441);
+      // The long word wraps inside its own column instead of running into the photo or off the page.
+      expect(await p.locator('.hiraste-sr-feature__text').first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     } finally {
       for (const id of made) {
         await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
