@@ -565,6 +565,78 @@ test.describe.serial('Social Responsibility page', () => {
     await p.screenshot({ path: path.join(SHOTS, 'desktop-1440.png'), fullPage: true });
   });
 
+  test('older pages are brought up to date, a long title keeps clear of the next section, and spacing tricks stay on layout pages', async () => {
+    test.setTimeout(240_000);
+    const p = admin.page;
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const made = [];
+    const make = async (title, content) => {
+      const res = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title, status: 'draft', content } });
+      const id = (await res.json()).id;
+      made.push(id);
+      return id;
+    };
+    const block = (name) => blocksContent.match(new RegExp(`<!-- wp:hiraste/section-${name} [^]*?/-->`))[0];
+    const stray = () => p.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent = '.content-area::before { content: ""; display: block; width: 2px; height: 115px; }';
+      document.head.appendChild(style);
+      const area = document.createElement('div');
+      area.className = 'content-area';
+      area.id = 'stray-area';
+      document.body.insertAdjacentElement('afterbegin', area);
+      return getComputedStyle(area, '::before').display;
+    });
+    try {
+      // A page saved before these design changes: no hero crop, no "line" setting, the closing line still a plain paragraph.
+      const old = blocksContent
+        .replace(/,?"imagePosition":"50% 7%"/, '')
+        .replace(/,?"line":false/, '')
+        .replace(/\],"lead":"(Because[^"]*)"/, ',"$1"]');
+      expect(old).not.toBe(blocksContent);
+      expect(old).not.toContain('imagePosition');
+      const oldId = await make('Older layout', old);
+      await p.goto(`/?page_id=${oldId}&preview=true`, { waitUntil: 'load' });
+      expect(await p.locator('.hiraste-sr-hero__image').evaluate((e) => getComputedStyle(e).objectPosition)).toBe('50% 7%');
+      await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(0);
+      await expect(p.locator('.hiraste-sr__lead').last()).toContainText('Because we believe the best stays');
+      // Edited words are left alone: a changed closing line stays a plain paragraph.
+      const edited = old.replace('leave you with wonderful memories', 'leave you with lovely memories');
+      const editedId = await make('Edited closing', edited);
+      await p.goto(`/?page_id=${editedId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('.hiraste-sr__lead').filter({ hasText: 'lovely memories' })).toHaveCount(0);
+      await expect(p.getByText('lovely memories')).toHaveCount(1);
+
+      // A hero title that wraps to two lines: the first orange line starts below the title, not over it.
+      const longTitle = blocksContent.replace('"title":"Social Responsibility"', '"title":"Social Responsibility and the way we think about every stay we share with you"');
+      expect(longTitle).not.toBe(blocksContent);
+      const longId = await make('Long title', longTitle);
+      await p.goto(`/?page_id=${longId}&preview=true`, { waitUntil: 'load' });
+      const gap = await p.evaluate(() => document.querySelector('.hiraste-sr__line').getBoundingClientRect().top - document.querySelector('.hiraste-sr-hero__title').getBoundingClientRect().bottom);
+      expect(gap).toBeGreaterThanOrEqual(-1);
+
+      // A hero followed by an ordinary paragraph is not pulled over it; the stray line stays on a page of one section.
+      const plainId = await make('Hero then paragraph', `${block('hero')}\n\n<!-- wp:paragraph --><p>Hello there</p><!-- /wp:paragraph -->`);
+      await p.goto(`/?page_id=${plainId}&preview=true`, { waitUntil: 'load' });
+      expect(await p.locator('.hiraste-sr-hero').evaluate((e) => getComputedStyle(e).marginBottom)).toBe('0px');
+      const cardsId = await make('Only cards', block('cards'));
+      await p.goto(`/?page_id=${cardsId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+      expect(await stray()).toBe('block');
+
+      // A long unbroken word in a photo-right row does not push the photo off the screen.
+      const wide = blocksContent.replace('Behind every great stay', 'https://example.com/' + 'a'.repeat(300) + ' Behind every great stay').replace('"photoSide":"left"', '"photoSide":"right"');
+      const wideId = await make('Long word', wide);
+      await p.goto(`/?page_id=${wideId}&preview=true`, { waitUntil: 'load' });
+      const photoRight = await p.locator('.hiraste-sr-feature__photo').first().evaluate((e) => e.getBoundingClientRect().right);
+      expect(photoRight).toBeLessThanOrEqual(1441);
+    } finally {
+      for (const id of made) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
+    }
+  });
+
   for (const [name, width] of [['tablet', 768], ['mobile', 375]]) {
     test(`stacks to one column with no sideways scrolling on ${name} ${width}`, async () => {
       const p = admin.page;

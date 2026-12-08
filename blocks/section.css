@@ -119,11 +119,6 @@ body.hiraste-hero-some-screens .content-area::before {
 	display: none !important;
 }
 
-body:has(.hiraste-sr) .content-area::before {
-	content: none !important;
-	display: none !important;
-}
-
 /* Sentence case, as typed. UiCore's global h2 rule makes every h2 capitals, so this is written to win over it. */
 .hiraste-sr h2.hiraste-sr__heading {
 	text-transform: none !important;
@@ -157,7 +152,8 @@ body:has(.hiraste-sr) .content-area::before {
 	justify-content: center;
 	min-height: var(--hero-height);
 	padding-top: var(--hero-title-top);
-	margin-bottom: calc(var(--line-overlap) * -1);
+	/* Room for a title that wraps: the next section's line is drawn over the bottom of the hero, never over the title. */
+	padding-bottom: var(--line-overlap);
 	overflow: hidden;
 	background: var(--color-shade);
 }
@@ -203,13 +199,19 @@ body:has(.hiraste-sr) .content-area::before {
 	margin-bottom: 0;
 }
 
+/* A line that follows the hero or a photo with no line of its own is drawn over its edge; any other block after them
+   keeps its own spacing. */
+.hiraste-sr.hiraste-sr-hero:has(+ .hiraste-sr > .hiraste-sr__line) {
+	margin-bottom: calc(var(--line-overlap) * -1);
+}
+
 /* Intro words that lead into the wide photo have a short gap, no line, before it. */
 .hiraste-sr-intro:has(+ .hiraste-sr-photo) .hiraste-sr-intro__inner {
 	padding-bottom: var(--photo-gap);
 }
 
 /* Wide photo. With no line of its own, the line after it is drawn over its bottom edge. */
-.hiraste-sr.hiraste-sr-photo--bare {
+.hiraste-sr.hiraste-sr-photo--bare:has(+ .hiraste-sr > .hiraste-sr__line) {
 	margin-bottom: calc(var(--line-overlap) * -1);
 }
 
@@ -244,7 +246,7 @@ body:has(.hiraste-sr) .content-area::before {
 
 .hiraste-sr-feature__columns {
 	display: grid;
-	grid-template-columns: 616fr 614fr;
+	grid-template-columns: minmax(0, 616fr) minmax(0, 614fr);
 	gap: var(--column-gap);
 	align-items: center;
 	max-width: 1280px;
@@ -252,7 +254,7 @@ body:has(.hiraste-sr) .content-area::before {
 }
 
 .hiraste-sr-feature--photo-right .hiraste-sr-feature__columns {
-	grid-template-columns: 614fr 616fr;
+	grid-template-columns: minmax(0, 614fr) minmax(0, 616fr);
 }
 
 .hiraste-sr-feature__photo {

@@ -74,6 +74,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
+		add_filter( 'render_block_data', array( $this, 'upgrade_saved_section' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -100,6 +101,53 @@ final class SL_ESF_Blocks {
 				wp_add_inline_style( 'sl-esf-block-section', '@media ' . $screens . '{body.hiraste-hero-some-screens .uicore-page-title,body.hiraste-hero-some-screens #uicore-page-title,body.hiraste-hero-some-screens .uicore-page-title-wrapper,body.hiraste-hero-some-screens .page-header,body.hiraste-hero-some-screens .hiraste-theme-title{display:none !important}}' );
 			}
 		}
+	}
+
+	/**
+	 * The closing line of the Social Responsibility page, which the design now sets in the bold lead style.
+	 */
+	const SR_CLOSING_LINE = "Because we believe the best stays leave you with wonderful memories. And we'd like them to leave something positive behind, too.";
+
+	/**
+	 * Brings a Social Responsibility page saved before the design changes up to date when it is drawn, without
+	 * touching what is saved: WordPress copies the layout into a page when the page is made, so pages made earlier
+	 * would otherwise keep the old hero crop, the line above the wide photo and the plain closing line. Only a
+	 * section that still holds the plugin's own picture (or the exact closing line) and has no setting of its own is
+	 * changed, so edited words and pictures are left alone.
+	 *
+	 * @param mixed $block A parsed block about to be drawn.
+	 * @return mixed
+	 */
+	public function upgrade_saved_section( $block ) {
+		if ( ! is_array( $block ) || ! isset( $block['blockName'] ) ) {
+			return $block;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$name  = (string) $block['blockName'];
+
+		if ( 'hiraste/section-hero' === $name || 'hiraste/section-photo' === $name ) {
+			$url  = self::text_value( $attrs['imageUrl'] ?? '' );
+			$path = self::bundled_picture( $url );
+			if ( '' === $path ) {
+				$path = ltrim( $url, '/' );
+			}
+			if ( 'hiraste/section-hero' === $name && 'social-responsibility/hero.jpg' === $path && ! array_key_exists( 'imagePosition', $attrs ) ) {
+				$block['attrs']['imagePosition'] = '50% 7%';
+			}
+			if ( 'hiraste/section-photo' === $name && 'social-responsibility/wide.jpg' === $path && ! array_key_exists( 'line', $attrs ) ) {
+				$block['attrs']['line'] = false;
+			}
+		} elseif ( 'hiraste/section-intro' === $name && '' === self::text_value( $attrs['lead'] ?? '' ) && '' !== self::text_value( $attrs['signoff'] ?? '' ) ) {
+			$paragraphs = self::text_list( $attrs['paragraphs'] ?? array() );
+			$last       = end( $paragraphs );
+			if ( is_string( $last ) && str_replace( array( "’", '&#8217;', '&rsquo;' ), "'", $last ) === self::SR_CLOSING_LINE ) {
+				array_pop( $paragraphs );
+				$block['attrs']['paragraphs'] = $paragraphs;
+				$block['attrs']['lead']       = $last;
+			}
+		}
+
+		return $block;
 	}
 
 	/**
