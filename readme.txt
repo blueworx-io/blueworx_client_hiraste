@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.3
+Stable tag: 0.15.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.4 =
+* Fix: Social Responsibility and List With Us pages match the design more closely: the stray orange line at the top is hidden, headings and labels have the designed letter spacing, line height and gaps, the orange lines overlap the hero, photos and sand bands as designed, and the bullet lists show round bullets again. Social Responsibility also has its hero photo cropped to the top, no line before the wide photo, wider text columns and a bold closing line.
 
 = 0.15.3 =
 * Fix: when the hero is hidden on some screens, the theme's page title shows on just those screens, so each screen has one main heading.

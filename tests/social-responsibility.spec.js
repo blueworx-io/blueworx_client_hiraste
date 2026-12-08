@@ -88,14 +88,17 @@ test.describe.serial('Social Responsibility page', () => {
     await expect(p.getByText('Our approach is centred on three things: People, Places and Planet.')).toBeVisible();
     await expect(p.getByText('The best places to visit are also the places worth looking after.')).toBeVisible();
     await expect(p.locator('.hiraste-sr-feature__list li')).toHaveCount(9);
-    // One orange line before every section except the hero.
-    await expect(p.locator('.hiraste-sr__line')).toHaveCount(7);
+    // One orange line before every section except the hero and the wide photo (the design has a gap there, no line).
+    await expect(p.locator('.hiraste-sr__line')).toHaveCount(6);
+    await expect(p.locator('.hiraste-sr-photo .hiraste-sr__line')).toHaveCount(0);
     // Every content picture has a description; the two card pictures are decoration, named by their link.
     const imgs = await p.locator('.hiraste-sr img').evaluateAll((list) => list.map((i) => i.getAttribute('alt')));
     expect(imgs).toHaveLength(7);
     imgs.slice(0, 5).forEach((alt) => expect(alt && alt.length).toBeGreaterThan(5));
-    // Looking ahead: four paragraphs, then the sign-off, then the two cards (whole card is the link).
+    // Looking ahead: four paragraphs, the last one in the bold 20px lead style, then the sign-off, then the two cards (whole card is the link).
     await expect(p.locator('.hiraste-sr-intro').last().locator('.hiraste-sr-intro__text p')).toHaveCount(4);
+    await expect(p.locator('.hiraste-sr-intro').last().locator('.hiraste-sr-intro__text p').last()).toHaveClass(/hiraste-sr__lead/);
+    await expect(p.locator('.hiraste-sr-intro').last().locator('.hiraste-sr__lead')).toHaveText(/^Because we believe the best stays leave you with wonderful memories. And we.d like them to leave something positive behind, too.$/);
     await expect(p.locator('.hiraste-sr__signoff')).toHaveText('Emma and the Hirasté Team xx');
     await expect(p.getByRole('link', { name: 'Destinations' })).toHaveAttribute('href', '/destinations/');
     await expect(p.getByRole('link', { name: 'Collections' })).toHaveAttribute('href', '/collections/');
@@ -117,8 +120,17 @@ test.describe.serial('Social Responsibility page', () => {
       const style = document.createElement('style');
       style.textContent = 'body h2:not(.x):not(.y) { text-transform: uppercase; }';
       document.head.appendChild(style);
+      // The site's Additional CSS draws a short orange line at the top of the content area.
+      const stray = document.createElement('style');
+      stray.textContent = '.content-area::before { content: ""; display: block; width: 2px; height: 115px; background: #e49e48; }';
+      document.head.appendChild(stray);
+      const area = document.createElement('div');
+      area.className = 'content-area';
+      area.id = 'stray-area';
+      document.body.insertAdjacentElement('afterbegin', area);
     });
     await expect(p.locator('.uicore-page-title')).toBeHidden();
+    expect(await p.locator('#stray-area').evaluate((e) => getComputedStyle(e, '::before').display)).toBe('none');
     const transforms = await p.locator('.hiraste-sr h2').evaluateAll((list) => list.map((e) => getComputedStyle(e).textTransform));
     expect(transforms.length).toBeGreaterThan(0);
     transforms.forEach((t) => expect(t).toBe('none'));
@@ -466,6 +478,56 @@ test.describe.serial('Social Responsibility page', () => {
     expect(await css('.hiraste-sr__line', 'backgroundColor')).toBe('rgb(231, 163, 73)');
     expect(await css('.hiraste-sr-feature--band .hiraste-sr-feature__band', 'backgroundColor')).toBe('rgb(250, 236, 220)');
 
+    // Letter spacing, line height and list style from the design.
+    expect(await css('.hiraste-sr-hero__title', 'letterSpacing')).toBe('-2.88px');
+    expect(await css('.hiraste-sr__heading', 'letterSpacing')).toBe('-1.44px');
+    expect(await css('.hiraste-sr__eyebrow', 'lineHeight')).toBe('67.2px');
+    expect(await css('.hiraste-sr-intro__text p', 'marginBottom')).toBe('25.6px');
+    expect(await css('.hiraste-sr-feature__list', 'listStyleType')).toBe('disc');
+    expect(await css('.hiraste-sr-feature__list', 'paddingLeft')).toBe('24px');
+    expect(await css('.hiraste-sr-feature__list li', 'marginBottom')).toBe('0px');
+    expect(await css('.hiraste-sr-feature__list li', 'display')).toBe('list-item');
+    expect(await p.locator('.hiraste-sr-feature__list').first().evaluate((el) => getComputedStyle(el.querySelector('li'), '::marker').color)).toBe('rgb(37, 90, 107)');
+    expect(await css('.hiraste-sr__signoff', 'lineHeight')).toBe('72px');
+    expect(await css('.hiraste-sr-hero__image', 'objectPosition')).toBe('50% 7%');
+    const bounds = await p.evaluate(() => {
+      const top = document.querySelector('.hiraste-sr-hero').getBoundingClientRect().top + window.scrollY;
+      const y = (e) => { const r = e.getBoundingClientRect(); return [r.top + window.scrollY - top, r.bottom + window.scrollY - top]; };
+      const all = (s) => [...document.querySelectorAll(s)].map(y);
+      const last = [...document.querySelectorAll('.hiraste-sr')].pop();
+      return { title: y(document.querySelector('.hiraste-sr-hero__title')), lines: all('.hiraste-sr__line'), eyebrows: all('.hiraste-sr__eyebrow'), headings: all('.hiraste-sr h2'), intro: all('.hiraste-sr-intro__text'), photo: y(document.querySelector('.hiraste-sr-photo__image')), bands: all('.hiraste-sr-feature--band .hiraste-sr-feature__band, .hiraste-sr-cards__band'), rows: all('.hiraste-sr-feature__columns'), signoff: y(document.querySelector('.hiraste-sr__signoff')), cards: all('.hiraste-sr-cards__photo'), labels: all('.hiraste-sr-cards__label'), end: y(last)[1] };
+    });
+    // The title's text box starts 269px down the hero.
+    expect(Math.abs(bounds.title[0] - 269)).toBeLessThan(1.5);
+    // Spacing that does not depend on how the words wrap is exact.
+    expect(Math.round(bounds.headings[0][0] - bounds.eyebrows[0][1])).toBe(24);
+    expect(Math.round(bounds.intro[0][0] - bounds.headings[0][1])).toBe(24);
+    for (let i = 1; i < 4; i++) {
+      expect(Math.round(bounds.rows[i - 1][0] - bounds.headings[i][1])).toBe(66);
+    }
+    expect(Math.round(bounds.signoff[0] - bounds.intro[1][1])).toBe(40);
+    // The orange lines overlap what they sit between: 73px over the hero, 73px over the wide photo's bottom.
+    expect(Math.round(bounds.lines[0][0])).toBe(372);
+    expect(Math.round(bounds.lines[0][0] - 445 + 73)).toBe(0);
+    expect(Math.round(bounds.photo[1] - bounds.lines[1][0])).toBe(73);
+    // Intro words to the wide photo: a 52px gap and no line.
+    expect(Math.round(bounds.photo[0] - bounds.intro[0][1])).toBe(52);
+    // Gap from a line's end to the next label: 41 to 51px (the band's lines add the band's own edge).
+    expect(Math.round(bounds.eyebrows[0][0] - bounds.lines[0][1])).toBeGreaterThanOrEqual(41);
+    expect(Math.round(bounds.eyebrows[0][0] - bounds.lines[0][1])).toBeLessThanOrEqual(51);
+    // The Places band starts 76px down the line above and ends 80px into the line below (about 876px tall).
+    expect(Math.round(bounds.bands[0][0] - bounds.lines[2][0])).toBe(76);
+    expect(Math.round(bounds.lines[3][0] + 80 - bounds.bands[0][1])).toBe(0);
+    expect(Math.abs(bounds.bands[0][1] - bounds.bands[0][0] - 876)).toBeLessThan(12);
+    expect(Math.abs(bounds.bands[0][0] - 2450)).toBeLessThan(12);
+    // Destinations and Collections: the band starts 74px down its line, the cards are 151px below the band's top,
+    // and the footer is 105px under the labels.
+    expect(Math.round(bounds.bands[1][0] - bounds.lines[5][0])).toBe(74);
+    expect(Math.round(bounds.cards[0][0] - bounds.bands[1][0])).toBe(151);
+    expect(Math.round(bounds.end - bounds.labels[0][1])).toBe(105);
+    // The whole page, hero top to footer: about 5674px.
+    expect(Math.abs(bounds.end - 5674)).toBeLessThan(30);
+
     expect(await css('.hiraste-sr__signoff', 'fontSize')).toBe('60px');
     expect(await css('.hiraste-sr__signoff', 'letterSpacing')).toBe('-2.4px');
     expect(await css('.hiraste-sr__signoff', 'color')).toBe('rgb(37, 90, 107)');
@@ -473,7 +535,6 @@ test.describe.serial('Social Responsibility page', () => {
     expect(await css('.hiraste-sr-cards__label', 'letterSpacing')).toBe('-1.28px');
     expect(await css('.hiraste-sr-cards__label', 'color')).toBe('rgb(228, 158, 72)');
     expect(await css('.hiraste-sr-cards__band', 'backgroundColor')).toBe('rgb(250, 236, 220)');
-    expect(Math.round((await p.locator('.hiraste-sr-cards__band').boundingBox()).height)).toBeGreaterThanOrEqual(720);
     const cardBoxes = await p.locator('.hiraste-sr-cards__card').evaluateAll((list) => list.map((a) => { const r = a.getBoundingClientRect(); const ph = a.querySelector('.hiraste-sr-cards__photo').getBoundingClientRect(); const lb = a.querySelector('.hiraste-sr-cards__label').getBoundingClientRect(); return { x: r.x, w: r.width, photoH: ph.height, gapToLabel: lb.top - ph.bottom }; }));
     expect(cardBoxes.map((b) => Math.round(b.w))).toEqual([620, 620]);
     expect(cardBoxes.map((b) => Math.round(b.photoH))).toEqual([322, 322]);
@@ -491,6 +552,7 @@ test.describe.serial('Social Responsibility page', () => {
       const photo = await features.nth(i).locator('.hiraste-sr-feature__photo').boundingBox();
       const text = await features.nth(i).locator('.hiraste-sr-feature__text').boundingBox();
       expect(Math.round(photo.width)).toBe(616);
+      expect(Math.round(text.width)).toBe(614);
       expect(Math.round(photo.height)).toBe(sizes[i][0]);
       if (sizes[i][1] === 'left') {
         expect(photo.x).toBeLessThan(text.x);
@@ -577,9 +639,13 @@ test.describe.serial('Social Responsibility page', () => {
         .replace('Good stays do good things.', 'Good stays do kind things.')
         .replace(/"photoHeight":442/, '"photoHeight":900')
         .replace(/"band":true/, '"band":false')
+        .replace(/"line":false/, '"line":true')
+        .replace(/"imagePosition":"50% 7%"/, '"imagePosition":"0% 0%"')
         .replace(/"photoSide":"right"/, '"photoSide":"left"');
       expect(layoutTry).toContain('"photoHeight":900');
       expect(layoutTry).toContain('"band":false');
+      expect(layoutTry).toContain('"line":true');
+      expect(layoutTry).toContain('"imagePosition":"0% 0%"');
       const layoutSave = await client.context.request.post(url, { headers: client.headers, data: { content: layoutTry } });
       expect(layoutSave.ok()).toBeTruthy();
       const afterLayout = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
@@ -587,6 +653,9 @@ test.describe.serial('Social Responsibility page', () => {
       expect(afterLayout).toContain('"photoHeight":442');
       expect(afterLayout).not.toContain('"photoHeight":900');
       expect(afterLayout).toContain('"band":true');
+      // The hero's crop and the missing line above the wide photo are layout too.
+      expect(afterLayout).toContain('"line":false');
+      expect(afterLayout).toContain('"imagePosition":"50% 7%"');
       expect(afterLayout).toContain('"photoSide":"right"');
       // Hiding a section (all screens, or only phones) is layout too: a save that hides one is put back.
       // A note an editor adds is linked to its section in the same metadata, and keeps its link.

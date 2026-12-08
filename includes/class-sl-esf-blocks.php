@@ -294,9 +294,9 @@ final class SL_ESF_Blocks {
 	 * @var array<string, string[]>
 	 */
 	const LAYOUT_SETTINGS = array(
-		'hiraste/section-hero'    => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-hero'    => array( 'align', 'className', 'anchor', 'imagePosition' ),
 		'hiraste/section-intro'   => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-photo'   => array( 'align', 'className', 'anchor', 'line' ),
 		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
 		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
 		'hiraste/section-criteria' => array( 'align', 'className', 'anchor' ),

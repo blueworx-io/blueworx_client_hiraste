@@ -27,6 +27,12 @@ body:has(.hiraste-sr) {
 	line-height: 1.6;
 }
 
+/* A theme's own gap between blocks (WordPress adds one above every block after the first) would push the sections apart;
+   the spacing between sections is set here, so it is written over. */
+.hiraste-sr.hiraste-sr {
+	margin-top: 0;
+}
+
 /* In the block editor a preview fills the editing canvas: 100vw there would be the whole browser window. */
 .editor-styles-wrapper .hiraste-sr {
 	width: 100%;
@@ -40,15 +46,19 @@ body:has(.hiraste-sr) {
 	box-sizing: border-box;
 }
 
+/* A section's words start a little below the orange line above it and end a little above the next one. */
 .hiraste-sr__inner {
 	width: 100%;
 	max-width: var(--shell);
 	margin-inline: auto;
-	padding: var(--space-6) var(--gutter) 0;
+	padding: var(--line-gap) var(--gutter) var(--section-gap);
 }
 
-/* The orange line that sits between one section and the next. */
+/* The orange line that sits between one section and the next. It is drawn over the edges of what it sits between
+   (the hero and the wide photo above it, a sand band below it), so it is above them. */
 .hiraste-sr__line {
+	position: relative;
+	z-index: 3;
 	display: block;
 	width: var(--line-width);
 	height: var(--line-height);
@@ -56,8 +66,9 @@ body:has(.hiraste-sr) {
 	background: var(--color-line);
 }
 
+/* A blank line between paragraphs, in the size of the words. */
 .hiraste-sr p {
-	margin: 0 0 var(--space-2);
+	margin: 0 0 1.6em;
 }
 
 .hiraste-sr a {
@@ -73,12 +84,12 @@ body:has(.hiraste-sr) {
 /* The orange label above a heading. Its margin has to beat the paragraph rule above, or the label sits off-centre. */
 .hiraste-sr .hiraste-sr__eyebrow {
 	max-width: var(--measure-wide);
-	margin: 0 auto var(--space-2);
+	margin: 0 auto var(--space-3);
 	color: var(--color-heading);
 	font-family: var(--font-body);
 	font-size: var(--text-eyebrow);
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 1.4;
 	letter-spacing: var(--letter-spacing-eyebrow);
 	text-align: center;
 	text-transform: uppercase;
@@ -100,6 +111,19 @@ body.hiraste-layout-page .page-header {
 	display: none;
 }
 
+/* The site's own Additional CSS draws a short orange line at the top of the content (UiCore's .content-area), which
+   would run through the search bar above the hero. It is hidden on a page built from these sections only. */
+body.hiraste-layout-page .content-area::before,
+body.hiraste-hero-some-screens .content-area::before {
+	content: none !important;
+	display: none !important;
+}
+
+body:has(.hiraste-sr) .content-area::before {
+	content: none !important;
+	display: none !important;
+}
+
 /* Sentence case, as typed. UiCore's global h2 rule makes every h2 capitals, so this is written to win over it. */
 .hiraste-sr h2.hiraste-sr__heading {
 	text-transform: none !important;
@@ -107,12 +131,13 @@ body.hiraste-layout-page .page-header {
 
 .hiraste-sr__heading {
 	max-width: var(--measure-wide);
-	margin: 0 auto var(--space-5);
+	margin: 0 auto var(--space-3);
 	color: var(--color-text);
 	font-family: var(--font-heading);
 	font-size: var(--text-subheading);
 	font-weight: 400;
 	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-title);
 	text-align: center;
 }
 
@@ -126,11 +151,13 @@ body.hiraste-layout-page .page-header {
 }
 
 /* Hero: a photo with a 40% shade and the page title over it. */
-.hiraste-sr-hero {
+.hiraste-sr.hiraste-sr-hero {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: center;
 	min-height: var(--hero-height);
+	padding-top: var(--hero-title-top);
+	margin-bottom: calc(var(--line-overlap) * -1);
 	overflow: hidden;
 	background: var(--color-shade);
 }
@@ -153,24 +180,39 @@ body.hiraste-layout-page .page-header {
 	position: relative;
 	max-width: var(--measure-wide);
 	margin: 0;
-	padding: var(--space-5) var(--gutter);
+	padding: 0 var(--gutter);
 	color: var(--color-on-image);
 	font-family: var(--font-heading);
 	font-size: var(--text-hero);
 	font-weight: 400;
 	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-title);
 	text-align: center;
 	overflow-wrap: anywhere;
 }
 
-/* Intro: centred words. */
+/* Intro: centred words. The last paragraph has no blank line under it. */
 .hiraste-sr-intro__text {
 	max-width: var(--measure);
 	margin-inline: auto;
 	text-align: center;
 }
 
-/* Wide photo. */
+.hiraste-sr .hiraste-sr-intro__text > :last-child,
+.hiraste-sr .hiraste-sr-feature__text > :last-child {
+	margin-bottom: 0;
+}
+
+/* Intro words that lead into the wide photo have a short gap, no line, before it. */
+.hiraste-sr-intro:has(+ .hiraste-sr-photo) .hiraste-sr-intro__inner {
+	padding-bottom: var(--photo-gap);
+}
+
+/* Wide photo. With no line of its own, the line after it is drawn over its bottom edge. */
+.hiraste-sr.hiraste-sr-photo--bare {
+	margin-bottom: calc(var(--line-overlap) * -1);
+}
+
 .hiraste-sr-photo__image {
 	display: block;
 	width: 100%;
@@ -181,19 +223,36 @@ body.hiraste-layout-page .page-header {
 	object-fit: cover;
 }
 
-/* Photo beside words. The sand band sits behind the whole section, below its line. */
+/* Photo beside words. The sand band starts partway down the line above it and ends partway into the line below it,
+   so it is drawn above the next section's plain background (and below the lines). */
 .hiraste-sr-feature--band .hiraste-sr-feature__band {
-	margin-top: 0;
+	position: relative;
+	z-index: 1;
+	margin-top: calc(var(--line-height) * -1 + var(--band-overlap-top));
+	margin-bottom: calc(var(--band-overlap-bottom) * -1);
 	background: var(--color-surface);
+}
+
+.hiraste-sr-feature--band .hiraste-sr__inner {
+	padding-top: calc(var(--line-height) - var(--band-overlap-top) + var(--line-gap));
+	padding-bottom: calc(var(--band-overlap-bottom) + var(--section-gap));
+}
+
+.hiraste-sr-feature .hiraste-sr__heading {
+	margin-bottom: var(--row-gap);
 }
 
 .hiraste-sr-feature__columns {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: 616fr 614fr;
 	gap: var(--column-gap);
 	align-items: center;
 	max-width: 1280px;
 	margin-inline: auto;
+}
+
+.hiraste-sr-feature--photo-right .hiraste-sr-feature__columns {
+	grid-template-columns: 614fr 616fr;
 }
 
 .hiraste-sr-feature__photo {
@@ -207,55 +266,66 @@ body.hiraste-layout-page .page-header {
 	object-fit: cover;
 }
 
-.hiraste-sr-feature__list {
-	margin: 0 0 var(--space-2);
-	padding-left: var(--space-3);
+/* Round discs in the text colour, indented, one item under the next. The theme's list reset is written over. */
+.hiraste-sr .hiraste-sr-feature__list {
+	margin: 0 0 1.6em;
+	padding: 0 0 0 var(--space-3);
+	list-style: disc outside;
 }
 
-.hiraste-sr-feature__list li {
-	margin-bottom: var(--space-1);
+.hiraste-sr .hiraste-sr-feature__list li {
+	display: list-item;
+	margin: 0;
+	padding: 0;
+	list-style: disc outside;
 }
 
-/* The last section's words end the page; every section but the hero ends with the same space. */
-.hiraste-sr-intro__inner,
-.hiraste-sr-photo .hiraste-sr__inner,
-.hiraste-sr-feature .hiraste-sr__inner {
-	padding-bottom: var(--space-6);
+.hiraste-sr .hiraste-sr-feature__list li::marker {
+	color: var(--color-text);
 }
 
+/* The photo section has its photo and nothing under it. With no line above it, the photo starts at its own top edge. */
 .hiraste-sr-photo .hiraste-sr__inner {
 	padding-bottom: 0;
 }
 
+.hiraste-sr-photo--bare .hiraste-sr__inner {
+	padding-top: 0;
+}
+
 /* One column on a tablet or phone, photo first as it is on the page. */
 @media (width <= 899px) {
-	.hiraste-sr-feature__columns {
+	.hiraste-sr-feature__columns,
+	.hiraste-sr-feature--photo-right .hiraste-sr-feature__columns {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
 /* Sign-off under the closing words. */
 .hiraste-sr .hiraste-sr__signoff {
-	margin: var(--space-3) 0 0;
+	margin: var(--signoff-gap) 0 0;
 	color: var(--color-text);
 	font-family: var(--font-script);
 	font-size: var(--text-signoff);
 	font-weight: 400;
-	line-height: 1;
+	line-height: 1.2;
 	letter-spacing: var(--letter-spacing-signoff);
 	text-align: center;
 }
 
 /* Two photo cards on the sand band. The whole card is the link. */
+/* The sand band starts partway down the line above it and runs to the footer. */
 .hiraste-sr-cards__band {
-	display: flex;
-	align-items: center;
-	min-height: var(--cards-band-height);
+	position: relative;
+	z-index: 1;
+	margin-top: calc(var(--line-height) * -1 + var(--cards-overlap-top));
+	padding-top: var(--cards-band-top);
 	background: var(--color-surface);
 }
 
 .hiraste-sr-cards__band .hiraste-sr__inner {
-	padding-bottom: var(--space-6);
+	padding-top: 0;
+	padding-bottom: var(--cards-band-bottom);
 }
 
 .hiraste-sr-cards__list {
@@ -311,10 +381,6 @@ body.hiraste-layout-page .page-header {
 
 /* Cards stack on a phone. */
 @media (width <= 599px) {
-	.hiraste-sr-cards__band {
-		min-height: 0;
-	}
-
 	.hiraste-sr-cards__list {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -357,6 +423,7 @@ body.hiraste-layout-page .page-header {
 	font-size: var(--text-point-title);
 	font-weight: 400;
 	line-height: 1.25;
+	letter-spacing: var(--letter-spacing-point);
 	text-align: center;
 }
 
@@ -366,9 +433,9 @@ body.hiraste-layout-page .page-header {
 	text-align: center;
 }
 
-.hiraste-sr-criteria__inner,
-.hiraste-sr-form__inner {
-	padding-bottom: var(--space-6);
+/* The points follow their heading by a full 48px, as the design for this page has them. */
+.hiraste-sr-criteria__inner .hiraste-sr__heading {
+	margin-bottom: var(--space-5);
 }
 
 /* The form box: sand, with a thin teal edge. */
@@ -384,6 +451,7 @@ body.hiraste-layout-page .page-header {
 .hiraste-sr .hiraste-sr-form__heading {
 	margin-bottom: var(--space-2);
 	font-size: var(--text-form-heading);
+	letter-spacing: var(--letter-spacing-title);
 }
 
 .hiraste-sr .hiraste-sr-form__intro {
