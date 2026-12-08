@@ -789,6 +789,15 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
+	 * Whether this WordPress hides blocks an editor has marked hidden (6.9 and newer).
+	 *
+	 * @return bool
+	 */
+	private static function core_hides_blocks(): bool {
+		return version_compare( preg_replace( '/-.*$/', '', (string) get_bloginfo( 'version' ) ), '6.9', '>=' );
+	}
+
+	/**
 	 * Whether any of these blocks, at any depth, is a hero with a title.
 	 *
 	 * @param array $blocks Parsed blocks.
@@ -797,7 +806,9 @@ final class SL_ESF_Blocks {
 	private static function blocks_show_hero_title( array $blocks ): bool {
 		foreach ( $blocks as $block ) {
 			// A block hidden in the editor (WordPress 6.9+) stays in the content but is not drawn, nor is anything inside it.
-			if ( false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ) {
+			// One hidden on only some screen sizes is not on every screen either, so it does not count as the heading.
+			// Older WordPress ignores the setting and draws the block, so there it still counts.
+			if ( isset( $block['attrs']['metadata']['blockVisibility'] ) && true !== $block['attrs']['metadata']['blockVisibility'] && self::core_hides_blocks() ) {
 				continue;
 			}
 			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {

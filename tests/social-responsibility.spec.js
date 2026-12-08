@@ -139,16 +139,21 @@ test.describe.serial('Social Responsibility page', () => {
 
   test('a hero hidden in the editor keeps the theme page title, since the hero heading is not on the page', async () => {
     // WordPress 6.9+ lets an editor hide a block: it stays in the saved content but is not drawn.
-    const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', '<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":false},');
-    expect(hidden).not.toBe(blocksContent);
-    const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
-    const id = (await made.json()).id;
-    try {
-      await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
-      await expect(admin.page.locator('.hiraste-sr-hero')).toHaveCount(0);
-      await expect(admin.page.locator('body')).not.toHaveClass(/hiraste-layout-page/);
-    } finally {
-      await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+    // Hidden everywhere, or on phones only: either way the hero heading is not on every screen.
+    for (const visibility of ['false', '{"viewport":{"mobile":false}}']) {
+      const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
+      expect(hidden).not.toBe(blocksContent);
+      const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
+      const id = (await made.json()).id;
+      try {
+        await admin.page.setViewportSize({ width: 1440, height: 900 });
+        await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+        // The draft really opened (a 404 would pass the checks below), and its own title is on show.
+        await expect(admin.page.getByRole('heading', { level: 1, name: 'Hidden hero' })).toBeVisible();
+        await expect(admin.page.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+      } finally {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+      }
     }
   });
 
