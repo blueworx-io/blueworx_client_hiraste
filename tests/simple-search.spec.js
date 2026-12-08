@@ -1,4 +1,5 @@
-// The site-wide simple search box, and the shuffled results order.
+// The site-wide simple search box (a round button on every page that opens it in a popup), and the
+// shuffled results order.
 //
 // The test site has no Elementor and no Hiraste properties, so each run adds a small set-up plugin of its own
 // (a "property" post type, a "destinations" taxonomy, twelve properties) and takes it away again. The set-up
@@ -8,6 +9,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PHP_ERROR = /(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/;
+const ADMIN_USER = process.env.WP_ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'admin';
 const MU_DIR = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
 const MU_FILE = path.join(MU_DIR, 'sl-esf-test-set-up.php');
 
@@ -60,6 +63,19 @@ add_action( 'template_redirect', function () {
 		header( 'Content-Type: text/plain' );
 		$p = get_page_by_path( 'results-page' );
 		echo $p ? (int) $p->ID : 0;
+		exit;
+	}
+}, 0 );
+// The filter still has the last word over the Simple Search setting, either way.
+if ( isset( $_GET['sl_esf_search_filter'] ) ) {
+	add_filter( 'sl_esf_show_site_search', 'on' === $_GET['sl_esf_search_filter'] ? '__return_true' : '__return_false' );
+}
+// Puts the Simple Search settings back to how a new site has them (nothing saved).
+add_action( 'template_redirect', function () {
+	if ( isset( $_GET['sl_esf_search_reset'] ) ) {
+		delete_option( 'sl_esf_site_search' );
+		header( 'Content-Type: text/plain' );
+		echo 'reset';
 		exit;
 	}
 }, 0 );
@@ -126,28 +142,135 @@ async function listed(request, url) {
   return { titles: [...new Set(titles)], body, headers: response.headers() };
 }
 
+async function signIn(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('/wp-login.php', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  await page.fill('#user_login', ADMIN_USER);
+  await page.fill('#user_pass', ADMIN_PASS);
+  await page.click('#wp-submit');
+  await page.waitForURL(/wp-admin/, { waitUntil: 'commit', timeout: 60_000 });
+  return { context, page };
+}
+
+// Saves the Simple Search settings through the real settings screen, as an administrator would.
+async function saveSettings(admin, { enabled, position, offset }) {
+  await admin.goto('/wp-admin/options-general.php?page=sl-esf-active-enhancements');
+  const box = admin.locator('#sl-esf-site-search-enabled');
+  if (enabled) await box.check();
+  else await box.uncheck();
+  if (position) await admin.selectOption('#sl-esf-site-search-position', position);
+  if (offset !== undefined) await admin.fill('#sl-esf-site-search-offset', String(offset));
+  await Promise.all([admin.waitForURL(/settings-updated=true/), admin.click('#sl-esf-site-search-settings [type="submit"]')]);
+}
+
+// Opens the popup from the round button and waits for the box inside it.
+async function openPopup(page) {
+  await page.locator('.sl-esf-search-fab').click();
+  await expect(page.locator('#sl-esf-search-pop')).toBeVisible();
+  await expect(page.locator('#sl-esf-search-pop .sl-esf-site-search__input')).toBeFocused();
+}
+
 test.describe.serial('Simple search and shuffled order', () => {
   test.beforeAll(async ({ request }) => {
     fs.mkdirSync(MU_DIR, { recursive: true });
     fs.writeFileSync(MU_FILE, SET_UP);
     // The first request makes the properties.
     await request.get('/', { timeout: 60_000 });
+    await request.get('/?sl_esf_search_reset=1');
   });
 
-  test.afterAll(() => {
+  test.afterAll(async ({ request }) => {
+    await request.get('/?sl_esf_search_reset=1');
     fs.rmSync(MU_FILE, { force: true });
   });
 
   for (const url of ['/', '/?s=anything', '/hello-world/', '/sample-page/', '/no-such-page-here/']) {
-    test(`${url} shows one simple search box`, async ({ request }) => {
+    test(`${url} has one search button and one simple search box, in the popup and not along the top`, async ({ request }) => {
       const response = await request.get(url);
       const body = await response.text();
       expect(body).not.toMatch(PHP_ERROR);
-      expect(body.match(/data-sl-esf-site-search/g) || []).toHaveLength(1);
+      expect(body.match(/data-sl-esf-site-search[\s>]/g) || []).toHaveLength(1);
+      expect(body.match(/data-sl-esf-search-open/g) || []).toHaveLength(1);
       expect(body).toMatch(/<input type="hidden" name="post_type" value="property"/);
       expect(body).toMatch(/<input type="search" id="sl-esf-site-search-1"[^>]*name="s"/);
+      // The box is inside the popup, at the foot of the page, not printed straight after <body>.
+      const dialog = body.indexOf('<dialog id="sl-esf-search-pop"');
+      expect(dialog).toBeGreaterThan(0);
+      expect(body.indexOf('data-sl-esf-site-search')).toBeGreaterThan(dialog);
+      expect(body.indexOf('data-sl-esf-site-search')).toBeLessThan(body.indexOf('</dialog>', dialog));
     });
   }
+
+  test('the round button opens a centred popup that closes with Escape, the close button and a click outside', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/hello-world/');
+    const fab = page.locator('.sl-esf-search-fab');
+    const dialog = page.locator('#sl-esf-search-pop');
+    await expect(fab).toBeVisible();
+    await expect(dialog).toBeHidden();
+    // No bar along the top of the page: the only search box on show is none until the button is pressed.
+    await expect(page.locator('.sl-esf-site-search__input')).toBeHidden();
+
+    // Bottom right by default, 24px in from the edges.
+    const spot = await fab.boundingBox();
+    expect(Math.round(1280 - (spot.x + spot.width))).toBe(24);
+    expect(Math.round(800 - (spot.y + spot.height))).toBe(24);
+    expect(Math.round(spot.width)).toBe(56);
+    expect(Math.round(spot.height)).toBe(56);
+    await expect(fab).toHaveAttribute('aria-haspopup', 'dialog');
+
+    await openPopup(page);
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(fab).toHaveAttribute('aria-expanded', 'true');
+    expect(await dialog.evaluate((d) => d.matches(':modal'))).toBe(true);
+    // Centred on the page.
+    const box = await dialog.boundingBox();
+    expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box.y + box.height / 2 - 400)).toBeLessThanOrEqual(2);
+    // The page behind does not scroll while it is open.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(fab).toBeFocused();
+    await expect(fab).toHaveAttribute('aria-expanded', 'false');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+
+    await openPopup(page);
+    await page.locator('.sl-esf-search-pop__close').click();
+    await expect(dialog).toBeHidden();
+    await expect(fab).toBeFocused();
+
+    await openPopup(page);
+    // A click inside the popup leaves it open; a click on the dimmed page around it closes it.
+    await page.locator('.sl-esf-search-pop__title').click();
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(10, 10);
+    await expect(dialog).toBeHidden();
+    await expect(fab).toBeFocused();
+  });
+
+  test('on a phone the button and popup fit the screen with no sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/hello-world/');
+    const fab = page.locator('.sl-esf-search-fab');
+    await expect(fab).toBeVisible();
+    const noSideways = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    expect(await noSideways()).toBe(true);
+
+    await openPopup(page);
+    const dialog = await page.locator('#sl-esf-search-pop').boundingBox();
+    expect(dialog.x).toBeGreaterThanOrEqual(0);
+    expect(dialog.x + dialog.width).toBeLessThanOrEqual(390);
+    const button = await page.locator('#sl-esf-search-pop .sl-esf-site-search__button').boundingBox();
+    expect(button.x + button.width).toBeLessThanOrEqual(dialog.x + dialog.width);
+    const input = await page.locator('#sl-esf-search-pop .sl-esf-site-search__input').boundingBox();
+    expect(input.width).toBeGreaterThan(150);
+    expect(await noSideways()).toBe(true);
+    // 16px text, so a phone does not zoom in when the box is tapped.
+    expect(await page.locator('#sl-esf-search-pop .sl-esf-site-search__input').evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+  });
 
   test('the box asks the same question as the Where box in Advanced Search', async ({ request }) => {
     for (const words of ['Fixture Cottage 3', 'Testshire', 'Cottage']) {
@@ -162,14 +285,93 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(await resultTitles(request, 'post_type=property&s=Fixture+Cottage+3&shuffle=1')).toEqual(['Fixture Cottage 3']);
   });
 
-  test('typing words and pressing Search goes to the property results with a fresh order', async ({ page }) => {
+  test('typing words in the popup and pressing Search goes to the property results with a fresh order', async ({ page, request }) => {
     await page.goto('/hello-world/');
-    await page.fill('.sl-esf-site-search__input', 'Testshire');
-    await Promise.all([page.waitForURL(/[?&]s=Testshire/), page.click('.sl-esf-site-search__button')]);
+    await openPopup(page);
+    await page.keyboard.type('Testshire');
+    await Promise.all([page.waitForURL(/[?&]s=Testshire/), page.click('#sl-esf-search-pop .sl-esf-site-search__button')]);
     const url = new URL(page.url());
     expect(url.searchParams.get('post_type')).toBe('property');
     expect(Number(url.searchParams.get('shuffle'))).toBeGreaterThan(0);
     await expect(page.locator('.sl-esf-site-search__input')).toHaveValue('Testshire');
+    // The same properties the Where box in Advanced Search finds for the same words.
+    const shown = [...new Set((await page.content()).match(/Fixture Cottage \d+/g) || [])].sort();
+    expect(shown).toHaveLength(5);
+    expect(shown).toEqual(await resultTitles(request, `post_type=property&s=Testshire&guests=&units=&unit_boxes=&submit=&shuffle=${url.searchParams.get('shuffle')}`));
+    // Enter in the box sends it too.
+    await page.goto('/sample-page/');
+    await openPopup(page);
+    await page.keyboard.type('Fixture Cottage 3');
+    await Promise.all([page.waitForURL(/[?&]s=Fixture/), page.keyboard.press('Enter')]);
+    expect([...new Set((await page.content()).match(/Fixture Cottage \d+/g) || [])]).toEqual(['Fixture Cottage 3']);
+  });
+
+  test('the settings screen switches the button off and on and moves it, and the filter still has the last word', async ({ browser, page, request }) => {
+    // A dozen admin and front-end page loads on a test site that answers one request at a time.
+    test.setTimeout(300_000);
+    const { context, page: admin } = await signIn(browser);
+    try {
+      // The settings form shows the defaults on a site that has never saved them.
+      await admin.goto('/wp-admin/options-general.php?page=sl-esf-active-enhancements');
+      await expect(admin.locator('#sl-esf-site-search-enabled')).toBeChecked();
+      await expect(admin.locator('#sl-esf-site-search-position')).toHaveValue('bottom-right');
+      await expect(admin.locator('#sl-esf-site-search-offset')).toHaveValue('24');
+
+      await saveSettings(admin, { enabled: false });
+      await expect(admin.locator('#sl-esf-site-search-enabled')).not.toBeChecked();
+      const off = await (await request.get('/hello-world/')).text();
+      expect(off).not.toMatch(PHP_ERROR);
+      expect(off).not.toContain('data-sl-esf-search-open');
+      expect(off).not.toContain('sl-esf-search-pop');
+      expect(off).not.toContain('data-sl-esf-site-search');
+      // The shortcode still puts a box straight into a page.
+      const short = await (await request.get('/?sl_esf_shortcode=')).text();
+      expect(short.match(/data-sl-esf-site-search[\s>]/g) || []).toHaveLength(1);
+      expect(short).not.toContain('sl-esf-search-pop');
+      // The filter can switch it back on over the setting.
+      expect(await (await request.get('/hello-world/?sl_esf_search_filter=on')).text()).toContain('data-sl-esf-search-open');
+
+      await saveSettings(admin, { enabled: true, position: 'top-left', offset: 40 });
+      await expect(admin.locator('#sl-esf-site-search-position')).toHaveValue('top-left');
+      await expect(admin.locator('#sl-esf-site-search-offset')).toHaveValue('40');
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/hello-world/');
+      let spot = await page.locator('.sl-esf-search-fab').boundingBox();
+      expect(Math.round(spot.x)).toBe(40);
+      expect(Math.round(spot.y)).toBe(40);
+      await openPopup(page);
+
+      await saveSettings(admin, { enabled: true, position: 'bottom-left', offset: 0 });
+      await page.goto('/hello-world/');
+      spot = await page.locator('.sl-esf-search-fab').boundingBox();
+      expect(Math.round(spot.x)).toBe(0);
+      expect(Math.round(spot.y + spot.height)).toBe(800);
+
+      await saveSettings(admin, { enabled: true, position: 'top-right', offset: 16 });
+      await page.goto('/hello-world/');
+      spot = await page.locator('.sl-esf-search-fab').boundingBox();
+      expect(Math.round(1280 - (spot.x + spot.width))).toBe(16);
+      expect(Math.round(spot.y)).toBe(16);
+      // The filter can still switch it off over the setting.
+      expect(await (await request.get('/hello-world/?sl_esf_search_filter=off')).text()).not.toContain('data-sl-esf-search-open');
+
+      // Anything else sent to the settings is cleaned: an unknown corner or a silly distance falls back.
+      await admin.goto('/wp-admin/options-general.php?page=sl-esf-active-enhancements');
+      await admin.evaluate(() => {
+        document.querySelector('#sl-esf-site-search-position').add(new Option('middle', 'middle'));
+        document.querySelector('#sl-esf-site-search-position').value = 'middle';
+        document.querySelector('#sl-esf-site-search-offset').removeAttribute('max');
+      });
+      await admin.fill('#sl-esf-site-search-offset', '9999');
+      await Promise.all([admin.waitForURL(/settings-updated=true/), admin.click('#sl-esf-site-search-settings [type="submit"]')]);
+      await expect(admin.locator('#sl-esf-site-search-position')).toHaveValue('bottom-right');
+      await expect(admin.locator('#sl-esf-site-search-offset')).toHaveValue('200');
+    } finally {
+      await context.close();
+      await request.get('/?sl_esf_search_reset=1');
+    }
+    // Back to the defaults: on, bottom right.
+    expect(await (await request.get('/hello-world/')).text()).toContain('sl-esf-search-fab--bottom-right');
   });
 
   test('a visit with no order number gets a different order each time and is kept out of caches', async ({ request }) => {
@@ -366,8 +568,9 @@ test.describe.serial('Simple search and shuffled order', () => {
     expect(await front.text()).toContain('Results for: Testshire');
     // Sent from the box itself, set to the results page.
     await page.goto('/hello-world/?sl_esf_action=1');
-    await page.fill('.sl-esf-site-search__input', 'Testshire');
-    const [response] = await Promise.all([page.waitForNavigation(), page.click('.sl-esf-site-search__button')]);
+    await openPopup(page);
+    await page.fill('#sl-esf-search-pop .sl-esf-site-search__input', 'Testshire');
+    const [response] = await Promise.all([page.waitForNavigation(), page.click('#sl-esf-search-pop .sl-esf-site-search__button')]);
     expect(response.status()).toBe(200);
     expect(new URL(page.url()).pathname).toBe('/results-page/');
     await expect(page.locator('body')).toContainText('Results for: Testshire');

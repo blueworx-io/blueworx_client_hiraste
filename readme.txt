@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.3
+Stable tag: 0.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.16.0 =
+* The search bar along the top of every page is now a round search button that floats in a corner. It opens the same search box in a popup. Turn it on or off, and choose its corner and distance from the edge, in Settings > Active Enhancements.
 
 = 0.15.3 =
 * Fix: when the hero is hidden on some screens, the theme's page title shows on just those screens, so each screen has one main heading.
