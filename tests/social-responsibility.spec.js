@@ -137,31 +137,51 @@ test.describe.serial('Social Responsibility page', () => {
     }
   });
 
-  test('a hero hidden in the editor keeps the theme page title, since the hero heading is not on the page', async () => {
-    // WordPress 6.9+ lets an editor hide a block: it stays in the saved content but is not drawn.
-    // Hidden everywhere, or on phones only: either way the hero heading is not on every screen.
-    // Hiding on phones only needs WordPress 7.0; 6.9 has only hide-everywhere.
-    const feed = await (await admin.context.request.get('/feed/')).text();
-    const major = Number((/wordpress\.org\/\?v=(\d+)\./.exec(feed) || [])[1] || 0);
-    expect(major, 'the site says which WordPress it is').toBeGreaterThan(0);
-    const phoneOnly = major >= 7;
-    for (const visibility of phoneOnly ? ['false', '{"viewport":{"mobile":false}}'] : ['false']) {
-      const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
-      expect(hidden).not.toBe(blocksContent);
-      const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
-      const id = (await made.json()).id;
-      try {
-        // Where the hero is hidden: everywhere, or on a phone. (On a desktop a phone-only hide leaves the hero on show.)
-        await admin.page.setViewportSize({ width: visibility === 'false' ? 1440 : 375, height: 900 });
-        await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
-        await expect(admin.page.locator('.hiraste-sr-hero')).toBeHidden();
-        // The draft really opened (a 404 would pass the checks below), and its own title is on show.
-        await expect(admin.page.getByRole('heading', { level: 1, name: 'Hidden hero' })).toBeVisible();
-        await expect(admin.page.locator('body')).not.toHaveClass(/hiraste-layout-page/);
-      } finally {
-        await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+  test('each screen size shows one main heading: the hero where it is shown, the theme title where it is hidden', async () => {
+    // An editor can hide a block everywhere (WordPress 6.9+) or on some screen sizes only (7.0+). Whatever this
+    // WordPress does with the setting, the theme's title must be on show exactly where the hero is not, so no screen
+    // has two main headings or none. No WordPress version is looked up: the page itself shows what was drawn.
+    test.setTimeout(240_000);
+    const p = admin.page;
+    let hiddenSomewhere = false;
+    try {
+      for (const visibility of ['false', '{"viewport":{"mobile":false}}', '{"viewport":{"tablet":false,"desktop":false}}', '{"viewport":{"mobile":true}}']) {
+        const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
+        expect(hidden).not.toBe(blocksContent);
+        const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
+        const id = (await made.json()).id;
+        try {
+          // A phone, a small tablet and a desktop.
+          for (const width of [375, 600, 1440]) {
+            await p.setViewportSize({ width, height: 900 });
+            await p.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+            // Stand-ins for the title bars UiCore and Hello Elementor print above the content.
+            await p.evaluate(() => {
+              document.body.insertAdjacentHTML('afterbegin', '<div class="uicore-page-title"><h1>Hidden hero</h1></div><div class="page-header"><h1 class="entry-title">Hidden hero</h1></div>');
+            });
+            const where = `${visibility} at ${width}px`;
+            // The draft really opened, not a 404.
+            await expect(p, where).toHaveTitle(/Hidden hero/);
+            await expect(p.locator('.hiraste-sr').first(), where).toBeAttached();
+            const heroShown = await p.locator('.hiraste-sr h1').isVisible();
+            hiddenSomewhere = hiddenSomewhere || !heroShown;
+            for (const title of ['h1.wp-block-post-title', '.uicore-page-title', '.page-header']) {
+              if (heroShown) {
+                await expect(p.locator(title), `${title}, ${where}`).toBeHidden();
+              } else {
+                await expect(p.locator(title), `${title}, ${where}`).toBeVisible();
+              }
+            }
+          }
+        } finally {
+          await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+        }
       }
+    } finally {
+      await p.setViewportSize({ width: 1280, height: 720 });
     }
+    // The test site runs the latest WordPress, which hides blocks, so the hidden cases above really were tested.
+    expect(hiddenSomewhere).toBe(true);
   });
 
   test('a new page started from the layout opens with its sections; other new pages are plain', async () => {

@@ -91,10 +91,12 @@ body:has(.hiraste-sr) {
 	}
 }
 
-/* The theme's own page-title bar (UiCore's) is hidden on a page whose hero already shows the title. */
+/* The theme's own page-title bar (UiCore's, or Hello Elementor's) is hidden on a page whose hero already shows the
+   title. A hero shown on only some screen sizes gets the same rule for those sizes, written by the plugin. */
 body.hiraste-layout-page .uicore-page-title,
 body.hiraste-layout-page #uicore-page-title,
-body.hiraste-layout-page .uicore-page-title-wrapper {
+body.hiraste-layout-page .uicore-page-title-wrapper,
+body.hiraste-layout-page .page-header {
 	display: none;
 }
 

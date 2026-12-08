@@ -93,19 +93,33 @@ final class SL_ESF_Blocks {
 			wp_enqueue_style( 'sl-esf-fonts' );
 			// In the head too, so the theme's title bar is hidden before it is first drawn.
 			wp_enqueue_style( 'sl-esf-block-section' );
+
+			// A hero hidden on some screen sizes: the theme's title is hidden only on the sizes the hero is on.
+			$screens = self::hero_title_screens();
+			if ( is_string( $screens ) ) {
+				wp_add_inline_style( 'sl-esf-block-section', '@media ' . $screens . '{body.hiraste-hero-some-screens .uicore-page-title,body.hiraste-hero-some-screens #uicore-page-title,body.hiraste-hero-some-screens .uicore-page-title-wrapper,body.hiraste-hero-some-screens .page-header,body.hiraste-hero-some-screens .hiraste-theme-title{display:none !important}}' );
+			}
 		}
 	}
 
 	/**
 	 * Marks a page whose hero is shown with a body class. The section styles use it to hide a theme's own page-title
-	 * bar (UiCore prints one above the content), since the hero is the page's heading.
+	 * bar (UiCore prints one above the content), since the hero is the page's heading. A hero shown on only some
+	 * screen sizes gets a class of its own, and the title bar is hidden on those sizes only.
 	 *
 	 * @param mixed $classes Body classes.
 	 * @return mixed
 	 */
 	public function add_layout_body_class( $classes ) {
-		if ( is_array( $classes ) && self::hero_title_shown() ) {
+		if ( ! is_array( $classes ) ) {
+			return $classes;
+		}
+
+		$screens = self::hero_title_screens();
+		if ( true === $screens ) {
 			$classes[] = 'hiraste-layout-page';
+		} elseif ( is_string( $screens ) ) {
+			$classes[] = 'hiraste-hero-some-screens';
 		}
 
 		return $classes;
@@ -756,12 +770,13 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether the page being viewed has a hero with a title in it, so its main heading is already there. A
-	 * hero whose title has been cleared leaves the page to the theme's own title.
+	 * Where the page being viewed shows a hero with a title in it, so its main heading is already there. A hero
+	 * whose title has been cleared leaves the page to the theme's own title.
 	 *
-	 * @return bool
+	 * @return bool|string True when the hero heading is on every screen size, false when it is on none, or else the
+	 *                     media query of the screen sizes it is on.
 	 */
-	private static function hero_title_shown(): bool {
+	private static function hero_title_screens() {
 		$post = is_singular() ? get_queried_object() : null;
 
 		// A password-protected page shows only the password form until it is unlocked, with no hero, so the theme's title stays.
@@ -769,7 +784,30 @@ final class SL_ESF_Blocks {
 			return false;
 		}
 
-		return self::blocks_show_hero_title( parse_blocks( self::shown_part( $post ) ) );
+		$hidden_on = self::hero_hidden_on( parse_blocks( self::shown_part( $post ) ) );
+		if ( null === $hidden_on ) {
+			return false;
+		}
+		if ( ! $hidden_on ) {
+			return true;
+		}
+
+		$queries = self::screen_queries( $hidden_on );
+		// Screen sizes that cannot be told apart: better the theme's title twice somewhere than no main heading.
+		if ( null === $queries ) {
+			return false;
+		}
+
+		return 1 === count( $queries ) ? 'not ' . $queries[0] : 'not (' . implode( ' or ', $queries ) . ')';
+	}
+
+	/**
+	 * Whether the hero heading is on every screen size.
+	 *
+	 * @return bool
+	 */
+	private static function hero_title_shown(): bool {
+		return true === self::hero_title_screens();
 	}
 
 	/**
@@ -821,37 +859,98 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether this WordPress hides blocks an editor has marked hidden (6.9 and newer).
+	 * The screen sizes a hero with a title is hidden on, among these blocks at any depth.
 	 *
-	 * @return bool
+	 * @param array    $blocks Parsed blocks.
+	 * @param string[] $above  Screen sizes the blocks around these are hidden on.
+	 * @return string[]|null Screen size names (empty: on every one), or null when no titled hero is drawn at all.
 	 */
-	private static function core_hides_blocks(): bool {
-		return version_compare( preg_replace( '/-.*$/', '', (string) get_bloginfo( 'version' ) ), '6.9', '>=' );
-	}
-
-	/**
-	 * Whether any of these blocks, at any depth, is a hero with a title.
-	 *
-	 * @param array $blocks Parsed blocks.
-	 * @return bool
-	 */
-	private static function blocks_show_hero_title( array $blocks ): bool {
+	private static function hero_hidden_on( array $blocks, array $above = array() ): ?array {
+		$found = null;
 		foreach ( $blocks as $block ) {
-			// A block hidden in the editor (WordPress 6.9+) stays in the content but is not drawn, nor is anything inside it.
-			// One hidden on only some screen sizes is not on every screen either, so it does not count as the heading.
-			// Older WordPress ignores the setting and draws the block, so there it still counts.
-			if ( isset( $block['attrs']['metadata']['blockVisibility'] ) && true !== $block['attrs']['metadata']['blockVisibility'] && self::core_hides_blocks() ) {
+			$hidden = self::block_hidden_on( $block );
+			// Not drawn, nor anything inside it.
+			if ( null === $hidden ) {
 				continue;
 			}
+			$hidden = array_values( array_unique( array_merge( $above, $hidden ) ) );
+
+			$here = null;
 			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {
-				return true;
+				$here = $hidden;
+			} elseif ( ! empty( $block['innerBlocks'] ) ) {
+				$here = self::hero_hidden_on( $block['innerBlocks'], $hidden );
 			}
-			if ( ! empty( $block['innerBlocks'] ) && self::blocks_show_hero_title( $block['innerBlocks'] ) ) {
-				return true;
+
+			// With two heroes, a screen size lacks the heading only if both are hidden on it.
+			if ( null !== $here ) {
+				$found = null === $found ? $here : array_values( array_intersect( $found, $here ) );
 			}
 		}
 
-		return false;
+		return $found;
+	}
+
+	/**
+	 * The screen sizes a block is hidden on, as this site draws it. An editor can hide a block everywhere
+	 * (WordPress 6.9+, or the Gutenberg plugin) or on some screen sizes (7.0+), and an older WordPress ignores either.
+	 * Rather than guess from version numbers, the block's setting is put through the same visibility code
+	 * WordPress (or Gutenberg) draws the page with, and the result read back.
+	 *
+	 * @param array $block Parsed block.
+	 * @return string[]|null Screen size names it is hidden on (empty: none), or null when it is not drawn at all.
+	 */
+	private static function block_hidden_on( array $block ): ?array {
+		if ( ! isset( $block['attrs']['metadata']['blockVisibility'] ) ) {
+			return array();
+		}
+
+		$html = '<div></div>';
+		foreach ( array( 'wp_render_block_visibility_support', 'gutenberg_render_block_visibility_support' ) as $support ) {
+			if ( function_exists( $support ) && false !== has_filter( 'render_block', $support ) ) {
+				$html = (string) call_user_func( $support, $html, $block );
+			}
+		}
+		if ( '' === $html ) {
+			return null;
+		}
+
+		// Each screen size it is hidden on gets a class, styled by WordPress for that size.
+		preg_match_all( '/\bwp-block-hidden-([a-z0-9_-]+)/', $html, $names );
+
+		return array_values( array_unique( $names[1] ) );
+	}
+
+	/**
+	 * The media queries WordPress hides blocks with on these screen sizes, as its visibility code stored them while
+	 * the block was checked. Read back rather than written here, since the sizes differ between versions and themes.
+	 *
+	 * @param string[] $names Screen size names.
+	 * @return string[]|null One query condition per size, such as `(width <= 480px)`, or null if any is missing.
+	 */
+	private static function screen_queries( array $names ): ?array {
+		$queries = array();
+		foreach ( array( 'WP_Style_Engine_CSS_Rules_Store_Gutenberg', 'WP_Style_Engine_CSS_Rules_Store' ) as $store_class ) {
+			if ( ! class_exists( $store_class ) || ! method_exists( $store_class, 'get_store' ) ) {
+				continue;
+			}
+			$store = $store_class::get_store( 'block-supports' );
+			if ( ! is_object( $store ) || ! method_exists( $store, 'get_all_rules' ) ) {
+				continue;
+			}
+			foreach ( $store->get_all_rules() as $rule ) {
+				if ( ! is_object( $rule ) || ! method_exists( $rule, 'get_rules_group' ) ) {
+					continue;
+				}
+				if ( preg_match( '/^\.wp-block-hidden-([a-z0-9_-]+)$/', (string) $rule->get_selector(), $name )
+					&& in_array( $name[1], $names, true )
+					&& preg_match( '/^@media\s*(\([^{}]+\))$/', trim( (string) $rule->get_rules_group() ), $query ) ) {
+					$queries[ $name[1] ] = $query[1];
+				}
+			}
+		}
+
+		return count( $queries ) === count( $names ) ? array_values( $queries ) : null;
 	}
 
 	/**
@@ -882,7 +981,8 @@ final class SL_ESF_Blocks {
 
 	/**
 	 * Hello Elementor prints the page title above the content. A page whose hero is shown already has
-	 * its main heading there, so the theme's title is switched off for it.
+	 * its main heading there, so the theme's title is switched off for it. A hero shown on only some screen sizes
+	 * leaves the title in, and the section styles hide it on those sizes.
 	 *
 	 * @param mixed $show Whether the theme shows the title.
 	 * @return mixed
@@ -924,8 +1024,18 @@ final class SL_ESF_Blocks {
 			return $html;
 		}
 
-		if ( self::hero_title_shown() ) {
+		$screens = self::hero_title_screens();
+		if ( true === $screens ) {
 			return '';
+		}
+
+		// A hero on some screen sizes only: the title stays, marked so the section styles hide it where the hero is.
+		if ( is_string( $screens ) && is_string( $html ) && '' !== $html ) {
+			$tags = new WP_HTML_Tag_Processor( $html );
+			if ( $tags->next_tag() ) {
+				$tags->add_class( 'hiraste-theme-title' );
+				$html = $tags->get_updated_html();
+			}
 		}
 
 		return $html;
