@@ -280,13 +280,13 @@ final class SL_ESF_Blocks {
 	 * @var array<string, string[]>
 	 */
 	const LAYOUT_SETTINGS = array(
-		'hiraste/section-hero'    => array( 'align', 'className', 'anchor', 'metadata' ),
-		'hiraste/section-intro'   => array( 'align', 'className', 'anchor', 'metadata' ),
-		'hiraste/section-photo'   => array( 'align', 'className', 'anchor', 'metadata' ),
-		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'metadata', 'photoSide', 'band', 'photoHeight' ),
-		'hiraste/section-cards'   => array( 'align', 'className', 'anchor', 'metadata' ),
-		'hiraste/section-criteria' => array( 'align', 'className', 'anchor', 'metadata' ),
-		'hiraste/section-form'    => array( 'align', 'className', 'anchor', 'metadata', 'formId' ),
+		'hiraste/section-hero'    => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-intro'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
+		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-criteria' => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-form'    => array( 'align', 'className', 'anchor', 'formId' ),
 	);
 
 	/**
@@ -339,6 +339,9 @@ final class SL_ESF_Blocks {
 					$block['attrs'][ $setting ] = $before;
 				}
 			}
+			if ( self::keep_visibility( $was[ $i ]['attrs'], $block['attrs'] ) ) {
+				$changed = true;
+			}
 			if ( 'hiraste/section-cards' === $block['blockName'] && self::keep_card_slots( $was[ $i ]['attrs'], $block['attrs'] ) ) {
 				$changed = true;
 			}
@@ -353,6 +356,35 @@ final class SL_ESF_Blocks {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Puts a section's hidden-in-the-editor setting (WordPress 6.9+, kept in the block's metadata) back to what the
+	 * saved page had, so a save cannot hide a section. The rest of the metadata, such as the link to an editor's
+	 * note, is left alone.
+	 *
+	 * @param array $before The saved section's attributes.
+	 * @param array $after  The attributes being saved; changed in place.
+	 * @return bool Whether anything was put back.
+	 */
+	private static function keep_visibility( array $before, array &$after ): bool {
+		$was = is_array( $before['metadata'] ?? null ) && array_key_exists( 'blockVisibility', $before['metadata'] ) ? $before['metadata']['blockVisibility'] : null;
+		$now = is_array( $after['metadata'] ?? null ) && array_key_exists( 'blockVisibility', $after['metadata'] ) ? $after['metadata']['blockVisibility'] : null;
+		if ( $was === $now ) {
+			return false;
+		}
+
+		if ( null === $was ) {
+			unset( $after['metadata']['blockVisibility'] );
+			if ( empty( $after['metadata'] ) ) {
+				unset( $after['metadata'] );
+			}
+		} else {
+			$after['metadata']                    = is_array( $after['metadata'] ?? null ) ? $after['metadata'] : array();
+			$after['metadata']['blockVisibility'] = $was;
+		}
+
+		return true;
 	}
 
 	/**

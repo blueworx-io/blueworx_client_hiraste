@@ -140,7 +140,12 @@ test.describe.serial('Social Responsibility page', () => {
   test('a hero hidden in the editor keeps the theme page title, since the hero heading is not on the page', async () => {
     // WordPress 6.9+ lets an editor hide a block: it stays in the saved content but is not drawn.
     // Hidden everywhere, or on phones only: either way the hero heading is not on every screen.
-    for (const visibility of ['false', '{"viewport":{"mobile":false}}']) {
+    // Hiding on phones only needs WordPress 7.0; 6.9 has only hide-everywhere.
+    const feed = await (await admin.context.request.get('/feed/')).text();
+    const major = Number((/wordpress\.org\/\?v=(\d+)\./.exec(feed) || [])[1] || 0);
+    expect(major, 'the site says which WordPress it is').toBeGreaterThan(0);
+    const phoneOnly = major >= 7;
+    for (const visibility of phoneOnly ? ['false', '{"viewport":{"mobile":false}}'] : ['false']) {
       const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
       expect(hidden).not.toBe(blocksContent);
       const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
@@ -564,12 +569,14 @@ test.describe.serial('Social Responsibility page', () => {
       expect(afterLayout).toContain('"band":true');
       expect(afterLayout).toContain('"photoSide":"right"');
       // Hiding a section (all screens, or only phones) is layout too: a save that hides one is put back.
+      // A note an editor adds is linked to its section in the same metadata, and keeps its link.
       for (const visibility of ['false', '{"viewport":{"mobile":false}}']) {
-        const hideTry = afterLayout.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
+        const hideTry = afterLayout.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"noteId":7,"blockVisibility":${visibility}},`);
         expect(hideTry).toContain('blockVisibility');
         expect((await client.context.request.post(url, { headers: client.headers, data: { content: hideTry } })).ok()).toBeTruthy();
         const afterHide = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
         expect(afterHide).not.toContain('blockVisibility');
+        expect(afterHide).toContain('"noteId":7');
       }
       // Extra CSS classes are layout too, and the two photo cards can be edited but not added to or taken away.
       const cardsTag = /<!-- wp:hiraste\/section-cards (\{.*\}) \/-->/.exec(afterLayout);
