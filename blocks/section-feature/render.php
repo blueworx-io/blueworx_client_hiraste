@@ -34,7 +34,7 @@ ob_start();
 if ( '' !== $sl_image_url ) :
 	?>
 	<div class="hiraste-sr-feature__photo" style="aspect-ratio: 616 / <?php echo (int) $sl_height; ?>;">
-		<img src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" loading="lazy" decoding="async">
+		<img class="hiraste-sr-feature__image" title="" src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" loading="lazy" decoding="async">
 	</div>
 	<?php
 endif;

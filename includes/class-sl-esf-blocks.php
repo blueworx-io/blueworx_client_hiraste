@@ -75,6 +75,8 @@ final class SL_ESF_Blocks {
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
 		add_filter( 'render_block_data', array( $this, 'upgrade_saved_section' ) );
+		add_filter( 'render_block_data', array( $this, 'upgrade_list_with_us_hero' ) );
+		add_filter( 'wp_content_img_tag', array( $this, 'keep_photo_title_empty' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -101,6 +103,51 @@ final class SL_ESF_Blocks {
 				wp_add_inline_style( 'sl-esf-block-section', '@media ' . $screens . '{body.hiraste-hero-some-screens .uicore-page-title,body.hiraste-hero-some-screens #uicore-page-title,body.hiraste-hero-some-screens .uicore-page-title-wrapper,body.hiraste-hero-some-screens .page-header,body.hiraste-hero-some-screens .hiraste-theme-title{display:none !important}}' );
 			}
 		}
+	}
+
+	/**
+	 * The sections' photos have no hover title. Some plugins give every picture without one the page's name, which then
+	 * shows as a tooltip over the photos; this runs last, so the empty title the sections draw stays empty.
+	 *
+	 * @param string $tag An img tag in the page's content.
+	 * @return string
+	 */
+	public function keep_photo_title_empty( $tag ) {
+		if ( ! is_string( $tag ) || false === strpos( $tag, 'hiraste-sr-' ) ) {
+			return $tag;
+		}
+		$img = new WP_HTML_Tag_Processor( $tag );
+		if ( $img->next_tag( 'img' ) && 1 === preg_match( '/(?:^|\s)hiraste-sr-(?:hero|photo|cards|feature)__image(?:\s|$)/', (string) $img->get_attribute( 'class' ) ) ) {
+			$img->set_attribute( 'title', '' );
+
+			return $img->get_updated_html();
+		}
+
+		return $tag;
+	}
+
+	/**
+	 * A List With Us hero saved before the design changed shows the whole castle tower: its crop is moved up when it is
+	 * drawn, as long as it still holds the plugin's own photo and the middle crop it was made with. Nothing saved changes.
+	 *
+	 * @param mixed $block A parsed block about to be drawn.
+	 * @return mixed
+	 */
+	public function upgrade_list_with_us_hero( $block ) {
+		if ( ! is_array( $block ) || 'hiraste/section-hero' !== ( $block['blockName'] ?? '' ) ) {
+			return $block;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$url   = self::text_value( $attrs['imageUrl'] ?? '' );
+		$path  = self::bundled_picture( $url );
+		if ( '' === $path ) {
+			$path = ltrim( $url, '/' );
+		}
+		if ( 'list-with-us/hero.jpg' === $path && '50% 50%' === ( $attrs['imagePosition'] ?? '50% 50%' ) ) {
+			$block['attrs']['imagePosition'] = '50% 25%';
+		}
+
+		return $block;
 	}
 
 	/**

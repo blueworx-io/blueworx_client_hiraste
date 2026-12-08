@@ -22,7 +22,7 @@ if ( '' === $sl_title . $sl_image_url ) {
 ?>
 <section <?php echo SL_ESF_Blocks::wrapper( 'hiraste-sr hiraste-sr-hero' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by core. ?>>
 	<?php if ( '' !== $sl_image_url ) : ?>
-		<img class="hiraste-sr-hero__image" src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" style="object-position: <?php echo esc_attr( $sl_position ); ?>;" fetchpriority="high" decoding="async">
+		<img class="hiraste-sr-hero__image" title="" src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" style="object-position: <?php echo esc_attr( $sl_position ); ?>;" fetchpriority="high" decoding="async">
 	<?php endif; ?>
 	<span class="hiraste-sr-hero__shade" aria-hidden="true"></span>
 	<?php if ( '' !== $sl_title ) : ?>

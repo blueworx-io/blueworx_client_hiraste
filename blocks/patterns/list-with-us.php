@@ -19,6 +19,8 @@ return SL_ESF_Blocks::block_markup(
 		'title'    => 'List With Us',
 		'imageUrl' => $sl_images . 'hero.jpg',
 		'imageAlt' => 'The ruins of a castle on a green headland beside a loch at sunset',
+		// The design shows the whole castle tower, the hills and the sky.
+		'imagePosition' => '50% 25%',
 	)
 ) . "\n\n" . SL_ESF_Blocks::block_markup(
 	'hiraste/section-intro',

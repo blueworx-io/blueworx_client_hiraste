@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.4
+Stable tag: 0.15.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.5 =
+* Fix: List With Us matches the design: the hero shows the whole castle tower, the lines overlap the wide photo, the gaps around the three points and the form are as designed, the form has square boxes, plain labels with the star straight after the word, a plain Telephone box with no country picker and a slimmer Submit button, and the photos no longer show the page name when hovered.
 
 = 0.15.4 =
 * Fix: Social Responsibility and List With Us pages match the design more closely: the stray orange line at the top is hidden, headings and labels have the designed letter spacing, line height and gaps, the orange lines overlap the hero, photos and sand bands as designed, and the bullet lists show round bullets again. Social Responsibility also has its hero photo cropped to the top, no line before the wide photo, wider text columns and a bold closing line.
