@@ -117,21 +117,38 @@ test.describe.serial('List With Us page', () => {
     await expect(p.locator('body')).not.toHaveClass(/hiraste-hero-page/);
   });
 
-  test('a hero an editor has hidden leaves the theme title bar alone', async () => {
+  test('a hero an editor has hidden leaves the theme title bar on the screens it is hidden on', async () => {
     const ids = [];
     try {
       const hero = (meta) => `<!-- wp:hiraste/section-hero {"title":"Hero title","imageUrl":"list-with-us/hero.jpg","imageAlt":"Aerial view","metadata":${meta}} /-->`;
-      const cases = {
-        'hidden everywhere': '{"blockVisibility":false}',
-        'hidden on phones': '{"blockVisibility":{"viewport":{"mobile":false}}}',
-      };
-      for (const [label, meta] of Object.entries(cases)) {
+      // [label, visibility, is the theme bar still there on a desktop, on a phone]
+      const cases = [
+        ['hidden everywhere', '{"blockVisibility":false}', true, true],
+        ['hidden on phones', '{"blockVisibility":{"viewport":{"mobile":false}}}', false, true],
+        ['hidden on desktops', '{"blockVisibility":{"viewport":{"desktop":false}}}', true, false],
+      ];
+      for (const [label, meta, onDesktop, onPhone] of cases) {
         const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: `Hidden hero ${label}`, status: 'draft', content: hero(meta) } });
         expect(made.ok()).toBeTruthy();
         const id = (await made.json()).id;
         ids.push(id);
-        await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
-        await expect(admin.page.locator('body'), label).not.toHaveClass(/hiraste-hero-page/);
+        for (const [width, barStays] of [[1440, onDesktop], [375, onPhone]]) {
+          await admin.page.setViewportSize({ width, height: 900 });
+          await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+          await expect(admin.page.locator('body'), label).not.toHaveClass(/hiraste-hero-page/);
+          // The theme (UiCore) is not on the test site, so stand in for its title bar.
+          await admin.page.evaluate(() => {
+            const bar = document.createElement('div');
+            bar.className = 'uicore-page-title';
+            bar.textContent = 'Theme title bar';
+            document.body.prepend(bar);
+          });
+          if (barStays) {
+            await expect(admin.page.locator('.uicore-page-title'), `${label} at ${width}`).toBeVisible();
+          } else {
+            await expect(admin.page.locator('.uicore-page-title'), `${label} at ${width}`).toBeHidden();
+          }
+        }
       }
     } finally {
       for (const id of ids) {

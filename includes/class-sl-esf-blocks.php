@@ -39,6 +39,13 @@ final class SL_ESF_Blocks {
 	const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Nunito+Sans:wght@400;700&family=Square+Peg&display=swap';
 
 	/**
+	 * The screens WordPress's block visibility can hide a block on.
+	 *
+	 * @var string[]
+	 */
+	const VIEWPORTS = array( 'mobile', 'tablet', 'desktop' );
+
+	/**
 	 * The pictures that ship with the plugin, as paths inside its images folder.
 	 *
 	 * @var string[]
@@ -93,6 +100,12 @@ final class SL_ESF_Blocks {
 			wp_enqueue_style( 'sl-esf-fonts' );
 			// In the head, not the footer: the theme's title bar is hidden by this stylesheet, so it has to be there before the bar is drawn.
 			wp_enqueue_style( 'sl-esf-block-section' );
+
+			// A hero hidden on some screens only: the theme's title bar goes on the screens the hero is on, and stays on the others.
+			$shown = self::hero_title_viewports();
+			if ( $shown && count( $shown ) < count( self::VIEWPORTS ) ) {
+				wp_add_inline_style( 'sl-esf-block-section', self::title_bar_css( $shown ) );
+			}
 		}
 	}
 
@@ -709,22 +722,31 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether the page being viewed has a hero with a title in it, so its main heading is already there. A
-	 * hero whose title has been cleared leaves the page to the theme's own title.
+	 * Whether the page being viewed has a hero with a title that shows on every screen, so its main heading is
+	 * already there. A hero whose title has been cleared, or one an editor has hidden on some screens, leaves the page
+	 * to the theme's own title.
 	 *
 	 * @return bool
 	 */
 	private static function hero_title_shown(): bool {
+		return count( self::hero_title_viewports() ) === count( self::VIEWPORTS );
+	}
+
+	/**
+	 * The screens (mobile, tablet, desktop) the page being viewed shows a hero with a title on.
+	 *
+	 * @return string[]
+	 */
+	private static function hero_title_viewports(): array {
 		$post = is_singular() ? get_queried_object() : null;
 
 		// A password-protected page shows only the password form until it is unlocked, with no hero, so the theme's title stays.
 		if ( ! ( $post instanceof WP_Post ) || post_password_required( $post ) ) {
-			return false;
+			return array();
 		}
 
-		return self::blocks_show_hero_title( parse_blocks( self::shown_part( $post ) ) );
+		return self::blocks_hero_title_viewports( parse_blocks( self::shown_part( $post ) ) );
 	}
-
 	/**
 	 * The part of a page that is on show. A page split with Page Breaks shows one part at a time, and WordPress
 	 * splits it in its own way (the page break block's comments are dropped, and a break at the very start is
@@ -774,52 +796,110 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether any of these blocks, at any depth, is a hero with a title. A hero that an editor has hidden (on every
-	 * screen or only on some, with WordPress's block visibility), or one inside a hidden block, does not count: the
-	 * theme's own title stays wherever the hero is not there to carry the heading.
+	 * The screens these blocks, at any depth, show a hero with a title on. A hero an editor has hidden (WordPress's
+	 * block visibility, on every screen or only on some), or one inside a hidden block, is not there on the screens
+	 * it is hidden on, so the theme's own title has to stay on those.
 	 *
-	 * @param array $blocks Parsed blocks.
-	 * @return bool
+	 * @param array    $blocks Parsed blocks.
+	 * @param string[] $hidden Screens an enclosing block is already hidden on.
+	 * @return string[]
 	 */
-	private static function blocks_show_hero_title( array $blocks ): bool {
+	private static function blocks_hero_title_viewports( array $blocks, array $hidden = array() ): array {
+		$all   = self::VIEWPORTS;
+		$shown = array();
 		foreach ( $blocks as $block ) {
-			if ( self::block_is_hidden( $block ) ) {
+			$own = self::hidden_viewports( $block );
+			if ( null === $own ) {
 				continue;
 			}
+			$hidden_here = array_merge( $hidden, $own );
+
 			if ( 'hiraste/section-hero' === ( $block['blockName'] ?? '' ) && '' !== self::text_value( $block['attrs']['title'] ?? '' ) ) {
-				return true;
+				$shown = array_merge( $shown, array_diff( $all, $hidden_here ) );
 			}
-			if ( ! empty( $block['innerBlocks'] ) && self::blocks_show_hero_title( $block['innerBlocks'] ) ) {
-				return true;
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$shown = array_merge( $shown, self::blocks_hero_title_viewports( $block['innerBlocks'], $hidden_here ) );
 			}
 		}
 
-		return false;
+		return array_values( array_unique( $shown ) );
 	}
 
 	/**
-	 * Whether a block has been hidden, on every screen or on some of them (WordPress's block visibility setting).
+	 * The screens a block has been hidden on (WordPress's block visibility setting), or null when it is hidden on all.
 	 *
 	 * @param array $block A parsed block.
-	 * @return bool
+	 * @return string[]|null
 	 */
-	private static function block_is_hidden( array $block ): bool {
+	private static function hidden_viewports( array $block ): ?array {
 		$attrs = $block['attrs'] ?? null;
 		if ( ! is_array( $attrs ) || ! is_array( $attrs['metadata'] ?? null ) || ! array_key_exists( 'blockVisibility', $attrs['metadata'] ) ) {
-			return false;
+			return array();
 		}
 
 		$visibility = $attrs['metadata']['blockVisibility'];
 		if ( false === $visibility ) {
-			return true;
+			return null;
 		}
-		if ( is_array( $visibility ) && is_array( $visibility['viewport'] ?? null ) ) {
-			return in_array( false, $visibility['viewport'], true );
+		if ( ! is_array( $visibility ) || ! is_array( $visibility['viewport'] ?? null ) ) {
+			return array();
 		}
 
-		return false;
+		// Only the screens WordPress itself hides on (the ones the theme gives a breakpoint).
+		$queries = self::viewport_queries();
+		$hidden  = array();
+		foreach ( $visibility['viewport'] as $name => $visible ) {
+			if ( false === $visible && isset( $queries[ $name ] ) ) {
+				$hidden[] = (string) $name;
+			}
+		}
+
+		return $hidden;
 	}
 
+	/**
+	 * The media query for each screen WordPress's block visibility knows (mobile, tablet, desktop), as the theme
+	 * has set its breakpoints. Without viewport settings (WordPress before 7.1) there is none, and nothing is hidden
+	 * by screen.
+	 *
+	 * @return array<string, string> Screen name => media query.
+	 */
+	private static function viewport_queries(): array {
+		static $cache = null;
+		if ( null !== $cache ) {
+			return $cache;
+		}
+
+		$cache = array();
+		if ( class_exists( 'WP_Theme_JSON' ) && method_exists( 'WP_Theme_JSON', 'get_viewport_media_queries' ) ) {
+			$queries = WP_Theme_JSON::get_viewport_media_queries( wp_get_global_settings( array( 'viewport' ) ), array( 'include_desktop' => true ) );
+			foreach ( (array) $queries as $state => $query ) {
+				$cache[ ltrim( (string) $state, '@' ) ] = (string) $query;
+			}
+		}
+
+		return $cache;
+	}
+
+	/**
+	 * Hides the theme's page-title bar (UiCore's) on the screens a hero with a title shows on, when that is not every
+	 * screen. (When it is every screen the hiraste-hero-page body class does it.) The screens are cut with the same
+	 * media queries WordPress uses to hide the hero, so the bar and the hero are never both there or both missing.
+	 *
+	 * @param string[] $shown Screens the hero shows on.
+	 * @return string CSS.
+	 */
+	private static function title_bar_css( array $shown ): string {
+		$queries = self::viewport_queries();
+		$css     = '';
+		foreach ( $shown as $name ) {
+			if ( isset( $queries[ $name ] ) ) {
+				$css .= $queries[ $name ] . ' { .uicore-page-title, #uicore-page-title { display: none; } }';
+			}
+		}
+
+		return $css;
+	}
 	/**
 	 * Fills a new page with the layout it was started from.
 	 *
