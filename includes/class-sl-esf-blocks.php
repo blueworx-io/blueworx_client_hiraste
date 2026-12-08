@@ -73,6 +73,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
+		add_filter( 'body_class', array( $this, 'mark_hero_page' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -90,6 +91,8 @@ final class SL_ESF_Blocks {
 		$post = is_singular() ? get_queried_object() : null;
 		if ( $post instanceof WP_Post && ! post_password_required( $post ) && self::blocks_draw_section( parse_blocks( self::shown_part( $post ) ) ) ) {
 			wp_enqueue_style( 'sl-esf-fonts' );
+			// In the head, not the footer: the theme's title bar is hidden by this stylesheet, so it has to be there before the bar is drawn.
+			wp_enqueue_style( 'sl-esf-block-section' );
 		}
 	}
 
@@ -828,6 +831,21 @@ final class SL_ESF_Blocks {
 		}
 
 		return $show;
+	}
+
+	/**
+	 * Marks a page whose hero carries the main heading, so the stylesheet can hide a theme's page-title bar (UiCore's)
+	 * on it. Other pages are left as they are.
+	 *
+	 * @param mixed $classes Body classes.
+	 * @return mixed
+	 */
+	public function mark_hero_page( $classes ) {
+		if ( is_array( $classes ) && self::hero_title_shown() ) {
+			$classes[] = 'hiraste-hero-page';
+		}
+
+		return $classes;
 	}
 
 	/**

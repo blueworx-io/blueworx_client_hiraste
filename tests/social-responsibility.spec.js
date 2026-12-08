@@ -65,6 +65,34 @@ test.describe.serial('Social Responsibility page', () => {
     });
   };
 
+  test('the theme title bar is hidden above the hero and the headings stay in sentence case', async () => {
+    await open();
+    const p = admin.page;
+
+    // The theme (UiCore) is not on the test site, so stand in for what it does: a title bar, and capitals on every heading.
+    await expect(p.locator('body')).toHaveClass(/hiraste-hero-page/);
+    await p.evaluate(() => {
+      const bar = document.createElement('div');
+      bar.className = 'uicore-page-title';
+      bar.textContent = 'Theme title bar';
+      document.body.prepend(bar);
+      const style = document.createElement('style');
+      style.textContent = 'h1, h2, h3 { text-transform: uppercase; }';
+      document.head.appendChild(style);
+    });
+    await expect(p.locator('.uicore-page-title')).toBeHidden();
+    for (const sel of ['.hiraste-sr h1', '.hiraste-sr h2', '.hiraste-sr h3']) {
+      const transforms = await p.locator(sel).evaluateAll((els) => els.map((el) => getComputedStyle(el).textTransform));
+      if (sel !== '.hiraste-sr h3') expect(transforms.length, sel).toBeGreaterThan(0);
+      if (transforms.length) expect(new Set(transforms), sel).toEqual(new Set(['none']));
+    }
+    expect(await p.locator('.hiraste-sr__eyebrow').first().evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase');
+
+    // A page without a titled hero keeps the theme's bar.
+    await p.goto('/', { waitUntil: 'load' });
+    await expect(p.locator('body')).not.toHaveClass(/hiraste-hero-page/);
+  });
+
   test('has the sections, words and headings from the design', async () => {
     await open();
     const p = admin.page;

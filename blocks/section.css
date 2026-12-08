@@ -91,6 +91,25 @@ body:has(.hiraste-sr) {
 	}
 }
 
+/*
+ * The theme's own page-title bar (UiCore's) sits above the hero and repeats the page title. Pages with a titled
+ * hero get the hiraste-hero-page body class from the plugin, and only they lose the bar. Other pages keep it.
+ */
+body.hiraste-hero-page .uicore-page-title,
+body.hiraste-hero-page #uicore-page-title {
+	display: none;
+}
+
+/*
+ * Headings are sentence case, as designed. The theme sets every h1 to h3 to capitals; these selectors are
+ * more specific than that, so the design wins. The orange eyebrows above them stay in capitals.
+ */
+.hiraste-sr h1.hiraste-sr-hero__title,
+.hiraste-sr h2.hiraste-sr__heading,
+.hiraste-sr h3.hiraste-sr-criteria__title {
+	text-transform: none;
+}
+
 .hiraste-sr__heading {
 	max-width: var(--measure-wide);
 	margin: 0 auto var(--space-5);
