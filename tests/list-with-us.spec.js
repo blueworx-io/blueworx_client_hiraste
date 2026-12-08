@@ -368,14 +368,19 @@ test.describe.serial('List With Us page', () => {
     expect(definition.ok()).toBeTruthy();
     const { fields } = await definition.json();
     expect(fields).not.toContain('wp:srfm/phone');
-    const fresh = await admin.context.request.post('/wp-json/wp/v2/sureforms_form', { headers: admin.headers, data: { title: 'Telephone check', status: 'publish', content: fields } });
-    expect(fresh.ok()).toBeTruthy();
-    const freshId = (await fresh.json()).id;
-    const withFresh = blocksContent.replace('wp:hiraste/section-form {', `wp:hiraste/section-form {"formId":${freshId},`);
-    const other = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Telephone check page', status: 'draft', content: withFresh } });
-    expect(other.ok()).toBeTruthy();
-    const otherId = (await other.json()).id;
+    let freshId = 0;
+    let otherId = 0;
+    // Cleanup is in place before anything is made, so a failure part-way leaves nothing published.
     try {
+      const fresh = await admin.context.request.post('/wp-json/wp/v2/sureforms_form', { headers: admin.headers, data: { title: 'Telephone check', status: 'publish', content: fields } });
+      const freshBody = await fresh.json();
+      freshId = freshBody.id || 0;
+      expect(fresh.ok()).toBeTruthy();
+      const withFresh = blocksContent.replace('wp:hiraste/section-form {', `wp:hiraste/section-form {"formId":${freshId},`);
+      const other = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Telephone check page', status: 'draft', content: withFresh } });
+      const otherBody = await other.json();
+      otherId = otherBody.id || 0;
+      expect(other.ok()).toBeTruthy();
       await admin.page.setViewportSize({ width: 1440, height: 900 });
       await admin.page.goto(`/?page_id=${otherId}&preview=true`, { waitUntil: 'load' });
       const form = admin.page.locator('.hiraste-sr-form form.srfm-form');
@@ -391,8 +396,12 @@ test.describe.serial('List With Us page', () => {
       // The other text boxes are left alone.
       await expect(form.locator('.hiraste-lwu-field--name input.srfm-input-common')).not.toHaveAttribute('inputmode', /.*/);
     } finally {
-      await admin.context.request.delete(`/wp-json/wp/v2/pages/${otherId}?force=true`, { headers: admin.headers });
-      await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${freshId}?force=true`, { headers: admin.headers });
+      if (otherId) {
+        await admin.context.request.delete(`/wp-json/wp/v2/pages/${otherId}?force=true`, { headers: admin.headers });
+      }
+      if (freshId) {
+        await admin.context.request.delete(`/wp-json/wp/v2/sureforms_form/${freshId}?force=true`, { headers: admin.headers });
+      }
     }
   });
 
