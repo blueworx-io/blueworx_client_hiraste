@@ -155,8 +155,8 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
-	 * Whether the page being drawn is the Social Responsibility layout: a hero, an intro, photo-and-text sections and
-	 * the cards together, and none of the List With Us ones (the three points, the enquiry form). A page that only
+	 * Whether the page being drawn is the Social Responsibility layout: a hero, an intro and photo-and-text sections
+	 * together (the first version of the layout had no cards), and none of the List With Us ones (the three points, the enquiry form). A page that only
 	 * uses one or two of the sections is an ordinary page, and its wide photos are left alone.
 	 *
 	 * @return bool
@@ -173,7 +173,6 @@ final class SL_ESF_Blocks {
 			$found[ $key ] = self::blocks_have( $blocks, array( 'hiraste/section-hero' ) )
 				&& self::blocks_have( $blocks, array( 'hiraste/section-intro' ) )
 				&& self::blocks_have( $blocks, array( 'hiraste/section-feature' ) )
-				&& self::blocks_have( $blocks, array( 'hiraste/section-cards' ) )
 				&& ! self::blocks_have( $blocks, array( 'hiraste/section-criteria', 'hiraste/section-form' ) );
 		}
 
