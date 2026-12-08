@@ -105,6 +105,85 @@ test.describe.serial('Social Responsibility page', () => {
     loaded.forEach((w) => expect(w).toBeGreaterThan(0));
   });
 
+  test('the theme title bar is hidden above the hero, and subheadings stay in sentence case under a theme heading rule', async () => {
+    await open();
+    const p = admin.page;
+    await expect(p.locator('body')).toHaveClass(/hiraste-layout-page/);
+
+    // The UiCore theme prints a title bar above the content and gives every h2 capitals. The test site's theme
+    // is another one, so stand-ins for both are added, the heading rule written stronger than a plain class.
+    await p.evaluate(() => {
+      document.body.insertAdjacentHTML('afterbegin', '<div class="uicore-page-title" id="uicore-page-title"><h1>Social Responsibility</h1></div>');
+      const style = document.createElement('style');
+      style.textContent = 'body h2:not(.x):not(.y) { text-transform: uppercase; }';
+      document.head.appendChild(style);
+    });
+    await expect(p.locator('.uicore-page-title')).toBeHidden();
+    const transforms = await p.locator('.hiraste-sr h2').evaluateAll((list) => list.map((e) => getComputedStyle(e).textTransform));
+    expect(transforms.length).toBeGreaterThan(0);
+    transforms.forEach((t) => expect(t).toBe('none'));
+    // The orange labels stay in capitals.
+    const eyebrow = await p.locator('.hiraste-sr__eyebrow').first().evaluate((e) => getComputedStyle(e).textTransform);
+    expect(eyebrow).toBe('uppercase');
+
+    // A page with no hero is not touched.
+    const plain = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Plain page', status: 'draft', content: '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' } });
+    const plainId = (await plain.json()).id;
+    try {
+      await p.goto(`/?page_id=${plainId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${plainId}?force=true`, { headers: admin.headers });
+    }
+  });
+
+  test('each screen size shows one main heading: the hero where it is shown, the theme title where it is hidden', async () => {
+    // An editor can hide a block everywhere (WordPress 6.9+) or on some screen sizes only (7.0+). Whatever this
+    // WordPress does with the setting, the theme's title must be on show exactly where the hero is not, so no screen
+    // has two main headings or none. No WordPress version is looked up: the page itself shows what was drawn.
+    test.setTimeout(240_000);
+    const p = admin.page;
+    let hiddenSomewhere = false;
+    try {
+      for (const visibility of ['false', '{"viewport":{"mobile":false}}', '{"viewport":{"tablet":false,"desktop":false}}', '{"viewport":{"mobile":true}}']) {
+        const hidden = blocksContent.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"blockVisibility":${visibility}},`);
+        expect(hidden).not.toBe(blocksContent);
+        const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Hidden hero', status: 'draft', content: hidden } });
+        const id = (await made.json()).id;
+        try {
+          // A phone, a small tablet and a desktop.
+          for (const width of [375, 600, 1440]) {
+            await p.setViewportSize({ width, height: 900 });
+            await p.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+            // Stand-ins for the title bars UiCore and Hello Elementor print above the content.
+            await p.evaluate(() => {
+              document.body.insertAdjacentHTML('afterbegin', '<div class="uicore-page-title"><h1>Hidden hero</h1></div><div class="page-header"><h1 class="entry-title">Hidden hero</h1></div>');
+            });
+            const where = `${visibility} at ${width}px`;
+            // The draft really opened, not a 404.
+            await expect(p, where).toHaveTitle(/Hidden hero/);
+            await expect(p.locator('.hiraste-sr').first(), where).toBeAttached();
+            const heroShown = await p.locator('.hiraste-sr h1').isVisible();
+            hiddenSomewhere = hiddenSomewhere || !heroShown;
+            for (const title of ['h1.wp-block-post-title', '.uicore-page-title', '.page-header']) {
+              if (heroShown) {
+                await expect(p.locator(title), `${title}, ${where}`).toBeHidden();
+              } else {
+                await expect(p.locator(title), `${title}, ${where}`).toBeVisible();
+              }
+            }
+          }
+        } finally {
+          await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+        }
+      }
+    } finally {
+      await p.setViewportSize({ width: 1280, height: 720 });
+    }
+    // The test site runs the latest WordPress, which hides blocks, so the hidden cases above really were tested.
+    expect(hiddenSomewhere).toBe(true);
+  });
+
   test('a new page started from the layout opens with its sections; other new pages are plain', async () => {
     const start = async (query) => {
       const res = await admin.context.request.get(`/wp-admin/post-new.php?post_type=page${query}`, { timeout: 60_000 });
@@ -468,6 +547,7 @@ test.describe.serial('Social Responsibility page', () => {
   }
 
   test('is locked: words can change, the layout cannot', async ({ browser }) => {
+    test.setTimeout(180_000);
     // The page was locked the moment it was made.
     const full = await admin.context.request.get(`/wp-json/wp/v2/pages/${pageId}?context=edit`, { headers: admin.headers });
     expect((await full.json()).meta._blueworx_page_lock).toBe(true);
@@ -508,6 +588,16 @@ test.describe.serial('Social Responsibility page', () => {
       expect(afterLayout).not.toContain('"photoHeight":900');
       expect(afterLayout).toContain('"band":true');
       expect(afterLayout).toContain('"photoSide":"right"');
+      // Hiding a section (all screens, or only phones) is layout too: a save that hides one is put back.
+      // A note an editor adds is linked to its section in the same metadata, and keeps its link.
+      for (const visibility of ['false', '{"viewport":{"mobile":false}}']) {
+        const hideTry = afterLayout.replace('<!-- wp:hiraste/section-hero {', `<!-- wp:hiraste/section-hero {"metadata":{"noteId":7,"blockVisibility":${visibility}},`);
+        expect(hideTry).toContain('blockVisibility');
+        expect((await client.context.request.post(url, { headers: client.headers, data: { content: hideTry } })).ok()).toBeTruthy();
+        const afterHide = (await (await admin.context.request.get(`${url}?context=edit`, { headers: admin.headers })).json()).content.raw;
+        expect(afterHide).not.toContain('blockVisibility');
+        expect(afterHide).toContain('"noteId":7');
+      }
       // Extra CSS classes are layout too, and the two photo cards can be edited but not added to or taken away.
       const cardsTag = /<!-- wp:hiraste\/section-cards (\{.*\}) \/-->/.exec(afterLayout);
       expect(cardsTag).toBeTruthy();

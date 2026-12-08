@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.1
+Stable tag: 0.15.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,12 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.3 =
+* Fix: when the hero is hidden on some screens, the theme's page title shows on just those screens, so each screen has one main heading.
+
+= 0.15.2 =
+* Fix: Social Responsibility and List With Us pages no longer show the theme's page-title bar above the hero, and their subheadings show in sentence case instead of capitals.
 
 = 0.15.1 =
 * Fix: the Site Kit analytics dashboard in the admin can no longer hold the server for minutes. Every call to Google now has a 12-second timeout, and one Site Kit request gets 15 seconds in total. A report that cannot load in time shows Site Kit's usual "could not load" message instead. Needs Site Kit 1.177.0 or newer; an older Site Kit shows an administrator a warning.

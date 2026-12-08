@@ -1,0 +1,2 @@
+### Fixed
+- Social Responsibility and List With Us pages (0.15.3): when an editor hides the hero, the theme's page title shows on exactly the screens where the hero is hidden, so every screen has one main heading, never two or none. This works whether WordPress or the Gutenberg plugin does the hiding, and a hiding rule the site's WordPress does not support is ignored, as WordPress itself ignores it.
