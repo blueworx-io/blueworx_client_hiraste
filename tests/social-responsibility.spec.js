@@ -105,6 +105,38 @@ test.describe.serial('Social Responsibility page', () => {
     loaded.forEach((w) => expect(w).toBeGreaterThan(0));
   });
 
+  test('the theme title bar is hidden above the hero, and subheadings stay in sentence case under a theme heading rule', async () => {
+    await open();
+    const p = admin.page;
+    await expect(p.locator('body')).toHaveClass(/hiraste-layout-page/);
+
+    // The UiCore theme prints a title bar above the content and gives every h2 capitals. The test site's theme
+    // is another one, so stand-ins for both are added, the heading rule written stronger than a plain class.
+    await p.evaluate(() => {
+      document.body.insertAdjacentHTML('afterbegin', '<div class="uicore-page-title" id="uicore-page-title"><h1>Social Responsibility</h1></div>');
+      const style = document.createElement('style');
+      style.textContent = 'body h2:not(.x):not(.y) { text-transform: uppercase; }';
+      document.head.appendChild(style);
+    });
+    await expect(p.locator('.uicore-page-title')).toBeHidden();
+    const transforms = await p.locator('.hiraste-sr h2').evaluateAll((list) => list.map((e) => getComputedStyle(e).textTransform));
+    expect(transforms.length).toBeGreaterThan(0);
+    transforms.forEach((t) => expect(t).toBe('none'));
+    // The orange labels stay in capitals.
+    const eyebrow = await p.locator('.hiraste-sr__eyebrow').first().evaluate((e) => getComputedStyle(e).textTransform);
+    expect(eyebrow).toBe('uppercase');
+
+    // A page with no hero is not touched.
+    const plain = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Plain page', status: 'draft', content: '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' } });
+    const plainId = (await plain.json()).id;
+    try {
+      await p.goto(`/?page_id=${plainId}&preview=true`, { waitUntil: 'load' });
+      await expect(p.locator('body')).not.toHaveClass(/hiraste-layout-page/);
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${plainId}?force=true`, { headers: admin.headers });
+    }
+  });
+
   test('a new page started from the layout opens with its sections; other new pages are plain', async () => {
     const start = async (query) => {
       const res = await admin.context.request.get(`/wp-admin/post-new.php?post_type=page${query}`, { timeout: 60_000 });

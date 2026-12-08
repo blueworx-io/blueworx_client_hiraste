@@ -1,0 +1,2 @@
+### Fixed
+- Social Responsibility and List With Us pages (0.15.2): the theme's own page-title bar is hidden above the hero, so the page title no longer shows twice (written for UiCore's title bar; the pages are checked on the live site). The Merriweather subheadings show in sentence case as designed, instead of capitals from the theme's heading style; the orange labels stay in capitals. The Social Responsibility wide photo is still the 768px picture: no larger one could be fetched, so a bigger export is needed from Figma.

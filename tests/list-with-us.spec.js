@@ -129,6 +129,22 @@ test.describe.serial('List With Us page', () => {
     loaded.forEach((w) => expect(w).toBeGreaterThan(0));
   });
 
+  test('shares the title-bar and sentence-case fixes with Social Responsibility', async () => {
+    await open();
+    const p = admin.page;
+    await expect(p.locator('body')).toHaveClass(/hiraste-layout-page/);
+    await p.evaluate(() => {
+      document.body.insertAdjacentHTML('afterbegin', '<div class="uicore-page-title"><h1>List With Us</h1></div>');
+      const style = document.createElement('style');
+      style.textContent = 'body h2:not(.x):not(.y) { text-transform: uppercase; }';
+      document.head.appendChild(style);
+    });
+    await expect(p.locator('.uicore-page-title')).toBeHidden();
+    const transforms = await p.locator('.hiraste-sr h2').evaluateAll((list) => list.map((e) => getComputedStyle(e).textTransform));
+    expect(transforms.length).toBeGreaterThan(0);
+    transforms.forEach((t) => expect(t).toBe('none'));
+  });
+
   test('matches the design measures on desktop', async () => {
     await open(1440);
     const p = admin.page;

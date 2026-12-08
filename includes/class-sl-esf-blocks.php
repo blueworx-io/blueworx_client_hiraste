@@ -73,6 +73,7 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_content', array( $this, 'fill_new_page' ), 10, 2 );
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
+		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -90,7 +91,24 @@ final class SL_ESF_Blocks {
 		$post = is_singular() ? get_queried_object() : null;
 		if ( $post instanceof WP_Post && ! post_password_required( $post ) && self::blocks_draw_section( parse_blocks( self::shown_part( $post ) ) ) ) {
 			wp_enqueue_style( 'sl-esf-fonts' );
+			// In the head too, so the theme's title bar is hidden before it is first drawn.
+			wp_enqueue_style( 'sl-esf-block-section' );
 		}
+	}
+
+	/**
+	 * Marks a page whose hero is shown with a body class. The section styles use it to hide a theme's own page-title
+	 * bar (UiCore prints one above the content), since the hero is the page's heading.
+	 *
+	 * @param mixed $classes Body classes.
+	 * @return mixed
+	 */
+	public function add_layout_body_class( $classes ) {
+		if ( is_array( $classes ) && self::hero_title_shown() ) {
+			$classes[] = 'hiraste-layout-page';
+		}
+
+		return $classes;
 	}
 
 	/**

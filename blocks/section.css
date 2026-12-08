@@ -91,6 +91,18 @@ body:has(.hiraste-sr) {
 	}
 }
 
+/* The theme's own page-title bar (UiCore's) is hidden on a page whose hero already shows the title. */
+body.hiraste-layout-page .uicore-page-title,
+body.hiraste-layout-page #uicore-page-title,
+body.hiraste-layout-page .uicore-page-title-wrapper {
+	display: none;
+}
+
+/* Sentence case, as typed. UiCore's global h2 rule makes every h2 capitals, so this is written to win over it. */
+.hiraste-sr h2.hiraste-sr__heading {
+	text-transform: none !important;
+}
+
 .hiraste-sr__heading {
 	max-width: var(--measure-wide);
 	margin: 0 auto var(--space-5);
