@@ -170,7 +170,8 @@ test.describe.serial('List With Us page', () => {
     expect(field.h).toBe(54);
     expect(field.bg).toBe('rgb(247, 242, 236)');
     expect(field.border).toBe('1px rgb(37, 90, 107)');
-    const guests = await size('.hiraste-lwu-field--capacity input');
+    // The number box's edge is drawn by its wrapper.
+    const guests = await size('.hiraste-lwu-field--capacity .srfm-input-content');
     expect(guests.h).toBe(54);
     const answer = await size('.hiraste-lwu-field--special textarea');
     expect(answer.h).toBeGreaterThanOrEqual(399);
@@ -188,6 +189,123 @@ test.describe.serial('List With Us page', () => {
 
     await p.locator('.hiraste-sr-form').screenshot({ path: path.join(SHOTS, 'form-desktop.png') });
     await p.screenshot({ path: path.join(SHOTS, 'page-desktop.png'), fullPage: true });
+  });
+
+  // Figma file OWDHiiWviwy7Bx4MsV6kLz, frame 8:5494: positions in px from the top of the hero at 1440 wide.
+  // Gaps set by the layout are exact; positions that follow wrapped words get a few px either way.
+  test('places every section and form part where the Figma frame has it', async () => {
+    await open(1440);
+    const p = admin.page;
+    const m = await p.evaluate(() => {
+      const top0 = document.querySelector('.hiraste-sr-hero').getBoundingClientRect().top;
+      const r = (el) => { const b = el.getBoundingClientRect(); return { y: Math.round(b.top - top0), b: Math.round(b.bottom - top0), x: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const q = (s) => r(document.querySelector(s));
+      const label = document.querySelector('.hiraste-lwu-field--property-name .srfm-block-label');
+      const star = label.querySelector('.srfm-required');
+      const tel = document.querySelector('.hiraste-lwu-field--telephone');
+      const answer = document.querySelector('.hiraste-lwu-field--special textarea');
+      const button = document.querySelector('.srfm-submit-button');
+      return {
+        heroCrop: getComputedStyle(document.querySelector('.hiraste-sr-hero__image')).objectPosition,
+        lines: [...document.querySelectorAll('.hiraste-sr__line')].map(r),
+        eyebrow: q('.hiraste-sr-intro .hiraste-sr__eyebrow'),
+        photo: q('.hiraste-sr-photo__image'),
+        pointsHeading: q('.hiraste-sr-criteria .hiraste-sr__heading'),
+        points: q('.hiraste-sr-criteria__list'),
+        bar: q('.hiraste-sr-criteria__bar'),
+        pointTitle: q('.hiraste-sr-criteria__title'),
+        closing: q('.hiraste-sr-criteria__closing'),
+        signoff: q('.hiraste-sr-criteria .hiraste-sr__signoff'),
+        box: q('.hiraste-sr-form__box'),
+        formHeading: q('.hiraste-sr-form__heading'),
+        formIntro: q('.hiraste-sr-form__intro'),
+        fields: Object.fromEntries([...document.querySelectorAll('.hiraste-lwu-field')].map((f) => [f.className.match(/hiraste-lwu-field--([\w-]+)/)[1], r(f)])),
+        boxes: [...document.querySelectorAll('.hiraste-lwu-field .srfm-input-common')].map((i) => ({ ...r(i), radius: getComputedStyle(i).borderRadius })),
+        answer: { ...r(answer), resize: getComputedStyle(answer).resize },
+        labelStyle: { weight: getComputedStyle(label).fontWeight, line: getComputedStyle(label).lineHeight, gap: Math.round(document.querySelector('.hiraste-lwu-field--property-name input').getBoundingClientRect().top - label.getBoundingClientRect().bottom), text: label.textContent.replace(/\s+/g, ' ').trim(), starGap: (() => { const t = [...label.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); const rg = document.createRange(); rg.selectNodeContents(t); const w = rg.getBoundingClientRect(); const s = star.getBoundingClientRect(); return { x: Math.round(s.left - w.right), y: Math.round(s.top - w.top) }; })() },
+        star: getComputedStyle(star).color,
+        tel: { picker: !!tel.querySelector('.iti, .iti__country-container'), type: tel.querySelector('input').type },
+        button: { ...r(button), spacing: getComputedStyle(button).letterSpacing },
+        band: q('.hiraste-sr-cards__band'),
+        cards: q('.hiraste-sr-cards__list'),
+        titles: [...document.querySelectorAll('.hiraste-sr img')].map((i) => i.getAttribute('title')),
+      };
+    });
+    const near = (actual, expected, what, slack = 3) => expect(Math.abs(actual - expected), `${what}: ${actual}, design ${expected}`).toBeLessThanOrEqual(slack);
+
+    // 1. Hero photo cropped to show the whole castle tower.
+    expect(m.heroCrop).toBe('50% 25%');
+
+    // 2. The orange lines: under the hero, over the wide photo's top and bottom, over the sand band's top.
+    near(m.lines[0].y, 372, 'line under the hero', 0);
+    near(m.lines[1].y, 872, 'line above the wide photo');
+    near(m.photo.y - m.lines[1].y, 69, 'wide photo starts down its line', 1);
+    near(m.photo.b - m.lines[2].y, 78, 'next line runs over the photo bottom', 1);
+    near(m.band.y - m.lines[4].y, 74, 'sand band starts down its line', 1);
+
+    // 3. Gaps.
+    near(m.eyebrow.y - m.lines[0].b, 41, 'line to LIST WITH US', 1);
+    near(m.pointsHeading.y - m.lines[2].b, 51, 'line to the points heading', 1);
+    expect(m.pointsHeading.h, 'the points heading fits on one line').toBeLessThan(50);
+    near(m.points.y - m.pointsHeading.b, 56, 'heading to the points', 1);
+    near(m.pointTitle.y - m.bar.b, 16, 'bar to point title', 1);
+    near(m.closing.y - m.points.b, 60, 'points to the closing line', 1);
+    near(m.signoff.y - m.closing.b, 40, 'closing line to sign-off', 1);
+    near(m.lines[3].y - m.signoff.b, 48, 'sign-off to the next line', 1);
+
+    // 4. No hover title on the photos.
+    m.titles.forEach((t) => expect(t || '').toBe(''));
+
+    // 5. The form box.
+    expect(m.box.h).toBe(760);
+    near(m.formHeading.y - m.box.y, 34, 'box top to heading', 1);
+    near(m.formIntro.y - m.formHeading.b, 29, 'heading to intro', 1);
+    near(m.fields['property-name'].y - m.formIntro.b, 40, 'intro to the first labels', 1);
+
+    // 6. The field grid: 44px in, 1192px across, 308 + 20 + 308, then the answer box 62px on.
+    near(m.fields['property-name'].x - m.box.x, 44, 'fields start inside the box', 0);
+    expect(m.fields['property-name'].w).toBe(308);
+    near(m.fields.website.x - (m.fields['property-name'].x + 308), 20, 'gap between the left columns', 0);
+    near(m.fields.special.x - (m.fields.website.x + 308), 62, 'gap before the answer box', 0);
+    expect(m.fields.special.w).toBe(494);
+    near(m.fields.special.x + m.fields.special.w - m.fields['property-name'].x, 1192, 'fields span', 0);
+    near(m.fields.location.y - m.fields['property-name'].y, 115, 'one field row to the next', 1);
+    near(m.answer.h, 399, 'answer box height', 1);
+
+    // 7. Square boxes, regular labels 8px above them, the star in the label colour straight after the word.
+    m.boxes.forEach((b) => expect(b.radius).toBe('0px'));
+    expect(m.answer.resize).toBe('none');
+    expect(m.labelStyle).toMatchObject({ weight: '400', line: '25.6px', gap: 8, text: 'Property name *' });
+    // SureForms writes a space before the star; it shows straight after the word on the same line.
+    expect(Math.abs(m.labelStyle.starGap.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.labelStyle.starGap.y)).toBeLessThanOrEqual(2);
+    expect(m.star).toBe('rgb(37, 90, 107)');
+
+    // 8. Telephone is a plain box with no country picker.
+    expect(m.tel).toEqual({ picker: false, type: 'text' });
+
+    // 9. Submit: 44px tall, 50px under the answer box, 56px from the box bottom.
+    expect(m.button).toMatchObject({ w: 257, h: 44, spacing: '0.7px' });
+    near(m.button.y - m.answer.b, 50, 'answer box to Submit', 1);
+    near(m.box.b - m.button.b, 56, 'Submit to the box bottom', 1);
+
+    // 10. Destinations / Collections band.
+    near(m.cards.y - m.band.y, 151, 'band top to the cards', 0);
+    near(m.band.b - m.cards.b, 185, 'cards to the band bottom', 0);
+    near(m.band.b, 3957, 'page height to the end of the band', 12);
+  });
+
+  test('moves the crop on a List With Us hero saved before the design change', async () => {
+    const older = blocksContent.replace(/,"imagePosition":"50% 25%"/, '');
+    expect(older).not.toContain('imagePosition');
+    const made = await admin.context.request.post('/wp-json/wp/v2/pages', { headers: admin.headers, data: { title: 'Older List With Us', status: 'draft', content: older } });
+    const id = (await made.json()).id;
+    try {
+      await admin.page.goto(`/?page_id=${id}&preview=true`, { waitUntil: 'load' });
+      await expect(admin.page.locator('.hiraste-sr-hero__image')).toHaveCSS('object-position', '50% 25%');
+    } finally {
+      await admin.context.request.delete(`/wp-json/wp/v2/pages/${id}?force=true`, { headers: admin.headers });
+    }
   });
 
   test('has the eight fields, the six starred in the design required, and no extras', async () => {

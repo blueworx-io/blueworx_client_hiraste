@@ -23,6 +23,6 @@ if ( '' === $sl_image_url ) {
 		<span class="hiraste-sr__line" aria-hidden="true"></span>
 	<?php endif; ?>
 	<div class="hiraste-sr__inner">
-		<img class="hiraste-sr-photo__image" src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" loading="lazy" decoding="async">
+		<img class="hiraste-sr-photo__image" title="" src="<?php echo esc_url( $sl_image_url ); ?>" alt="<?php echo esc_attr( $sl_image_alt ); ?>" loading="lazy" decoding="async">
 	</div>
 </section>

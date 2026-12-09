@@ -402,7 +402,7 @@ body.hiraste-full-layout .content-area::before {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--point-gap);
 	max-width: 1280px;
-	margin: 0 auto var(--space-5);
+	margin: 0 auto var(--points-closing-gap);
 	padding: 0;
 	list-style: none;
 	text-align: center;
@@ -418,7 +418,7 @@ body.hiraste-full-layout .content-area::before {
 	display: block;
 	width: var(--bar-width);
 	height: var(--bar-height);
-	margin: 0 auto var(--space-3);
+	margin: 0 auto var(--space-2);
 	background: var(--color-heading);
 }
 
@@ -433,15 +433,52 @@ body.hiraste-full-layout .content-area::before {
 	text-align: center;
 }
 
+.hiraste-sr .hiraste-sr-criteria__item > :last-child {
+	margin-bottom: 0;
+}
+
 .hiraste-sr .hiraste-sr-criteria__closing {
 	max-width: var(--measure);
 	margin: 0 auto;
 	text-align: center;
 }
 
-/* The points follow their heading by a full 48px, as the design for this page has them. */
+/* The points follow their heading by 56px, as the design for this page has them. */
 .hiraste-sr-criteria__inner .hiraste-sr__heading {
-	margin-bottom: var(--space-5);
+	margin-bottom: var(--points-gap);
+}
+
+/*
+ * List With Us spacing. These sections share a parent with the three points (only that page has them), so the
+ * Social Responsibility page keeps its own spacing.
+ */
+:has(> .hiraste-sr-criteria) > .hiraste-sr-intro .hiraste-sr__inner {
+	padding-top: var(--lwu-intro-top);
+	padding-bottom: var(--lwu-intro-bottom);
+}
+
+/* The wide photo starts partway down its orange line, and the next line runs over its bottom edge. */
+:has(> .hiraste-sr-criteria) > .hiraste-sr-photo:not(.hiraste-sr-photo--bare) .hiraste-sr__inner {
+	margin-top: calc(var(--lwu-photo-overlap-top) * -1);
+	padding-top: 0;
+}
+
+:has(> .hiraste-sr-criteria) > .hiraste-sr.hiraste-sr-photo:not(.hiraste-sr-photo--bare):has(+ .hiraste-sr > .hiraste-sr__line) {
+	margin-bottom: calc(var(--lwu-photo-overlap-bottom) * -1);
+}
+
+.hiraste-sr-criteria .hiraste-sr-criteria__inner {
+	padding-top: var(--lwu-points-top);
+	padding-bottom: var(--lwu-points-bottom);
+}
+
+.hiraste-sr-form .hiraste-sr-form__inner {
+	padding-top: var(--lwu-form-top);
+	padding-bottom: var(--lwu-form-bottom);
+}
+
+:has(> .hiraste-sr-criteria) > .hiraste-sr-cards .hiraste-sr-cards__band .hiraste-sr__inner {
+	padding-bottom: var(--lwu-cards-bottom);
 }
 
 /* The form box: sand, with a thin teal edge. */
@@ -449,19 +486,19 @@ body.hiraste-full-layout .content-area::before {
 	max-width: 1280px;
 	min-height: var(--form-box-height);
 	margin-inline: auto;
-	padding: var(--space-6) var(--form-padding);
+	padding: var(--form-padding-top) var(--form-padding) var(--form-padding-bottom);
 	border: 1px solid var(--color-text);
 	background: var(--color-surface);
 }
 
 .hiraste-sr .hiraste-sr-form__heading {
-	margin-bottom: var(--space-2);
+	margin-bottom: var(--form-heading-gap);
 	font-size: var(--text-form-heading);
 	letter-spacing: var(--letter-spacing-title);
 }
 
 .hiraste-sr .hiraste-sr-form__intro {
-	margin: 0 0 var(--space-5);
+	margin: 0 0 var(--form-intro-gap);
 	text-align: center;
 }
 
@@ -484,6 +521,12 @@ body.hiraste-full-layout .content-area::before {
 	--srfm-color-input-border: var(--color-text);
 	--srfm-color-input-border-hover: var(--color-text);
 	--srfm-btn-color-hover: var(--color-text);
+	--srfm-input-field-border-radius: 0;
+	--srfm-input-label-gap: 0;
+	--srfm-input-field-margin-top: 0;
+	--srfm-input-field-margin-bottom: 0;
+	--srfm-input-height: var(--field-height);
+	--srfm-btn-border-radius: 0;
 	--srfm-instant-form-padding-top: 0;
 	--srfm-instant-form-padding-right: 0;
 	--srfm-instant-form-padding-bottom: 0;
@@ -499,12 +542,13 @@ body.hiraste-full-layout .content-area::before {
 	display: none;
 }
 
+/* Two 308px columns 20px apart, then the 494px answer box 62px further on: 1192px in all. */
 .hiraste-sr-form .srfm-form-container .srfm-form {
 	display: grid;
-	grid-template-columns: 308fr 308fr 494fr;
+	grid-template-columns: minmax(0, 308fr) minmax(0, 308fr) minmax(0, 536fr);
 	grid-template-rows: repeat(4, auto) auto;
-	gap: var(--space-1) var(--space-2);
-	max-width: 1150px;
+	gap: var(--field-row-gap) var(--field-column-gap);
+	max-width: 1192px;
 	margin-inline: auto;
 	font-family: var(--font-body);
 }
@@ -516,10 +560,20 @@ body.hiraste-full-layout .content-area::before {
 }
 
 .hiraste-sr-form .srfm-form .hiraste-lwu-field {
+	position: relative;
 	width: auto;
 	max-width: none;
 	margin: 0;
 	padding: 0;
+}
+
+/* A field's error note sits in the gap under its box, so the boxes keep the design's spacing. */
+.hiraste-sr-form .srfm-form .hiraste-lwu-field .srfm-error-wrap {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	min-height: 0;
 }
 
 .hiraste-sr-form .srfm-form .hiraste-lwu-field--property-name { grid-column: 1; grid-row: 1; }
@@ -535,6 +589,7 @@ body.hiraste-full-layout .content-area::before {
 	flex-direction: column;
 	grid-column: 3;
 	grid-row: 1 / span 4;
+	margin-left: var(--field-answer-gap);
 }
 
 .hiraste-sr-form .srfm-form .hiraste-lwu-field--special .srfm-block-wrap {
@@ -543,9 +598,14 @@ body.hiraste-full-layout .content-area::before {
 	flex-direction: column;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block-label {
-	display: block;
-	margin-bottom: var(--space-1);
+/* Labels: regular weight, 8px above the box. As a flex row the space SureForms leaves before the star goes, so
+   it reads "Property name*". */
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block .srfm-block-label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	margin: 0 0 var(--space-1);
+	padding: 0;
 	color: var(--color-text);
 	font-family: var(--font-body);
 	font-size: var(--text-body);
@@ -553,11 +613,12 @@ body.hiraste-full-layout .content-area::before {
 	line-height: 1.6;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block input.srfm-input-common,
-.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block .srfm-block-wrap input.srfm-input-common,
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block .srfm-block-wrap textarea.srfm-input-common {
 	box-sizing: border-box;
 	width: 100%;
 	min-height: var(--field-height);
+	margin: 0;
 	padding: var(--space-1) var(--space-2);
 	border: 1px solid var(--color-text);
 	border-radius: 0;
@@ -568,17 +629,27 @@ body.hiraste-full-layout .content-area::before {
 	font-size: var(--text-body);
 }
 
-.hiraste-sr-form .srfm-form .srfm-input-content {
+/* The number box is drawn by a wrapper with its own edge, so the box inside it has none. */
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-number-block .srfm-block-wrap .srfm-input-content {
 	min-height: var(--field-height);
+	margin: 0;
 }
 
-.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-number-block .srfm-block-wrap .srfm-input-content input.srfm-input-common {
+	min-height: 0;
+	height: 100%;
+	border: 0;
+}
+
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-textarea-block .srfm-block-wrap textarea.srfm-input-common {
 	flex: 1;
 	min-height: var(--textarea-height);
-	resize: vertical;
+	resize: none;
 }
 
-.hiraste-sr-form .srfm-form .srfm-required {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-block-label .srfm-required {
+	margin: 0;
+	padding: 0;
 	color: var(--color-text);
 }
 
@@ -603,7 +674,7 @@ body.hiraste-full-layout .content-area::before {
 	grid-column: 1 / -1;
 	grid-row: 5;
 	justify-content: center;
-	margin-top: var(--space-2);
+	margin-top: calc(var(--submit-gap) - var(--field-row-gap));
 }
 
 .hiraste-sr-form .srfm-form .srfm-submit-container .wp-block-button {
@@ -612,10 +683,11 @@ body.hiraste-full-layout .content-area::before {
 	text-align: center !important;
 }
 
-.hiraste-sr-form .srfm-form .srfm-submit-button {
+.hiraste-sr-form .srfm-form-container .srfm-form .srfm-submit-button {
 	width: 100%;
-	min-height: var(--field-height);
-	border: 1px solid var(--color-text);
+	min-height: var(--button-height);
+	padding: 12px 32px;
+	border: 0;
 	border-radius: 0;
 	background: var(--color-text);
 	color: var(--color-on-image);
@@ -623,7 +695,7 @@ body.hiraste-full-layout .content-area::before {
 	font-size: var(--text-button);
 	font-weight: 600;
 	letter-spacing: var(--letter-spacing-button);
-	line-height: 1.2;
+	line-height: 1.4;
 	text-transform: uppercase;
 	cursor: pointer;
 }
@@ -656,7 +728,11 @@ body.hiraste-full-layout .content-area::before {
 		grid-row: auto;
 	}
 
-	.hiraste-sr-form .srfm-form .srfm-block textarea.srfm-input-common {
+	.hiraste-sr-form .srfm-form .hiraste-lwu-field--special {
+		margin-left: 0;
+	}
+
+	.hiraste-sr-form .srfm-form-container .srfm-form .srfm-textarea-block .srfm-block-wrap textarea.srfm-input-common {
 		min-height: var(--textarea-height-small);
 	}
 }
