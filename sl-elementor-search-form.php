@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.15.5
+ * Version: 0.16.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.15.5' );
+define( 'SL_ESF_VERSION', '0.16.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -339,7 +339,7 @@ final class SL_ESF_Plugin {
 			],
 			[
 				'title' => __( 'Site-wide Simple Search', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Shows a plain search box at the top of every page. It searches property and destination names and gives the same results as the Where box in Advanced Search. Add [hiraste_simple_search] to put it somewhere else; to switch off the automatic box, use the sl_esf_show_site_search filter.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Shows a round search button on every page that opens a plain search box in a popup. It searches property and destination names and gives the same results as the Where box in Advanced Search. Switch it on or off and choose its corner under Simple Search at the top of this page. Add [hiraste_simple_search] to put a search box straight into a page.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'Property Related Items Widget', 'blueworx-hiraste-enhancements' ),
@@ -389,6 +389,8 @@ final class SL_ESF_Plugin {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'Active Enhancements', 'blueworx-hiraste-enhancements' ); ?></h1>
+			<?php SL_ESF_Site_Search::render_settings_form(); ?>
+			<h2><?php echo esc_html__( 'Features', 'blueworx-hiraste-enhancements' ); ?></h2>
 			<p><?php echo esc_html__( 'These features are currently active in this plugin.', 'blueworx-hiraste-enhancements' ); ?></p>
 			<div style="display:grid;gap:16px;max-width:1200px;">
 				<?php foreach ( $features as $feature ) : ?>
