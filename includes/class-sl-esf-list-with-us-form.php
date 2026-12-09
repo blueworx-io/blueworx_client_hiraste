@@ -222,7 +222,7 @@ final class SL_ESF_List_With_Us_Form {
 	/**
 	 * One SureForms field as saved in the form.
 	 *
-	 * @param string $type  Field type (input, email, url, phone, number, textarea).
+	 * @param string $type  Field type (input, email, url, number, textarea).
 	 * @param string $slug  The field's name inside the form.
 	 * @param string $label Words above the box.
 	 * @param bool   $required Whether it must be filled in.
@@ -256,7 +256,8 @@ final class SL_ESF_List_With_Us_Form {
 			. self::field( 'number', 'guest-capacity', 'Guest capacity', true, 'capacity' )
 			. self::field( 'input', 'your-name', 'Your name', true, 'name' )
 			. self::field( 'email', 'email', 'Email', true, 'email' )
-			. self::field( 'phone', 'telephone', 'Telephone', false, 'telephone' )
+			// A plain box: SureForms' own phone field always adds a country flag picker, which the design does not have.
+			. self::field( 'input', 'telephone', 'Telephone', false, 'telephone' )
 			. self::field( 'textarea', 'what-makes-your-place-special', 'What makes your place special?', true, 'special' );
 	}
 

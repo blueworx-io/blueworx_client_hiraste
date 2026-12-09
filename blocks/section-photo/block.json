@@ -11,7 +11,8 @@
 		"align": { "type": "string", "default": "full" },
 		"imageId": { "type": "integer", "default": 0 },
 		"imageUrl": { "type": "string", "default": "" },
-		"imageAlt": { "type": "string", "default": "" }
+		"imageAlt": { "type": "string", "default": "" },
+		"line": { "type": "boolean", "default": true }
 	},
 	"supports": {
 		"html": false,

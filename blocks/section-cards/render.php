@@ -39,7 +39,7 @@ if ( ! $sl_cards ) {
 					<li>
 						<a class="hiraste-sr-cards__card" href="<?php echo esc_url( $sl_card['url'] ); ?>">
 							<?php if ( '' !== $sl_card['imageUrl'] ) : ?>
-								<span class="hiraste-sr-cards__photo"><img src="<?php echo esc_url( $sl_card['imageUrl'] ); ?>" alt="<?php echo esc_attr( $sl_card['imageAlt'] ); ?>" loading="lazy" decoding="async"></span>
+								<span class="hiraste-sr-cards__photo"><img class="hiraste-sr-cards__image" title="" src="<?php echo esc_url( $sl_card['imageUrl'] ); ?>" alt="<?php echo esc_attr( $sl_card['imageAlt'] ); ?>" loading="lazy" decoding="async"></span>
 							<?php endif; ?>
 							<span class="hiraste-sr-cards__label"><?php echo esc_html( $sl_card['label'] ); ?></span>
 						</a>

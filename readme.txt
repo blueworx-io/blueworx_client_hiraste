@@ -47,6 +47,12 @@ Current enhancements include:
 = 0.16.0 =
 * The search bar along the top of every page is now a round search button that floats in a corner. It opens the same search box in a popup. Turn it on or off, and choose its corner and distance from the edge, in Settings > Active Enhancements.
 
+= 0.15.5 =
+* Fix: List With Us matches the design: the hero shows the whole castle tower, the lines overlap the wide photo, the gaps around the three points and the form are as designed, the form has square boxes, plain labels with the star straight after the word, a plain Telephone box with no country picker and a slimmer Submit button, and the photos no longer show the page name when hovered.
+
+= 0.15.4 =
+* Fix: Social Responsibility and List With Us pages match the design more closely: the stray orange line at the top is hidden, headings and labels have the designed letter spacing, line height and gaps, the orange lines overlap the hero, photos and sand bands as designed, and the bullet lists show round bullets again. Social Responsibility also has its hero photo cropped to the top, no line before the wide photo, wider text columns and a bold closing line.
+
 = 0.15.3 =
 * Fix: when the hero is hidden on some screens, the theme's page title shows on just those screens, so each screen has one main heading.
 

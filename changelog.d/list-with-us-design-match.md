@@ -1,0 +1,4 @@
+### Fixed
+- List With Us (0.15.5): the page now matches the Figma design. The hero photo shows the whole castle tower; the orange lines overlap the wide photo's top and bottom; the gaps around the three points, the sign-off and the form box are as designed; the form box is 760px with the fields in the designed grid, square corners, regular labels with the star straight after the word in the label colour, no resize handle on the big box and a 44px Submit button. The photos no longer show the page name as a hover tooltip.
+- Telephone is now a plain text box: SureForms' phone field always adds a country picker. On a site where the form already exists, swap its Phone field for a Short Text field labelled Telephone in SureForms.
+- The wide photo is still the 1200px file: there is no bigger copy in the plugin or on the old page.

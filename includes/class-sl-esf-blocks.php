@@ -74,6 +74,9 @@ final class SL_ESF_Blocks {
 		add_filter( 'default_title', array( $this, 'title_new_page' ), 10, 2 );
 		add_filter( 'hello_elementor_page_title', array( $this, 'hide_theme_page_title' ) );
 		add_filter( 'body_class', array( $this, 'add_layout_body_class' ) );
+		add_filter( 'render_block_data', array( $this, 'upgrade_saved_section' ) );
+		add_filter( 'render_block_data', array( $this, 'upgrade_list_with_us_hero' ) );
+		add_filter( 'wp_content_img_tag', array( $this, 'keep_photo_title_empty' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/post-title', array( $this, 'hide_block_theme_title' ), 10, 3 );
 		add_filter( 'pre_render_block', array( $this, 'enter_query' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( $this, 'leave_query' ) );
@@ -103,6 +106,181 @@ final class SL_ESF_Blocks {
 	}
 
 	/**
+	 * The sections' photos have no hover title. Some plugins give every picture without one the page's name, which then
+	 * shows as a tooltip over the photos; this runs last, so the empty title the sections draw stays empty.
+	 *
+	 * @param string $tag An img tag in the page's content.
+	 * @return string
+	 */
+	public function keep_photo_title_empty( $tag ) {
+		if ( ! is_string( $tag ) || false === strpos( $tag, 'hiraste-sr-' ) ) {
+			return $tag;
+		}
+		$img = new WP_HTML_Tag_Processor( $tag );
+		if ( $img->next_tag( 'img' ) && 1 === preg_match( '/(?:^|\s)hiraste-sr-(?:hero|photo|cards|feature)__image(?:\s|$)/', (string) $img->get_attribute( 'class' ) ) ) {
+			$img->set_attribute( 'title', '' );
+
+			return $img->get_updated_html();
+		}
+
+		return $tag;
+	}
+
+	/**
+	 * A List With Us hero saved before the design changed shows the whole castle tower: its crop is moved up when it is
+	 * drawn, as long as it still holds the plugin's own photo and the middle crop it was made with. Nothing saved changes.
+	 *
+	 * @param mixed $block A parsed block about to be drawn.
+	 * @return mixed
+	 */
+	public function upgrade_list_with_us_hero( $block ) {
+		if ( ! is_array( $block ) || 'hiraste/section-hero' !== ( $block['blockName'] ?? '' ) ) {
+			return $block;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$url   = self::text_value( $attrs['imageUrl'] ?? '' );
+		$path  = self::bundled_picture( $url );
+		if ( '' === $path ) {
+			$path = ltrim( $url, '/' );
+		}
+		if ( 'list-with-us/hero.jpg' === $path && '50% 50%' === ( $attrs['imagePosition'] ?? '50% 50%' ) ) {
+			$block['attrs']['imagePosition'] = '50% 25%';
+		}
+
+		return $block;
+	}
+
+	/**
+	 * The closing line of the Social Responsibility page, which the design now sets in the bold lead style.
+	 */
+	const SR_CLOSING_LINE = "Because we believe the best stays leave you with wonderful memories. And we'd like them to leave something positive behind, too.";
+
+	/**
+	 * Brings a Social Responsibility page saved before the design changes up to date when it is drawn, without
+	 * touching what is saved: WordPress copies the layout into a page when the page is made, so pages made earlier
+	 * would otherwise keep the old hero crop, the line above the wide photo and the plain closing line. Only a
+	 * section that still holds the plugin's own picture (or the exact closing line) and has no setting of its own is
+	 * changed, so edited words and pictures are left alone.
+	 *
+	 * @param mixed $block A parsed block about to be drawn.
+	 * @return mixed
+	 */
+	public function upgrade_saved_section( $block ) {
+		if ( ! is_array( $block ) || ! isset( $block['blockName'] ) ) {
+			return $block;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$name  = (string) $block['blockName'];
+
+		if ( 'hiraste/section-hero' === $name || 'hiraste/section-photo' === $name ) {
+			$url  = self::text_value( $attrs['imageUrl'] ?? '' );
+			$path = self::bundled_picture( $url );
+			if ( '' === $path ) {
+				$path = ltrim( $url, '/' );
+			}
+			// The editor's preview fills in a missing setting with its default before asking for the section, so the
+			// default is treated as "not set". Both settings are layout, which an editor cannot change.
+			if ( 'hiraste/section-hero' === $name && 'social-responsibility/hero.jpg' === $path && '50% 50%' === ( $attrs['imagePosition'] ?? '50% 50%' ) ) {
+				$block['attrs']['imagePosition'] = '50% 7%';
+			}
+			// The wide photo's line follows the page's layout, so it is dropped on a Social Responsibility page even when
+			// the photo has been replaced.
+			if ( 'hiraste/section-photo' === $name && true === ( $attrs['line'] ?? true ) && ( 'social-responsibility/wide.jpg' === $path || self::is_social_responsibility_page() ) ) {
+				$block['attrs']['line'] = false;
+			}
+		} elseif ( 'hiraste/section-intro' === $name && '' === self::text_value( $attrs['lead'] ?? '' ) && '' !== self::text_value( $attrs['signoff'] ?? '' ) ) {
+			$paragraphs = self::text_list( $attrs['paragraphs'] ?? array() );
+			$last       = end( $paragraphs );
+			if ( is_string( $last ) && str_replace( array( "’", '&#8217;', '&rsquo;' ), "'", $last ) === self::SR_CLOSING_LINE ) {
+				array_pop( $paragraphs );
+				$block['attrs']['paragraphs'] = $paragraphs;
+				$block['attrs']['lead']       = $last;
+			}
+		}
+
+		return $block;
+	}
+
+	/**
+	 * Whether the page being drawn is the Social Responsibility layout: a hero, an intro and photo-and-text sections
+	 * together (the first version of the layout had no cards), and none of the List With Us ones (the three points, the enquiry form). A page that only
+	 * uses one or two of the sections is an ordinary page, and its wide photos are left alone.
+	 *
+	 * @return bool
+	 */
+	private static function is_social_responsibility_page(): bool {
+		static $found = array();
+		$post = get_post();
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+		$key = $post->ID . ':' . md5( (string) $post->post_content );
+		if ( ! isset( $found[ $key ] ) ) {
+			$blocks         = parse_blocks( (string) $post->post_content );
+			$found[ $key ] = self::blocks_have( $blocks, array( 'hiraste/section-hero' ) )
+				&& self::blocks_have( $blocks, array( 'hiraste/section-intro' ) )
+				&& self::blocks_have( $blocks, array( 'hiraste/section-feature' ) )
+				&& ! self::blocks_have( $blocks, array( 'hiraste/section-criteria', 'hiraste/section-form' ) );
+		}
+
+		return $found[ $key ];
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is one of these.
+	 *
+	 * @param array    $blocks Parsed blocks.
+	 * @param string[] $names  Block names.
+	 * @return bool
+	 */
+	private static function blocks_have( array $blocks, array $names ): bool {
+		foreach ( $blocks as $block ) {
+			if ( in_array( (string) ( $block['blockName'] ?? '' ), $names, true ) || ( ! empty( $block['innerBlocks'] ) && self::blocks_have( $block['innerBlocks'], $names ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the page being viewed is a whole-page layout: a hero followed by at least one other section (a page
+	 * with a lone hero, or one section on its own, is an ordinary page that uses a block).
+	 *
+	 * @return bool
+	 */
+	private static function is_full_layout_page(): bool {
+		$post = is_singular() ? get_queried_object() : null;
+		if ( ! $post instanceof WP_Post || post_password_required( $post ) ) {
+			return false;
+		}
+		$blocks = parse_blocks( self::shown_part( $post ) );
+
+		return self::blocks_have( $blocks, array( 'hiraste/section-hero' ) ) && self::blocks_draw_other_section( $blocks );
+	}
+
+	/**
+	 * Whether any of these blocks, at any depth, is a section other than the hero and the wide photo that has
+	 * something to draw (an empty one is not a section of the page).
+	 *
+	 * @param array $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private static function blocks_draw_other_section( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			$name = (string) ( $block['blockName'] ?? '' );
+			if ( isset( self::LAYOUT_SETTINGS[ $name ] ) && 'hiraste/section-hero' !== $name && 'hiraste/section-photo' !== $name && self::section_draws( $name, is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array() ) ) {
+				return true;
+			}
+			if ( ! empty( $block['innerBlocks'] ) && self::blocks_draw_other_section( $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Marks a page whose hero is shown with a body class. The section styles use it to hide a theme's own page-title
 	 * bar (UiCore prints one above the content), since the hero is the page's heading. A hero shown on only some
 	 * screen sizes gets a class of its own, and the title bar is hidden on those sizes only.
@@ -120,6 +298,10 @@ final class SL_ESF_Blocks {
 			$classes[] = 'hiraste-layout-page';
 		} elseif ( is_string( $screens ) ) {
 			$classes[] = 'hiraste-hero-some-screens';
+		}
+		// Only a whole-page layout (not a page that happens to hold one section) loses the theme's own top line.
+		if ( false !== $screens && self::is_full_layout_page() ) {
+			$classes[] = 'hiraste-full-layout';
 		}
 
 		return $classes;
@@ -294,9 +476,9 @@ final class SL_ESF_Blocks {
 	 * @var array<string, string[]>
 	 */
 	const LAYOUT_SETTINGS = array(
-		'hiraste/section-hero'    => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-hero'    => array( 'align', 'className', 'anchor', 'imagePosition' ),
 		'hiraste/section-intro'   => array( 'align', 'className', 'anchor' ),
-		'hiraste/section-photo'   => array( 'align', 'className', 'anchor' ),
+		'hiraste/section-photo'   => array( 'align', 'className', 'anchor', 'line' ),
 		'hiraste/section-feature' => array( 'align', 'className', 'anchor', 'photoSide', 'band', 'photoHeight' ),
 		'hiraste/section-cards'   => array( 'align', 'className', 'anchor' ),
 		'hiraste/section-criteria' => array( 'align', 'className', 'anchor' ),

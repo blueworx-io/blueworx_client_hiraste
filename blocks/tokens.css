@@ -14,41 +14,99 @@
 	--shell: 1440px;
 	--measure: 846px;
 	--measure-wide: 1064px;
-	--column-gap: 48px;
+	--column-gap: 50px;
 	--hero-height: 445px;
+	--hero-title-top: 269px;
 	--line-height: 160px;
 	--line-width: 2px;
+	--line-overlap: calc(var(--line-height) * 0.45625);
+	--band-overlap-top: calc(var(--line-height) * 0.475);
+	--band-overlap-bottom: calc(var(--line-height) * 0.5);
+	--cards-overlap-top: calc(var(--line-height) * 0.4625);
+	--line-gap: 46px;
+	--section-gap: 54px;
+	--photo-gap: 52px;
+	--row-gap: 66px;
+	--signoff-gap: 40px;
+	--cards-band-top: 151px;
+	--cards-band-bottom: 105px;
+	--letter-spacing-title: -0.04em;
+	--letter-spacing-point: -0.02em;
 	--wide-photo-ratio: 1280 / 493;
 	--letter-spacing-eyebrow: 2.4px;
 	--letter-spacing-eyebrow-small: 1.2px;
 	--letter-spacing-signoff: -2.4px;
 	--letter-spacing-card: -1.28px;
-	--cards-band-height: 720px;
 	--card-photo-height: 322px;
 	--card-gap: 40px;
 	--point-gap: 64px;
 	--bar-width: 40px;
 	--bar-height: 3px;
+	--points-gap: 56px;
+	--points-closing-gap: 60px;
 	--form-box-height: 760px;
-	--form-padding: 65px;
+	/* Measured from the box's outside edge in the design, so 1px less for its border. */
+	--form-padding: 43px;
+	--form-padding-top: 33px;
+	--form-padding-bottom: 55px;
+	--form-heading-gap: 29px;
+	--form-intro-gap: 40px;
 	--field-height: 54px;
+	--field-row-gap: 27px;
+	--field-column-gap: 20px;
+	--field-answer-gap: 42px;
 	--textarea-height: 399px;
 	--textarea-height-small: 200px;
+	--submit-gap: 50px;
 	--button-width: 257px;
-	--letter-spacing-button: 1.4px;
+	--button-height: 44px;
+	--letter-spacing-button: 0.7px;
+	/* List With Us: gaps from each orange line to the words after it, and from the words to the next line. */
+	--lwu-intro-top: 41px;
+	--lwu-intro-bottom: 37px;
+	--lwu-points-top: 51px;
+	--lwu-points-bottom: 48px;
+	--lwu-form-top: 58px;
+	--lwu-form-bottom: 49px;
+	--lwu-cards-bottom: 185px;
+	/* The line above the List With Us wide photo runs 91px into its top; the next one 78px into its bottom. */
+	--lwu-photo-overlap-top: calc(var(--line-height) * 0.56875);
+	--lwu-photo-overlap-bottom: calc(var(--line-height) * 0.4875);
 }
 
 @media (width <= 899px) {
 	:where([class*="wp-block-hiraste-section-"]) {
 		--gutter: 40px;
 		--hero-height: 360px;
+		--hero-title-top: 217px;
 		--line-height: 100px;
+		--line-gap: 32px;
+		--section-gap: 32px;
+		--photo-gap: 32px;
+		--row-gap: 48px;
+		--cards-band-top: 100px;
+		--cards-band-bottom: 64px;
 		--column-gap: 32px;
 		--card-gap: 32px;
 		--card-photo-height: 260px;
 		--point-gap: 40px;
 		--form-padding: 40px;
+		--form-padding-top: 40px;
+		--form-padding-bottom: 40px;
+		--form-heading-gap: 16px;
+		--form-intro-gap: 32px;
+		--field-row-gap: 16px;
+		--submit-gap: 32px;
+		--points-gap: 40px;
+		--points-closing-gap: 40px;
 		--form-box-height: 0px;
+		--lwu-intro-top: var(--line-gap);
+		--lwu-intro-bottom: var(--section-gap);
+		--lwu-points-top: var(--line-gap);
+		--lwu-points-bottom: var(--section-gap);
+		--lwu-form-top: var(--line-gap);
+		--lwu-form-bottom: var(--section-gap);
+		--lwu-cards-bottom: var(--cards-band-bottom);
 	}
 }
 
@@ -56,10 +114,18 @@
 	:where([class*="wp-block-hiraste-section-"]) {
 		--gutter: 20px;
 		--hero-height: 280px;
+		--hero-title-top: 169px;
 		--line-height: 64px;
+		--line-gap: 24px;
+		--section-gap: 24px;
+		--photo-gap: 24px;
+		--cards-band-top: 64px;
+		--cards-band-bottom: 48px;
 		--column-gap: 24px;
 		--card-gap: 32px;
 		--card-photo-height: 220px;
 		--form-padding: 20px;
+		--form-padding-top: 32px;
+		--form-padding-bottom: 32px;
 	}
 }
