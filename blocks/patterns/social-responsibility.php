@@ -19,6 +19,8 @@ return SL_ESF_Blocks::block_markup(
 		'title'    => 'Social Responsibility',
 		'imageUrl' => $sl_images . 'hero.jpg',
 		'imageAlt' => 'White chalk cliffs above a turquoise bay, with a walker in a red jacket on the clifftop',
+		// The design shows the top of the photo: sky, clifftop and sea.
+		'imagePosition' => '50% 7%',
 	)
 ) . "\n\n" . SL_ESF_Blocks::block_markup(
 	'hiraste/section-intro',
@@ -37,6 +39,8 @@ return SL_ESF_Blocks::block_markup(
 	array(
 		'imageUrl' => $sl_images . 'wide.jpg',
 		'imageAlt' => 'A stone lodge among trees at the end of a wooden jetty on a calm lake',
+		// The design has a short gap, not an orange line, between the intro and this photo.
+		'line'     => false,
 	)
 ) . "\n\n" . SL_ESF_Blocks::block_markup(
 	'hiraste/section-feature',
@@ -110,8 +114,8 @@ return SL_ESF_Blocks::block_markup(
 			'As our community of properties and guests expands, so does our potential to make a difference. We want to use our platform to share good ideas, celebrate businesses doing things differently and make it easier for guests to make more considered choices about where they stay.',
 			'Over time, we\'d love to do more: find new ways to support independent businesses, encourage more responsible practices across our community and make thoughtful travel choices a more natural part of the experience.',
 			'We don\'t have all the answers, and we\'re not going to pretend we do. But we can make thoughtful decisions, be honest about where we are and keep looking for ways to do better.',
-			'Because we believe the best stays leave you with wonderful memories. And we\'d like them to leave something positive behind, too.',
 		),
+		'lead'       => 'Because we believe the best stays leave you with wonderful memories. And we\'d like them to leave something positive behind, too.',
 		'signoff'    => 'Emma and the Hirasté Team xx',
 	)
 ) . "\n\n" . SL_ESF_Blocks::block_markup(

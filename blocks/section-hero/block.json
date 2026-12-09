@@ -12,7 +12,8 @@
 		"title": { "type": "string", "default": "" },
 		"imageId": { "type": "integer", "default": 0 },
 		"imageUrl": { "type": "string", "default": "" },
-		"imageAlt": { "type": "string", "default": "" }
+		"imageAlt": { "type": "string", "default": "" },
+		"imagePosition": { "type": "string", "default": "50% 50%" }
 	},
 	"supports": {
 		"html": false,
