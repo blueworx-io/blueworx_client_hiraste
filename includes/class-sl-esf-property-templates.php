@@ -34,6 +34,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
+		add_action( 'elementor/frontend/widget/before_render', [ $this, 'empty_elementor_related_list' ] );
 		add_filter( 'elementor/frontend/widget/should_render', [ $this, 'hide_elementor_related_list' ], 10, 2 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
@@ -168,27 +169,48 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * With the related switch on, the Elementor list that uses the single-property-related-loop-item template is not
-	 * drawn, so the built-in list replaces it and switching off brings it back with nothing else to change.
+	 * Whether an Elementor widget is the related list built on the single-property-related-loop-item template, which the
+	 * built-in list replaces (the related switch is on, on a property page).
+	 *
+	 * @param mixed $widget The Elementor widget.
+	 */
+	private static function is_replaced_related_list( $widget ): bool {
+		if ( ! is_object( $widget ) || ! method_exists( $widget, 'get_name' ) || ! is_singular( 'property' ) || ! self::is_on( 'related' ) ) {
+			return false;
+		}
+		if ( ! in_array( $widget->get_name(), [ 'loop-grid', 'loop-carousel' ], true ) ) {
+			return false;
+		}
+
+		$template_id = sl_esf_get_template_id_by_slug( 'single-property-related-loop-item' );
+
+		return $template_id && absint( $widget->get_settings( 'template_id' ) ) === $template_id;
+	}
+
+	/**
+	 * Before Elementor builds the replaced related list, points it at a post type that has no posts, so it finds nothing
+	 * and builds no cards. The filter below only throws away what is already built (Elementor applies it after the
+	 * widget has drawn), so on its own it would not save any time.
+	 *
+	 * @param object $widget The Elementor widget about to be drawn.
+	 */
+	public function empty_elementor_related_list( $widget ): void {
+		if ( self::is_replaced_related_list( $widget ) && method_exists( $widget, 'set_settings' ) ) {
+			$widget->set_settings( 'post_query_post_type', 'sl_esf_no_such_type' );
+			$widget->set_settings( 'post_query_posts_per_page', 1 );
+		}
+	}
+
+	/**
+	 * Leaves the replaced Elementor related list out of the page, so the built-in list is the only one and switching
+	 * the switch off brings the Elementor list back with nothing else to change.
 	 *
 	 * @param bool   $should_render Whether Elementor draws the widget.
 	 * @param object $widget        The Elementor widget.
 	 * @return bool
 	 */
 	public function hide_elementor_related_list( $should_render, $widget = null ) {
-		if ( ! $should_render || ! is_object( $widget ) || ! method_exists( $widget, 'get_name' ) || ! is_singular( 'property' ) || ! self::is_on( 'related' ) ) {
-			return $should_render;
-		}
-		if ( ! in_array( $widget->get_name(), [ 'loop-grid', 'loop-carousel' ], true ) ) {
-			return $should_render;
-		}
-
-		$template_id = sl_esf_get_template_id_by_slug( 'single-property-related-loop-item' );
-		if ( $template_id && absint( $widget->get_settings( 'template_id' ) ) === $template_id ) {
-			return false;
-		}
-
-		return $should_render;
+		return $should_render && self::is_replaced_related_list( $widget ) ? false : $should_render;
 	}
 
 	/**

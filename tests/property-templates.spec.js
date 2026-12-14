@@ -47,12 +47,18 @@ add_action( 'init', function () {
 				return new class( $name, $id ) {
 					private $n; private $i;
 					function __construct( $n, $i ) { $this->n = $n; $this->i = $i; }
-					function get_name() { return $this->n; }
+					public $set = []; function get_name() { return $this->n; }
+					function set_settings( $k, $v ) { $this->set[ $k ] = $v; }
 					function get_settings( $key = null ) { return 'template_id' === $key ? $this->i : null; }
 				};
 			};
 			$id = (int) get_page_by_path( 'single-property-related-loop-item', OBJECT, 'elementor_library' )->ID;
+			// Before Elementor builds the replaced list it is pointed at nothing; no other widget is touched.
+			$mine = $widget( 'loop-grid', $id ); $other = $widget( 'loop-grid', $id + 999 );
+			do_action( 'elementor/frontend/widget/before_render', $mine );
+			do_action( 'elementor/frontend/widget/before_render', $other );
 			header( 'Content-Type: text/plain' );
+			echo ( $mine->set ? 'emptied' : 'untouched' ) . ',' . ( $other->set ? 'emptied' : 'untouched' ) . '#';
 			echo implode( '|', [
 				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'loop-grid', $id ) ), true ),
 				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'loop-grid', $id + 999 ) ), true ),
@@ -285,7 +291,7 @@ test.describe.serial('Built-in property templates', () => {
 
   test('with the related switch on, the Elementor list of that template is hidden, and no other widget is', async ({ request }) => {
     const answer = await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text();
-    expect(answer.trim()).toBe('false|true|true');
+    expect(answer.trim()).toBe('emptied,untouched#false|true|true');
   });
 
   test('the shortcode and both blocks work on any page', async ({ request }) => {
@@ -308,7 +314,7 @@ test.describe.serial('Built-in property templates', () => {
     expect(await (await request.get('/destinations/templeshire/?shuffle=5')).text()).toContain('sl-esf-built-in-page');
     expect(await (await request.get('/property/template-villa-1/')).text()).not.toContain('sl-esf-related');
     // Off again: Elementor's own related list is drawn as before.
-    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('true|true|true');
+    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('untouched,untouched#true|true|true');
   });
 
   test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
