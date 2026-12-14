@@ -48,15 +48,15 @@ add_action( 'init', function () {
 					private $n; private $i;
 					function __construct( $n, $i ) { $this->n = $n; $this->i = $i; }
 					public $set = []; function get_name() { return $this->n; }
-					function set_settings( $k, $v ) { $this->set[ $k ] = $v; }
 					function get_settings( $key = null ) { return 'template_id' === $key ? $this->i : null; }
 				};
 			};
 			$id = (int) get_page_by_path( 'single-property-related-loop-item', OBJECT, 'elementor_library' )->ID;
-			// Before Elementor builds the replaced list it is pointed at nothing; no other widget is touched.
+			// The replaced list's own query is emptied; no other widget is touched.
 			$mine = $widget( 'loop-grid', $id ); $other = $widget( 'loop-grid', $id + 999 );
-			do_action( 'elementor/frontend/widget/before_render', $mine );
-			do_action( 'elementor/frontend/widget/before_render', $other );
+			$asked = [ 'post_type' => 'property', 'posts_per_page' => 3 ];
+			$mine->set = apply_filters( 'elementor/query/query_args', $asked, $mine ) !== $asked ? [ 1 ] : [];
+			$other->set = apply_filters( 'elementor/query/query_args', $asked, $other ) !== $asked ? [ 1 ] : [];
 			header( 'Content-Type: text/plain' );
 			echo ( $mine->set ? 'emptied' : 'untouched' ) . ',' . ( $other->set ? 'emptied' : 'untouched' ) . '#';
 			echo implode( '|', [

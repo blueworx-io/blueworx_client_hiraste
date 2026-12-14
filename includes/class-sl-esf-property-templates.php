@@ -34,7 +34,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
-		add_action( 'elementor/frontend/widget/before_render', [ $this, 'empty_elementor_related_list' ] );
+		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_filter( 'elementor/frontend/widget/should_render', [ $this, 'hide_elementor_related_list' ], 10, 2 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
@@ -188,17 +188,25 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Before Elementor builds the replaced related list, points it at a post type that has no posts, so it finds nothing
-	 * and builds no cards. The filter below only throws away what is already built (Elementor applies it after the
-	 * widget has drawn), so on its own it would not save any time.
+	 * Makes the replaced Elementor related list ask for nothing, so it finds no properties and builds no cards. The
+	 * should-render filter below only throws away what Elementor has already drawn, so on its own it would save no time.
+	 * This is the list's own query (read when the list asks for its posts, whatever settings Elementor cached earlier).
 	 *
-	 * @param object $widget The Elementor widget about to be drawn.
+	 * @param array  $query_args The list's WP_Query arguments.
+	 * @param object $widget     The Elementor widget asking.
+	 * @return array
 	 */
-	public function empty_elementor_related_list( $widget ): void {
-		if ( self::is_replaced_related_list( $widget ) && method_exists( $widget, 'set_settings' ) ) {
-			$widget->set_settings( 'post_query_post_type', 'sl_esf_no_such_type' );
-			$widget->set_settings( 'post_query_posts_per_page', 1 );
+	public function empty_elementor_related_list( $query_args, $widget = null ) {
+		if ( ! is_array( $query_args ) || ! self::is_replaced_related_list( $widget ) ) {
+			return $query_args;
 		}
+
+		$query_args['post_type']      = 'sl_esf_no_such_type';
+		$query_args['post__in']       = [ 0 ];
+		$query_args['posts_per_page'] = 1;
+		$query_args['no_found_rows']  = true;
+
+		return $query_args;
 	}
 
 	/**
