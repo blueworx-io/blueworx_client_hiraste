@@ -273,4 +273,41 @@
 			] ),
 		];
 	} );
+	// A panel of settings for the property blocks: a number, a choice or some words each.
+	function settingsPanel( a, set, fields ) {
+		return el(
+			c.PanelBody,
+			{ title: __( 'Settings', D ), initialOpen: true, key: 'settings' },
+			fields.map( function ( f ) {
+				var props = { key: f.key, __nextHasNoMarginBottom: true, label: f.label, onChange: function ( v ) { var n = {}; n[ f.key ] = f.number ? Number( v ) : v; set( n ); } };
+				if ( f.options ) {
+					return el( c.SelectControl, Object.assign( props, { value: String( a[ f.key ] ), options: f.options } ) );
+				}
+				return el( c.TextControl, Object.assign( props, f.number ? { type: 'number', min: f.min, max: f.max, value: a[ f.key ] } : { value: text( a[ f.key ] ) } ) );
+			} )
+		);
+	}
+
+	// The search and listing results, drawn by the server from the page's own address.
+	serverBlock( 'hiraste/property-results', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'perPage', label: __( 'Properties on a page', D ), number: true, min: 1, max: 48 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 4 },
+				{ key: 'order', label: __( 'Order', D ), options: [ { value: 'shuffle', label: __( 'Shuffled for each visit', D ) }, { value: 'newest', label: __( 'Newest first', D ) } ] },
+				{ key: 'emptyMessage', label: __( 'Words when nothing is found', D ) },
+			] ),
+		];
+	} );
+
+	// Other properties in the same destination or collection. Shown on a property page; empty elsewhere.
+	serverBlock( 'hiraste/related-properties', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'heading', label: __( 'Heading', D ) },
+				{ key: 'count', label: __( 'How many', D ), number: true, min: 1, max: 12 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 4 },
+			] ),
+		];
+	} );
 }() );

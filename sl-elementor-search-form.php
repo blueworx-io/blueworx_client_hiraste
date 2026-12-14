@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
  * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.15.5
+ * Version: 0.16.0
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.15.5' );
+define( 'SL_ESF_VERSION', '0.16.0' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -23,6 +23,9 @@ require_once SL_ESF_PLUGIN_DIR . 'plugin-update-checker/plugin-update-checker.ph
 // The shared BlueWorx page lock: pages built from this plugin's section blocks cannot be
 // re-laid-out by anyone but an administrator. Copied whole from the foundation; never edited here.
 require_once SL_ESF_PLUGIN_DIR . 'blueworx-page-lock/blueworx-page-lock.php';
+
+// The BlueWorx admin design system, copied whole from the foundation; never edited here.
+require_once SL_ESF_PLUGIN_DIR . 'assets/blueworx-admin-design.php';
 
 use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 
@@ -66,6 +69,9 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-list-with-us-form.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-site-search.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-results-query.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-templates.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-templates-settings.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
@@ -76,6 +82,8 @@ final class SL_ESF_Plugin {
 		new SL_ESF_List_With_Us_Form();
 		new SL_ESF_Site_Search();
 		new SL_ESF_Blocks();
+		new SL_ESF_Property_Templates();
+		new SL_ESF_Templates_Settings();
 		new SL_ESF_Analytics_Limit();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
@@ -376,6 +384,10 @@ final class SL_ESF_Plugin {
 			[
 				'title' => __( 'Property Map', 'blueworx-hiraste-enhancements' ),
 				'body'  => __( 'Shows an ad-free OpenStreetMap of each property, located from its Google Maps link. Opens under search results from "View on map"; add [property_map] to the property page.', 'blueworx-hiraste-enhancements' ),
+			],
+			[
+				'title' => __( 'Built-in Property Templates', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Search results, property listings and related properties built in code, with no Elementor template. Switch each on in Settings > Property templates. Also available as the Property results and Related properties blocks and the [hiraste_property_results] and [hiraste_related_properties] shortcodes.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'List With Us Page Layout', 'blueworx-hiraste-enhancements' ),

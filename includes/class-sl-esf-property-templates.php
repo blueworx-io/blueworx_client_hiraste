@@ -1,0 +1,512 @@
+<?php
+/**
+ * The property search results, listing and related-properties templates, built in code.
+ *
+ * These replace three Elementor templates that were slow to build: the search results page, the
+ * listing (archive) loop and the related-properties loop item on a property page. Nothing here
+ * needs Elementor: the cards, the grid and the page are plain server-rendered HTML, and the
+ * properties come from the same query the Elementor results widget uses (SL_ESF_Results_Query).
+ *
+ * Each can be switched on by itself (Settings > Property templates), so the live site moves over one
+ * at a time and can go back at once. With a switch off, nothing here changes how a page is built.
+ *
+ * @package BlueWorx_Hiraste
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+final class SL_ESF_Property_Templates {
+
+	const OPTION   = 'sl_esf_builtin_templates';
+	const BLOCKS   = [ 'property-results', 'related-properties' ];
+	const SWITCHES = [ 'search', 'archive', 'related' ];
+
+	/**
+	 * Which request (search results or listing) the page being built is.
+	 *
+	 * @var string|null
+	 */
+	private static $kind = null;
+
+	public function __construct() {
+		add_action( 'init', [ $this, 'register' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_for_page' ] );
+		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
+		add_filter( 'body_class', [ $this, 'add_body_class' ] );
+		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
+		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
+		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
+	}
+
+	/**
+	 * Registers the styles and the two blocks.
+	 */
+	public function register(): void {
+		wp_register_style( 'sl-esf-property-cards', SL_ESF_PLUGIN_URL . 'assets/sl-esf-property-cards.css', [], SL_ESF_VERSION );
+
+		foreach ( self::BLOCKS as $name ) {
+			$dir = SL_ESF_PLUGIN_DIR . 'blocks/' . $name;
+			if ( is_dir( $dir ) ) {
+				register_block_type( $dir );
+			}
+		}
+	}
+
+	/**
+	 * Whether a switch is on.
+	 *
+	 * @param string $key search, archive or related.
+	 */
+	public static function is_on( string $key ): bool {
+		$saved = get_option( self::OPTION, [] );
+		$on    = is_array( $saved ) && ! empty( $saved[ $key ] );
+
+		return (bool) apply_filters( 'sl_esf_builtin_template_on', $on, $key );
+	}
+
+	/**
+	 * What the page being asked for is: 'search' (property search results), 'archive' (the property listing, or a
+	 * destination, collection or amenity), or '' for anything else.
+	 */
+	public static function request_kind(): string {
+		if ( null !== self::$kind && did_action( 'wp' ) ) {
+			return self::$kind;
+		}
+
+		$kind = '';
+		if ( ! is_admin() && did_action( 'wp' ) && ! is_feed() ) {
+			// WordPress hands the post type back as a list when the address names one (?post_type=property).
+			if ( is_search() && in_array( 'property', (array) get_query_var( 'post_type' ), true ) ) {
+				$kind = 'search';
+			} elseif ( is_post_type_archive( 'property' ) || is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+				$kind = 'archive';
+			}
+		}
+
+		if ( did_action( 'wp' ) ) {
+			self::$kind = $kind;
+		}
+
+		return $kind;
+	}
+
+	/**
+	 * Whether the built-in page and cards should be used for this request: the page is a search or a listing, its
+	 * switch is on, and nobody is editing it in Elementor.
+	 */
+	public static function built_in_page_wanted(): bool {
+		$kind = self::request_kind();
+		if ( '' === $kind || ! self::is_on( $kind ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells an Elementor editor view apart.
+		return ! isset( $_GET['elementor-preview'] );
+	}
+
+	/**
+	 * Loads the card styles in the head of the pages that use them.
+	 */
+	public function enqueue_for_page(): void {
+		if ( self::built_in_page_wanted() || ( is_singular( 'property' ) && self::is_on( 'related' ) ) ) {
+			wp_enqueue_style( 'sl-esf-property-cards' );
+		}
+	}
+
+	/**
+	 * Swaps the page's template for the built-in one.
+	 *
+	 * @param string $template The template WordPress chose.
+	 */
+	public function use_built_in_page( $template ) {
+		if ( ! self::built_in_page_wanted() ) {
+			return $template;
+		}
+
+		$file = SL_ESF_PLUGIN_DIR . 'templates/property-results.php';
+
+		return is_readable( $file ) ? $file : $template;
+	}
+
+	/**
+	 * @param string[] $classes Body classes.
+	 * @return string[]
+	 */
+	public function add_body_class( $classes ) {
+		if ( self::built_in_page_wanted() ) {
+			$classes[] = 'sl-esf-built-in-page';
+		}
+
+		return $classes;
+	}
+
+	/**
+	 * Related properties after a property's own content, when that switch is on.
+	 *
+	 * @param string $content The content.
+	 * @return string
+	 */
+	public function append_related( $content ) {
+		static $done = false;
+		if ( $done || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+			return $content;
+		}
+		if ( get_the_ID() !== get_queried_object_id() ) {
+			return $content;
+		}
+		// A property page that already draws the block or the shortcode must not show the list twice.
+		if ( has_block( 'hiraste/related-properties' ) || has_shortcode( $content, 'hiraste_related_properties' ) ) {
+			return $content;
+		}
+
+		$done = true;
+
+		return $content . self::render_related( get_the_ID() );
+	}
+
+	/**
+	 * [hiraste_related_properties] or [hiraste_related_properties count="3" columns="3" heading="You may also like"]
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 */
+	public function render_related_shortcode( $atts ) {
+		$atts = shortcode_atts(
+			[
+				'post_id' => 0,
+				'count'   => 3,
+				'columns' => 3,
+				'heading' => '',
+			],
+			$atts,
+			'hiraste_related_properties'
+		);
+
+		return self::render_related( absint( $atts['post_id'] ), $atts );
+	}
+
+	/**
+	 * [hiraste_property_results] or [hiraste_property_results per_page="12" columns="3" order="shuffle"]
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 */
+	public function render_results_shortcode( $atts ) {
+		$atts = shortcode_atts(
+			[
+				'per_page' => 12,
+				'columns'  => 3,
+				'order'    => 'shuffle',
+				'empty'    => '',
+			],
+			$atts,
+			'hiraste_property_results'
+		);
+
+		return self::render_results(
+			[
+				'perPage'      => $atts['per_page'],
+				'columns'      => $atts['columns'],
+				'order'        => $atts['order'],
+				'emptyMessage' => $atts['empty'],
+			]
+		);
+	}
+
+	/**
+	 * The grid of properties a search or listing page asks for, with its page links.
+	 *
+	 * @param array $attributes perPage (1 to 48), columns (1 to 4), order (shuffle or newest) and emptyMessage.
+	 */
+	public static function render_results( array $attributes = [] ): string {
+		wp_enqueue_style( 'sl-esf-property-cards' );
+
+		$per_page = max( 1, min( absint( $attributes['perPage'] ?? 12 ), 48 ) );
+		$columns  = self::columns( $attributes['columns'] ?? 3 );
+		$empty    = trim( (string) ( $attributes['emptyMessage'] ?? '' ) );
+		if ( '' === $empty ) {
+			$empty = __( 'No properties found.', 'blueworx-hiraste-enhancements' );
+		}
+
+		$args = SL_ESF_Results_Query::args( $per_page );
+		$seed = null;
+		if ( 'newest' !== ( $attributes['order'] ?? 'shuffle' ) && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
+			$seed                 = sl_esf_get_shuffle_seed();
+			$args['orderby']      = sl_esf_get_shuffle_orderby();
+			// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
+			$args['cache_results'] = false;
+			sl_esf_shuffle_shown();
+		}
+
+		$query = new WP_Query( $args );
+		$html  = self::open_wrapper( $columns, 'results' );
+
+		if ( ! $query->have_posts() ) {
+			wp_reset_postdata();
+
+			return $html . '<p class="sl-esf-results__notice">' . esc_html( $empty ) . '</p></div>';
+		}
+
+		self::prime_caches( wp_list_pluck( $query->posts, 'ID' ) );
+
+		$html .= '<div class="sl-esf-results__grid">';
+		foreach ( $query->posts as $property ) {
+			$html .= '<div class="sl-esf-results__item">' . self::render_card( $property->ID );
+			if ( class_exists( 'SL_ESF_Property_Map' ) ) {
+				$html .= SL_ESF_Property_Map::render( $property->ID, true );
+			}
+			$html .= '</div>';
+		}
+		$html .= '</div>';
+		$html .= self::render_pagination( $query, $seed );
+		$html .= '</div>';
+
+		wp_reset_postdata();
+
+		return $html;
+	}
+
+	/**
+	 * Properties like the one being looked at: the same destination or collection, never the property itself.
+	 *
+	 * @param int   $property_id The property, or 0 for the page's own.
+	 * @param array $attributes  count (1 to 12), columns (1 to 4) and heading.
+	 */
+	public static function render_related( int $property_id = 0, array $attributes = [] ): string {
+		if ( ! $property_id ) {
+			$property_id = absint( get_queried_object_id() );
+			if ( 'property' !== get_post_type( $property_id ) ) {
+				$property_id = absint( get_the_ID() );
+			}
+		}
+		if ( ! $property_id || 'property' !== get_post_type( $property_id ) ) {
+			return '';
+		}
+
+		$ids = self::related_ids( $property_id, max( 1, min( absint( $attributes['count'] ?? 3 ), 12 ) ) );
+		if ( ! $ids ) {
+			return '';
+		}
+
+		wp_enqueue_style( 'sl-esf-property-cards' );
+		self::prime_caches( $ids );
+
+		$heading = trim( (string) ( $attributes['heading'] ?? '' ) );
+		if ( '' === $heading ) {
+			$heading = __( 'You may also like', 'blueworx-hiraste-enhancements' );
+		}
+
+		$html  = '<section class="sl-esf-related">';
+		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
+		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3 ), 'related' );
+		$html .= '<div class="sl-esf-results__grid">';
+		foreach ( $ids as $id ) {
+			$html .= '<div class="sl-esf-results__item">' . self::render_card( $id ) . '</div>';
+		}
+		$html .= '</div></div></section>';
+
+		return $html;
+	}
+
+	/**
+	 * The ids of the related properties, newest first.
+	 *
+	 * @param int $property_id The property.
+	 * @param int $count       How many.
+	 * @return int[]
+	 */
+	public static function related_ids( int $property_id, int $count ): array {
+		$clauses = [];
+		foreach ( [ 'destinations', 'collections' ] as $taxonomy ) {
+			$terms = get_the_terms( $property_id, $taxonomy );
+			if ( is_array( $terms ) && $terms ) {
+				$clauses[] = [
+					'taxonomy' => $taxonomy,
+					'field'    => 'term_id',
+					'terms'    => wp_list_pluck( $terms, 'term_id' ),
+				];
+			}
+		}
+		if ( ! $clauses ) {
+			return [];
+		}
+
+		$query = new WP_Query(
+			[
+				'post_type'              => 'property',
+				'post_status'            => 'publish',
+				'posts_per_page'         => $count,
+				'post__not_in'           => [ $property_id ],
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Two small clauses on indexed term tables.
+				'tax_query'              => array_merge( [ 'relation' => 'OR' ], $clauses ),
+			]
+		);
+
+		return array_map( 'absint', $query->posts );
+	}
+
+	/**
+	 * Loads the properties' fields, terms and units in a few queries rather than one for each card.
+	 *
+	 * @param int[] $property_ids The properties on show.
+	 */
+	private static function prime_caches( array $property_ids ): void {
+		$property_ids = array_values( array_filter( array_map( 'absint', $property_ids ) ) );
+		if ( ! $property_ids ) {
+			return;
+		}
+
+		update_meta_cache( 'post', $property_ids );
+		update_object_term_cache( $property_ids, 'property' );
+
+		$unit_ids = [];
+		foreach ( $property_ids as $property_id ) {
+			$unit_ids = array_merge( $unit_ids, sl_esf_get_property_unit_ids( $property_id ) );
+		}
+		if ( $unit_ids ) {
+			update_meta_cache( 'post', array_values( array_unique( $unit_ids ) ) );
+		}
+	}
+
+	/**
+	 * One property's card.
+	 *
+	 * @param int $property_id The property.
+	 */
+	public static function render_card( int $property_id ): string {
+		$title = get_the_title( $property_id );
+		$link  = get_permalink( $property_id );
+		if ( '' === $title || ! $link ) {
+			return '';
+		}
+
+		$place = '';
+		$terms = get_the_terms( $property_id, 'destinations' );
+		if ( is_array( $terms ) && $terms ) {
+			$place = implode( ', ', wp_list_pluck( $terms, 'name' ) );
+		}
+
+		$sleeps   = 0;
+		$bedrooms = 0;
+		foreach ( sl_esf_get_property_unit_ids( $property_id ) as $unit_id ) {
+			$sleeps   += absint( get_post_meta( $unit_id, 'total_guests', true ) );
+			$bedrooms += absint( get_post_meta( $unit_id, 'total_bedrooms', true ) );
+		}
+		$facts = [];
+		if ( $sleeps ) {
+			/* translators: %d is how many guests a property sleeps. */
+			$facts[] = sprintf( _n( 'Sleeps %d', 'Sleeps %d', $sleeps, 'blueworx-hiraste-enhancements' ), $sleeps );
+		}
+		if ( $bedrooms ) {
+			/* translators: %d is a number of bedrooms. */
+			$facts[] = sprintf( _n( '%d bedroom', '%d bedrooms', $bedrooms, 'blueworx-hiraste-enhancements' ), $bedrooms );
+		}
+
+		$image = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-card__image', 'loading' => 'lazy', 'alt' => '' ] );
+
+		$map_link = '';
+		if ( class_exists( 'SL_ESF_Property_Map' ) ) {
+			$location = SL_ESF_Property_Map::get_location( $property_id );
+			if ( $location ) {
+				$map_link = add_query_arg(
+					[
+						'api'         => 1,
+						'destination' => $location['lat'] . ',' . $location['lng'],
+					],
+					'https://www.google.com/maps/dir/'
+				);
+			}
+		}
+
+		$favourite = shortcode_exists( 'favourite_button' ) ? do_shortcode( '[favourite_button post_id="' . absint( $property_id ) . '"]' ) : '';
+
+		ob_start();
+		?>
+		<article class="sl-esf-card">
+			<div class="sl-esf-card__media">
+				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
+					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
+				</a>
+				<?php if ( '' !== $favourite ) : ?>
+					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
+				<?php endif; ?>
+			</div>
+			<div class="sl-esf-card__body">
+				<?php if ( '' !== $place ) : ?>
+					<p class="sl-esf-card__place"><?php echo esc_html( $place ); ?></p>
+				<?php endif; ?>
+				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
+				<?php if ( $facts ) : ?>
+					<p class="sl-esf-card__facts"><?php echo esc_html( implode( ' · ', $facts ) ); ?></p>
+				<?php endif; ?>
+				<p class="sl-esf-card__links">
+					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php if ( '' !== $map_link ) : ?>
+						<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php endif; ?>
+				</p>
+			</div>
+		</article>
+		<?php
+
+		return trim( (string) ob_get_clean() );
+	}
+
+	/**
+	 * The page links under a grid of results.
+	 *
+	 * @param WP_Query $query The results.
+	 * @param int|null $seed  The order number the page used.
+	 */
+	private static function render_pagination( WP_Query $query, $seed = null ): string {
+		if ( $query->max_num_pages < 2 ) {
+			return '';
+		}
+
+		$links = paginate_links(
+			[
+				// Unescaped here: paginate_links() escapes each link itself, and an already-escaped base turns
+				// "&" into "&#038;", which breaks the added query args into a fragment.
+				'base'      => str_replace( 999999999, '%#%', get_pagenum_link( 999999999, false ) ),
+				'format'    => '',
+				'current'   => SL_ESF_Results_Query::current_page(),
+				'total'     => $query->max_num_pages,
+				'type'      => 'list',
+				'prev_text' => __( 'Previous', 'blueworx-hiraste-enhancements' ),
+				'next_text' => __( 'Next', 'blueworx-hiraste-enhancements' ),
+				'add_args'  => SL_ESF_Results_Query::pagination_args( $seed ),
+			]
+		);
+
+		if ( ! $links ) {
+			return '';
+		}
+
+		return '<nav class="sl-esf-results__pagination" aria-label="' . esc_attr__( 'Property results pagination', 'blueworx-hiraste-enhancements' ) . '">' . wp_kses_post( $links ) . '</nav>';
+	}
+
+	/**
+	 * The opening of a grid's wrapper, with the column counts it uses on each screen.
+	 *
+	 * @param int    $columns Columns on a wide screen.
+	 * @param string $kind    results or related.
+	 */
+	private static function open_wrapper( int $columns, string $kind ): string {
+		return sprintf(
+			'<div class="sl-esf-results sl-esf-results--columns-%1$d sl-esf-results--%4$s" style="--sl-esf-results-columns-desktop:%1$d;--sl-esf-results-columns-tablet:%2$d;--sl-esf-results-columns-mobile:1;">',
+			$columns,
+			min( $columns, 2 ),
+			1,
+			esc_attr( $kind )
+		);
+	}
+
+	private static function columns( $value ): int {
+		$value = absint( $value );
+
+		return $value >= 1 && $value <= 4 ? $value : 3;
+	}
+}

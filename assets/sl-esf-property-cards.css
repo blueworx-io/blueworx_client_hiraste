@@ -1,0 +1,199 @@
+/*
+ * The built-in property cards, results grid, page links and results page.
+ * Self-contained: nothing here needs Elementor or the Elementor results styles.
+ * Colours and type follow the Hiraste design (see assets/sl-esf-theme-names.css).
+ */
+.sl-esf-results,
+.sl-esf-page {
+	--sl-card-text: #255a6b;
+	--sl-card-accent: #e49e48;
+	--sl-card-surface: #faecdc;
+	--sl-card-background: #f7f2ec;
+	--sl-card-radius: 8px;
+	--sl-card-font-heading: "Merriweather", Georgia, "Times New Roman", serif;
+	--sl-card-font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.sl-esf-page {
+	box-sizing: border-box;
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 48px 24px 80px;
+	color: var(--sl-card-text);
+	font-family: var(--sl-card-font-body);
+}
+
+.sl-esf-page__header {
+	margin-bottom: 40px;
+	text-align: center;
+}
+
+.sl-esf-page__title {
+	margin: 0;
+	color: var(--sl-card-text);
+	font-family: var(--sl-card-font-heading);
+	font-size: clamp(32px, 4vw, 48px);
+	font-weight: 400;
+	line-height: 1.2;
+}
+
+.sl-esf-page__intro {
+	max-width: 760px;
+	margin: 16px auto 0;
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.sl-esf-results * { box-sizing: border-box; }
+
+.sl-esf-results__grid {
+	display: grid;
+	grid-template-columns: repeat(var(--sl-esf-results-columns-mobile, 1), minmax(0, 1fr));
+	column-gap: var(--sl-esf-results-column-gap, 40px);
+	row-gap: var(--sl-esf-results-row-gap, 40px);
+}
+
+@media (min-width: 700px) {
+	.sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-tablet, 2), minmax(0, 1fr)); }
+}
+
+@media (min-width: 1025px) {
+	.sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 3), minmax(0, 1fr)); }
+}
+
+.sl-esf-results__item { min-width: 0; }
+
+.sl-esf-results__notice {
+	padding: 16px 18px;
+	border: 1px solid rgba(0, 0, 0, .12);
+	background: #fff;
+	font-size: 14px;
+}
+
+.sl-esf-results__pagination { margin-top: 40px; }
+
+.sl-esf-results__pagination ul.page-numbers {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.sl-esf-results__pagination .page-numbers a,
+.sl-esf-results__pagination .page-numbers span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 38px;
+	min-height: 38px;
+	padding: 6px 12px;
+	border: 1px solid rgba(0, 0, 0, .16);
+	border-radius: var(--sl-card-radius);
+	background: #fff;
+	color: inherit;
+	text-decoration: none;
+}
+
+.sl-esf-results__pagination .page-numbers .current {
+	border-color: var(--sl-card-text);
+	background: var(--sl-card-text);
+	color: #fff;
+}
+
+/* A card */
+.sl-esf-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+	border-radius: var(--sl-card-radius);
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(37, 90, 107, .12);
+	color: var(--sl-card-text);
+	font-family: var(--sl-card-font-body);
+}
+
+.sl-esf-card__media {
+	position: relative;
+	aspect-ratio: 4 / 3;
+	background: var(--sl-card-surface);
+}
+
+.sl-esf-card__media-link,
+.sl-esf-card__image {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.sl-esf-card__image { object-fit: cover; }
+
+.sl-esf-card__favourite {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+	display: inline-flex;
+	padding: 6px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, .85);
+}
+
+.sl-esf-card__body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 6px;
+	padding: 20px 20px 22px;
+}
+
+.sl-esf-card__place {
+	margin: 0;
+	color: var(--sl-card-accent);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 1.2px;
+	text-transform: uppercase;
+}
+
+.sl-esf-card__title {
+	margin: 0;
+	font-family: var(--sl-card-font-heading);
+	font-size: 22px;
+	font-weight: 400;
+	line-height: 1.25;
+}
+
+.sl-esf-card__title a { color: inherit; text-decoration: none; }
+.sl-esf-card__title a:hover,
+.sl-esf-card__title a:focus-visible { text-decoration: underline; }
+
+.sl-esf-card__facts { margin: 0; font-size: 15px; }
+
+.sl-esf-card__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	margin: auto 0 0;
+	padding-top: 12px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.sl-esf-card__links a { color: var(--sl-card-text); }
+.sl-esf-card__links a:hover,
+.sl-esf-card__links a:focus-visible { color: var(--sl-card-accent); }
+
+/* Related properties on a property page */
+.sl-esf-related { margin: 56px 0 0; }
+
+.sl-esf-related__heading {
+	margin: 0 0 24px;
+	color: var(--sl-card-text);
+	font-family: var(--sl-card-font-heading);
+	font-size: 32px;
+	font-weight: 400;
+}

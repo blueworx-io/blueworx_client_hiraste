@@ -1,0 +1,24 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/property-results",
+	"title": "Property results",
+	"category": "widgets",
+	"icon": "grid-view",
+	"description": "The properties a search or listing page asks for, as cards with page links. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"perPage": { "type": "number", "default": 12 },
+		"columns": { "type": "number", "default": 3 },
+		"order": { "type": "string", "default": "shuffle", "enum": [ "shuffle", "newest" ] },
+		"emptyMessage": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-property-cards",
+	"render": "file:./render.php"
+}

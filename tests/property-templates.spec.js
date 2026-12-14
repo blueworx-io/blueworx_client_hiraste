@@ -1,0 +1,280 @@
+// The built-in search results, listing and related-properties templates (no Elementor).
+//
+// The test site has no Elementor and no Hiraste properties, so each run adds a small set-up plugin of its own
+// (a "property" and "unit" post type, "destinations" and "collections" taxonomies, fifteen properties with units)
+// and takes it away again, with the properties it made.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+
+const ADMIN_USER = process.env.WP_ADMIN_USER || 'admin';
+const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'admin';
+const PHP_ERROR = /(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/;
+const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
+const MU_FILE = path.join(MU_DIR, 'sl-esf-test-templates-set-up.php');
+const SETTINGS = '/wp-admin/options-general.php?page=sl-esf-property-templates';
+
+// Villas 1 to 14 sleep (number + 1) people in (number mod 3 + 1) bedrooms; villas 1 to 6 are in Templeshire, the
+// rest in Otherland; every third one is in the Seaside collection. The last one has a title that must be escaped.
+const SET_UP = `<?php
+add_action( 'init', function () {
+	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
+	register_post_type( 'unit', [ 'public' => true, 'label' => 'Units' ] );
+	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
+	register_taxonomy( 'collections', 'property', [ 'public' => true, 'label' => 'Collections' ] );
+
+	if ( isset( $_GET['sl_esf_tpl_cleanup'] ) ) {
+		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'page' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_tpl_fixture', 'meta_value' => '1' ] ) as $old ) {
+			wp_delete_post( $old->ID, true );
+		}
+		delete_option( 'sl_esf_tpl_set_up_done' );
+		delete_option( 'sl_esf_builtin_templates' );
+		exit( 'cleaned' );
+	}
+
+	if ( 'v1' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
+		return;
+	}
+	update_option( 'sl_esf_tpl_set_up_done', 'v1' );
+	flush_rewrite_rules();
+	foreach ( [ 'Templeshire', 'Otherland' ] as $name ) {
+		if ( ! term_exists( $name, 'destinations' ) ) {
+			wp_insert_term( $name, 'destinations' );
+		}
+	}
+	if ( ! term_exists( 'Seaside', 'collections' ) ) {
+		wp_insert_term( 'Seaside', 'collections' );
+	}
+	$mark = [ '_sl_esf_tpl_fixture' => '1' ];
+	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Shortcode Results', 'post_name' => 'shortcode-results', 'post_content' => '[hiraste_property_results per_page="3" columns="2" order="newest"]', 'meta_input' => $mark ] );
+	for ( $i = 1; $i <= 14; $i++ ) {
+		$unit = wp_insert_post( [ 'post_type' => 'unit', 'post_status' => 'publish', 'post_title' => 'Template Unit ' . $i, 'meta_input' => $mark + [ 'total_guests' => $i + 1, 'total_bedrooms' => $i % 3 + 1 ] ] );
+		$id = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Template Villa ' . $i, 'meta_input' => $mark + [ 'select_units' => [ $unit ] ], 'post_date' => gmdate( 'Y-m-d H:i:s', time() - ( 100 - $i ) * 86400 ) ] );
+		wp_set_object_terms( $id, $i <= 6 ? 'Templeshire' : 'Otherland', 'destinations' );
+		if ( 0 === $i % 3 ) {
+			wp_set_object_terms( $id, 'Seaside', 'collections' );
+		}
+	}
+	wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Template Villa Escape <i>x</i> & "Co"', 'meta_input' => $mark, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - 99 * 86400 ) ] );
+} );
+`;
+
+async function signIn(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto('/wp-login.php', { timeout: 60_000 });
+  await page.fill('#user_login', ADMIN_USER);
+  await page.fill('#user_pass', ADMIN_PASS);
+  await page.click('#wp-submit');
+  await page.waitForURL(/wp-admin/, { waitUntil: 'commit', timeout: 60_000 });
+  return { context, page };
+}
+
+// The cards on a page: each card's property name and the address its name links to.
+async function cards(request, url) {
+  const response = await request.get(url);
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+  expect(body).not.toMatch(PHP_ERROR);
+  const names = [...body.matchAll(/<h3 class="sl-esf-card__title"><a href="[^"]*\/property\/[^"]*">([^<]*)<\/a><\/h3>/g)].map((m) => m[1]);
+  return { body, names, headers: response.headers() };
+}
+
+test.describe.serial('Built-in property templates', () => {
+  let admin;
+
+  test.beforeAll(async ({ browser, request }) => {
+    fs.mkdirSync(MU_DIR, { recursive: true });
+    fs.writeFileSync(MU_FILE, SET_UP);
+    // The first request makes the properties.
+    await request.get('/', { timeout: 90_000 });
+    admin = await signIn(browser);
+  });
+
+  test.afterAll(async ({ request }) => {
+    await request.get('/?sl_esf_tpl_cleanup=1', { timeout: 60_000 });
+    await admin?.context.close();
+    fs.rmSync(MU_FILE, { force: true });
+  });
+
+  async function setSwitches(on) {
+    const page = admin.page;
+    await page.goto(SETTINGS);
+    for (const key of ['search', 'archive', 'related']) {
+      await page.locator(`input[name="templates[${key}]"]`).setChecked(on.includes(key), { force: true });
+    }
+    await Promise.all([page.waitForURL(/updated=1/), page.click('.bw-savebar button[type="submit"]')]);
+  }
+
+  test('with every switch off, nothing changes: no built-in page, no built-in cards', async ({ request }) => {
+    for (const url of ['/?s=Villa&post_type=property', '/property/', '/destinations/templeshire/']) {
+      const response = await request.get(url);
+      expect(response.status(), url).toBe(200);
+      const body = await response.text();
+      expect(body).not.toMatch(PHP_ERROR);
+      expect(body, url).not.toContain('sl-esf-built-in-page');
+      expect(body, url).not.toContain('sl-esf-card__title');
+    }
+  });
+
+  test('the settings page holds the three switches in the admin design, all off to begin with', async () => {
+    await admin.page.goto(SETTINGS);
+    await expect(admin.page.locator('h1.bw-pagehead__h1')).toHaveText('Property templates');
+    for (const key of ['search', 'archive', 'related']) {
+      await expect(admin.page.locator(`input[name="templates[${key}]"]`)).not.toBeChecked();
+    }
+    await expect(admin.page.locator('.bw-switch')).toHaveCount(3);
+  });
+
+  test('saving needs the page\'s own form: a post with no nonce changes nothing', async () => {
+    const response = await admin.context.request.post('/wp-admin/admin-post.php', {
+      form: { action: 'sl_esf_save_property_templates', 'templates[search]': '1' },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBeGreaterThanOrEqual(400);
+    await admin.page.goto(SETTINGS);
+    await expect(admin.page.locator('input[name="templates[search]"]')).not.toBeChecked();
+  });
+
+  test('a signed-out visitor cannot open the settings or save them', async ({ request }) => {
+    const page = await request.get(SETTINGS, { maxRedirects: 0 });
+    expect(page.status()).toBe(302);
+    const post = await request.post('/wp-admin/admin-post.php', { form: { action: 'sl_esf_save_property_templates', 'templates[search]': '1' }, maxRedirects: 0 });
+    expect(post.status()).toBeGreaterThanOrEqual(300);
+    expect(await (await request.get('/?s=Villa&post_type=property')).text()).not.toContain('sl-esf-built-in-page');
+  });
+
+  test('switching on saves, and the page shows the switches as on', async () => {
+    await setSwitches(['search', 'archive', 'related']);
+    for (const key of ['search', 'archive', 'related']) {
+      await expect(admin.page.locator(`input[name="templates[${key}]"]`)).toBeChecked();
+    }
+  });
+
+  test('search results show built-in cards, 12 to a page, and page 2 carries on from page 1', async ({ request }) => {
+    const first = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
+    expect(first.body).toContain('sl-esf-built-in-page');
+    expect(first.body).toMatch(/<h1 class="sl-esf-page__title">Properties for “Villa”<\/h1>/);
+    expect(first.names).toHaveLength(12);
+    expect(first.body).not.toMatch(/elementor/i);
+    expect(first.headers['cache-control'] || '').not.toContain('no-store');
+
+    const link = first.body.match(/href="([^"]*\/page\/2\/[^"]*)"/);
+    expect(link, 'a link to page 2').toBeTruthy();
+    const next = link[1].replace(/&#0?38;|&amp;/g, '&');
+    expect(next).toMatch(/[?&]s=Villa/);
+    expect(next).toMatch(/[?&]shuffle=77/);
+    const second = await cards(request, next);
+    expect(second.names).toHaveLength(3);
+    expect(new Set([...first.names, ...second.names]).size).toBe(15);
+
+    // The same order number gives the same order.
+    expect((await cards(request, '/?s=Villa&post_type=property&shuffle=77')).names).toEqual(first.names);
+  });
+
+  test('a search with no order number is shuffled and kept out of caches', async ({ request }) => {
+    const seen = new Set();
+    for (let i = 0; i < 5; i++) {
+      const page = await cards(request, '/?s=Villa&post_type=property');
+      expect(page.headers['cache-control'] || '').toContain('no-store');
+      seen.add(page.names.join('|'));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  test('the search form\'s guest choice narrows the results the same way as before', async ({ request }) => {
+    // Villa n sleeps n + 1: ten guests needs villa 9 and up (villas 9 to 14, six of them).
+    const page = await cards(request, '/?s=Villa&post_type=property&guests=10&units=&unit_boxes=&shuffle=5');
+    expect(page.names.sort()).toEqual(['Template Villa 10', 'Template Villa 11', 'Template Villa 12', 'Template Villa 13', 'Template Villa 14', 'Template Villa 9']);
+    const none = await cards(request, '/?s=Villa&post_type=property&guests=99&shuffle=5');
+    expect(none.names).toHaveLength(0);
+    expect(none.body).toContain('No properties found.');
+  });
+
+  test('a card shows the place, the name, sleeps and bedrooms, and links to the property', async ({ request }) => {
+    const page = await cards(request, '/?s=Template+Villa+3&post_type=property&shuffle=5');
+    expect(page.names).toContain('Template Villa 3');
+    expect(page.body).toMatch(/<p class="sl-esf-card__place">Templeshire<\/p>/);
+    // Villa 3 sleeps 4 in 1 bedroom (3 mod 3 + 1).
+    expect(page.body).toContain('Sleeps 4 · 1 bedroom');
+    expect(page.body).toMatch(/<a class="sl-esf-card__view" href="[^"]*\/property\/template-villa-3\/?"/);
+  });
+
+  test('a property name is escaped on the card', async ({ request }) => {
+    const page = await cards(request, '/?s=Escape&post_type=property&shuffle=5');
+    expect(page.body).toContain('Template Villa Escape &lt;i&gt;x&lt;/i&gt; &amp; &#8220;Co&#8221;');
+    expect(page.body).not.toContain('Escape <i>x</i>');
+  });
+
+  test('a destination page lists only its own properties, with its name as the heading', async ({ request }) => {
+    const page = await cards(request, '/destinations/templeshire/?shuffle=5');
+    expect(page.body).toContain('sl-esf-built-in-page');
+    expect(page.body).toMatch(/<h1 class="sl-esf-page__title">Templeshire<\/h1>/);
+    expect(page.names.sort()).toEqual([1, 2, 3, 4, 5, 6].map((n) => 'Template Villa ' + n));
+
+    const collection = await cards(request, '/collections/seaside/?shuffle=5');
+    expect(collection.names.sort()).toEqual([12, 3, 6, 9].map((n) => 'Template Villa ' + n).sort());
+  });
+
+  test('the property listing shows every property', async ({ request }) => {
+    const page = await cards(request, '/property/?shuffle=5');
+    expect(page.body).toContain('sl-esf-built-in-page');
+    expect(page.names).toHaveLength(12);
+    const link = page.body.match(/href="([^"]*\/page\/2\/[^"]*)"/);
+    expect(link).toBeTruthy();
+  });
+
+  test('a property page ends with related properties from its destination, never itself', async ({ request }) => {
+    const response = await request.get('/property/template-villa-1/');
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).not.toMatch(PHP_ERROR);
+    const related = body.slice(body.indexOf('sl-esf-related'));
+    expect(body).toContain('You may also like');
+    const names = [...related.matchAll(/<h3 class="sl-esf-card__title"><a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    expect(names).toHaveLength(3);
+    expect(names).not.toContain('Template Villa 1');
+    for (const name of names) {
+      expect(['Template Villa 2', 'Template Villa 3', 'Template Villa 4', 'Template Villa 5', 'Template Villa 6']).toContain(name);
+    }
+    // Once, not twice.
+    expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
+  });
+
+  test('the shortcode and both blocks work on any page', async ({ request }) => {
+    const page = await cards(request, '/shortcode-results/');
+    expect(page.names).toHaveLength(3);
+    expect(page.body).toContain('--sl-esf-results-columns-desktop:2');
+    // Newest first: the three most recent properties.
+    expect(page.names[0]).toBe('Template Villa 14');
+
+    // Both blocks are on offer in the block editor.
+    await admin.page.goto('/wp-admin/post-new.php?post_type=page', { timeout: 90_000 });
+    for (const name of ['hiraste/property-results', 'hiraste/related-properties']) {
+      await admin.page.waitForFunction((n) => window.wp && window.wp.blocks && window.wp.blocks.getBlockType(n), name, { timeout: 60_000 });
+    }
+  });
+
+  test('switching one off brings its pages back to the Elementor template, the others stay built in', async ({ request }) => {
+    await setSwitches(['archive']);
+    expect(await (await request.get('/?s=Villa&post_type=property&shuffle=5')).text()).not.toContain('sl-esf-built-in-page');
+    expect(await (await request.get('/destinations/templeshire/?shuffle=5')).text()).toContain('sl-esf-built-in-page');
+    expect(await (await request.get('/property/template-villa-1/')).text()).not.toContain('sl-esf-related');
+  });
+
+  test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
+    await setSwitches(['search', 'archive', 'related']);
+    const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
+    const page = await context.newPage();
+    await page.goto('/?s=Villa&post_type=property&shuffle=5');
+    const columns = async () => page.locator('.sl-esf-results__grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(await columns()).toBe(3);
+    await page.setViewportSize({ width: 800, height: 900 });
+    expect(await columns()).toBe(2);
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await columns()).toBe(1);
+    // No sideways scroll on a phone.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await context.close();
+  });
+});
