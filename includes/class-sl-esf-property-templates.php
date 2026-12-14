@@ -34,6 +34,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
+		add_filter( 'elementor/frontend/widget/should_render', [ $this, 'hide_elementor_related_list' ], 10, 2 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
 	}
@@ -148,7 +149,9 @@ final class SL_ESF_Property_Templates {
 	 */
 	public function append_related( $content ) {
 		static $done = false;
-		if ( $done || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+		// Only the page's own content: an excerpt is built by running this filter too (SEO tags in the head, an excerpt
+		// widget), and must neither carry the list nor use up the one place it is drawn.
+		if ( $done || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
 			return $content;
 		}
 		if ( get_the_ID() !== get_queried_object_id() ) {
@@ -162,6 +165,30 @@ final class SL_ESF_Property_Templates {
 		$done = true;
 
 		return $content . self::render_related( get_the_ID() );
+	}
+
+	/**
+	 * With the related switch on, the Elementor list that uses the single-property-related-loop-item template is not
+	 * drawn, so the built-in list replaces it and switching off brings it back with nothing else to change.
+	 *
+	 * @param bool   $should_render Whether Elementor draws the widget.
+	 * @param object $widget        The Elementor widget.
+	 * @return bool
+	 */
+	public function hide_elementor_related_list( $should_render, $widget = null ) {
+		if ( ! $should_render || ! is_object( $widget ) || ! method_exists( $widget, 'get_name' ) || ! is_singular( 'property' ) || ! self::is_on( 'related' ) ) {
+			return $should_render;
+		}
+		if ( ! in_array( $widget->get_name(), [ 'loop-grid', 'loop-carousel' ], true ) ) {
+			return $should_render;
+		}
+
+		$template_id = sl_esf_get_template_id_by_slug( 'single-property-related-loop-item' );
+		if ( $template_id && absint( $widget->get_settings( 'template_id' ) ) === $template_id ) {
+			return false;
+		}
+
+		return $should_render;
 	}
 
 	/**

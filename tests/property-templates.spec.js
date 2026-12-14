@@ -22,9 +22,11 @@ add_action( 'init', function () {
 	register_post_type( 'unit', [ 'public' => true, 'label' => 'Units' ] );
 	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
 	register_taxonomy( 'collections', 'property', [ 'public' => true, 'label' => 'Collections' ] );
+	// Elementor's template post type, so the related loop item's template can be found by its name.
+	register_post_type( 'elementor_library', [ 'public' => false, 'show_ui' => false, 'label' => 'Templates' ] );
 
 	if ( isset( $_GET['sl_esf_tpl_cleanup'] ) ) {
-		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'page' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_tpl_fixture', 'meta_value' => '1' ] ) as $old ) {
+		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'page', 'elementor_library' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_tpl_fixture', 'meta_value' => '1' ] ) as $old ) {
 			wp_delete_post( $old->ID, true );
 		}
 		delete_option( 'sl_esf_tpl_set_up_done' );
@@ -32,10 +34,38 @@ add_action( 'init', function () {
 		exit( 'cleaned' );
 	}
 
-	if ( 'v1' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
+	// What the page's head does: SEO tags ask for the excerpt, which runs the content filter.
+	if ( isset( $_GET['sl_esf_excerpt'] ) ) {
+		add_action( 'wp_head', function () {
+			echo '<!--EXCERPT[' . esc_html( get_the_excerpt() ) . ']-->';
+		}, 1 );
+	}
+	// Asks the filter that decides whether Elementor draws a widget, with stand-in widgets.
+	if ( isset( $_GET['sl_esf_widgets'] ) ) {
+		add_action( 'template_redirect', function () {
+			$widget = function ( $name, $id ) {
+				return new class( $name, $id ) {
+					private $n; private $i;
+					function __construct( $n, $i ) { $this->n = $n; $this->i = $i; }
+					function get_name() { return $this->n; }
+					function get_settings( $key = null ) { return 'template_id' === $key ? $this->i : null; }
+				};
+			};
+			$id = (int) get_page_by_path( 'single-property-related-loop-item', OBJECT, 'elementor_library' )->ID;
+			header( 'Content-Type: text/plain' );
+			echo implode( '|', [
+				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'loop-grid', $id ) ), true ),
+				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'loop-grid', $id + 999 ) ), true ),
+				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'heading', $id ) ), true ),
+			] );
+			exit;
+		}, 5 );
+	}
+
+	if ( 'v2' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
 		return;
 	}
-	update_option( 'sl_esf_tpl_set_up_done', 'v1' );
+	update_option( 'sl_esf_tpl_set_up_done', 'v2' );
 	flush_rewrite_rules();
 	foreach ( [ 'Templeshire', 'Otherland' ] as $name ) {
 		if ( ! term_exists( $name, 'destinations' ) ) {
@@ -46,6 +76,7 @@ add_action( 'init', function () {
 		wp_insert_term( 'Seaside', 'collections' );
 	}
 	$mark = [ '_sl_esf_tpl_fixture' => '1' ];
+	wp_insert_post( [ 'post_type' => 'elementor_library', 'post_status' => 'publish', 'post_title' => 'single-property-related-loop-item', 'post_name' => 'single-property-related-loop-item', 'meta_input' => $mark ] );
 	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Shortcode Results', 'post_name' => 'shortcode-results', 'post_content' => '[hiraste_property_results per_page="3" columns="2" order="newest"]', 'meta_input' => $mark ] );
 	for ( $i = 1; $i <= 14; $i++ ) {
 		$unit = wp_insert_post( [ 'post_type' => 'unit', 'post_status' => 'publish', 'post_title' => 'Template Unit ' . $i, 'meta_input' => $mark + [ 'total_guests' => $i + 1, 'total_bedrooms' => $i % 3 + 1 ] ] );
@@ -241,6 +272,22 @@ test.describe.serial('Built-in property templates', () => {
     expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
   });
 
+  test('an excerpt built in the page head neither carries the related list nor uses up its place on the page', async ({ request }) => {
+    const response = await request.get('/property/template-villa-1/?sl_esf_excerpt=1');
+    expect(response.status()).toBe(200);
+    const body = await response.text();
+    expect(body).not.toMatch(PHP_ERROR);
+    const excerpt = body.match(/<!--EXCERPT\[([\s\S]*?)\]-->/);
+    expect(excerpt, 'the head asked for the excerpt').toBeTruthy();
+    expect(excerpt[1]).not.toContain('You may also like');
+    expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
+  });
+
+  test('with the related switch on, the Elementor list of that template is hidden, and no other widget is', async ({ request }) => {
+    const answer = await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text();
+    expect(answer.trim()).toBe('false|true|true');
+  });
+
   test('the shortcode and both blocks work on any page', async ({ request }) => {
     const page = await cards(request, '/shortcode-results/');
     expect(page.names).toHaveLength(3);
@@ -260,6 +307,8 @@ test.describe.serial('Built-in property templates', () => {
     expect(await (await request.get('/?s=Villa&post_type=property&shuffle=5')).text()).not.toContain('sl-esf-built-in-page');
     expect(await (await request.get('/destinations/templeshire/?shuffle=5')).text()).toContain('sl-esf-built-in-page');
     expect(await (await request.get('/property/template-villa-1/')).text()).not.toContain('sl-esf-related');
+    // Off again: Elementor's own related list is drawn as before.
+    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('true|true|true');
   });
 
   test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
