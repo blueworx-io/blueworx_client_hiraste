@@ -35,6 +35,8 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
+		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
+		add_action( 'elementor/frontend/widget/after_render', [ $this, 'stop_emptying_queries' ] );
 		add_filter( 'elementor/frontend/widget/should_render', [ $this, 'hide_elementor_related_list' ], 10, 2 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
@@ -207,6 +209,36 @@ final class SL_ESF_Property_Templates {
 		$query_args['no_found_rows']  = true;
 
 		return $query_args;
+	}
+
+	/**
+	 * While the replaced Elementor related list draws, every other list of posts it asks for finds nothing. Its own query
+	 * is emptied above, but a "current query" list, or a "related" list with a fallback, asks for posts another way and
+	 * would still build a card that is then thrown away.
+	 *
+	 * @param object $widget The Elementor widget about to be drawn.
+	 */
+	public function start_emptying_queries( $widget ): void {
+		if ( self::is_replaced_related_list( $widget ) ) {
+			add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+		}
+	}
+
+	/**
+	 * @param object $widget The Elementor widget that has been drawn.
+	 */
+	public function stop_emptying_queries( $widget ): void {
+		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+	}
+
+	/**
+	 * @param WP_Query $query A list of posts about to be asked for.
+	 */
+	public function empty_query( $query ): void {
+		if ( $query instanceof WP_Query && ! $query->is_main_query() ) {
+			$query->set( 'post_type', 'sl_esf_no_such_type' );
+			$query->set( 'post__in', [ 0 ] );
+		}
 	}
 
 	/**

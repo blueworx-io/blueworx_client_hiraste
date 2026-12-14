@@ -57,7 +57,17 @@ add_action( 'init', function () {
 			$asked = [ 'post_type' => 'property', 'posts_per_page' => 3 ];
 			$mine->set = apply_filters( 'elementor/query/query_args', $asked, $mine ) !== $asked ? [ 1 ] : [];
 			$other->set = apply_filters( 'elementor/query/query_args', $asked, $other ) !== $asked ? [ 1 ] : [];
+			// Any other list of posts the replaced list asks for (current query, a related fallback) finds nothing, only while it draws.
+			$count = function () { return ( new WP_Query( [ 'post_type' => 'property', 'posts_per_page' => 1, 'fields' => 'ids' ] ) )->post_count; };
+			do_action( 'elementor/frontend/widget/before_render', $other );
+			$during_other = $count();
+			do_action( 'elementor/frontend/widget/after_render', $other );
+			do_action( 'elementor/frontend/widget/before_render', $mine );
+			$during_mine = $count();
+			do_action( 'elementor/frontend/widget/after_render', $mine );
+			$after = $count();
 			header( 'Content-Type: text/plain' );
+			echo "queries:$during_other,$during_mine,$after#";
 			echo ( $mine->set ? 'emptied' : 'untouched' ) . ',' . ( $other->set ? 'emptied' : 'untouched' ) . '#';
 			echo implode( '|', [
 				var_export( apply_filters( 'elementor/frontend/widget/should_render', true, $widget( 'loop-grid', $id ) ), true ),
@@ -291,7 +301,7 @@ test.describe.serial('Built-in property templates', () => {
 
   test('with the related switch on, the Elementor list of that template is hidden, and no other widget is', async ({ request }) => {
     const answer = await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text();
-    expect(answer.trim()).toBe('emptied,untouched#false|true|true');
+    expect(answer.trim()).toBe('queries:1,0,1#emptied,untouched#false|true|true');
   });
 
   test('the shortcode and both blocks work on any page', async ({ request }) => {
@@ -314,7 +324,7 @@ test.describe.serial('Built-in property templates', () => {
     expect(await (await request.get('/destinations/templeshire/?shuffle=5')).text()).toContain('sl-esf-built-in-page');
     expect(await (await request.get('/property/template-villa-1/')).text()).not.toContain('sl-esf-related');
     // Off again: Elementor's own related list is drawn as before.
-    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('untouched,untouched#true|true|true');
+    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('queries:1,1,1#untouched,untouched#true|true|true');
   });
 
   test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
