@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.5
+Stable tag: 0.15.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.6 =
+* Fix: clicking a unit on a property page shows its photos and details again, instead of an empty pop-up.
 
 = 0.15.5 =
 * Fix: List With Us matches the design: the hero shows the whole castle tower, the lines overlap the wide photo, the gaps around the three points and the form are as designed, the form has square boxes, plain labels with the star straight after the word, a plain Telephone box with no country picker and a slimmer Submit button, and the photos no longer show the page name when hovered.
