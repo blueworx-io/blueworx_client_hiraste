@@ -50,6 +50,20 @@ final class SL_ESF_Property_Templates {
 	private static $requested_sort = [];
 
 	/**
+	 * Whether the grid just drawn was asked for a page it has none of (past its last page).
+	 *
+	 * @var bool
+	 */
+	private static $past_last_page = false;
+
+	/**
+	 * Whether the results grid drawn for this page has no such page: the page is a 404.
+	 */
+	public static function past_last_page(): bool {
+		return self::$past_last_page;
+	}
+
+	/**
 	 * Which request (search results or listing) the page being built is.
 	 *
 	 * @var string|null
@@ -62,6 +76,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_action( 'pre_get_posts', [ $this, 'match_page_size' ], 99 );
+		add_filter( 'pre_handle_404', [ $this, 'keep_built_in_pages' ], 10, 2 );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
@@ -154,19 +169,10 @@ final class SL_ESF_Property_Templates {
 	 * @param WP_Query $query A list of posts about to be asked for.
 	 */
 	public function match_page_size( $query ): void {
-		if ( ! $query instanceof WP_Query || ! $query->is_main_query() || is_admin() || $query->is_feed() ) {
-			return;
-		}
-
-		$kind = '';
-		if ( $query->is_search() && in_array( 'property', (array) $query->get( 'post_type' ), true ) ) {
-			$kind = 'search';
-		} elseif ( $query->is_post_type_archive( 'property' ) || $query->is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
-			$kind = 'archive';
-		}
+		$kind = $query instanceof WP_Query ? self::query_kind( $query ) : '';
 
 		if ( '' !== $kind && self::kind_is_built_in( $kind ) ) {
-			$query->set( 'posts_per_page', self::PER_PAGE );
+			$query->set( 'posts_per_page', self::per_page() );
 
 			// Read the sort before WordPress fills in its own default: the shuffle hook (priority 30) has already turned "no sort"
 			// into the shuffle, which is not a request.
@@ -184,23 +190,54 @@ final class SL_ESF_Property_Templates {
 			// WordPress lets this override posts_per_page on archives and searches; 0 turns the override off.
 			$query->set( 'posts_per_archive_page', 0 );
 
-			// WordPress's own text search (words in titles and content) finds other properties than the grid does (names,
-			// destinations and the rest), so its last page would be earlier than the grid's, and a link to the grid's last
-			// page a 404. Ask the page's own list the grid's question about the words.
-			$text = trim( (string) $query->get( 's' ) );
-			if ( 'search' === $kind && '' !== $text && function_exists( 'sl_esf_find_text_matching_property_ids' ) ) {
-				$ids = sl_esf_find_text_matching_property_ids( $text );
-				$query->set( 'post__in', ! empty( $ids ) ? $ids : [ 0 ] );
-				add_filter(
-					'posts_search',
-					static function ( $search, $q ) use ( $query ) {
-						return $q === $query ? '' : $search;
-					},
-					10,
-					2
-				);
-			}
+			// Cards that the page's own list does not find (it searches words in titles and content, the grid also names and
+			// destinations) are not a missing page: see keep_built_in_pages().
 		}
+	}
+
+	/**
+	 * How many properties a built-in results page shows.
+	 */
+	public static function per_page(): int {
+		return max( 1, min( absint( apply_filters( 'sl_esf_builtin_per_page', self::PER_PAGE ) ), 48 ) );
+	}
+
+	/**
+	 * Which built-in page (search or archive) a main query is for, or '' for any other list.
+	 *
+	 * @param WP_Query $query A list of posts.
+	 */
+	private static function query_kind( WP_Query $query ): string {
+		if ( ! $query->is_main_query() || is_admin() || $query->is_feed() ) {
+			return '';
+		}
+		if ( $query->is_search() && in_array( 'property', (array) $query->get( 'post_type' ), true ) ) {
+			return 'search';
+		}
+		if ( $query->is_post_type_archive( 'property' ) || $query->is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+			return 'archive';
+		}
+
+		return '';
+	}
+
+	/**
+	 * WordPress sends a 404 for a page past the end of the page's own list, but the built-in grid asks a wider question (names,
+	 * destinations, the search form's guests and units) with its own page count. So WordPress does not decide here: the page
+	 * draws its grid first, and answers 404 itself when the grid has no such page (see the page template).
+	 *
+	 * @param bool          $preempt  Whether something has already decided.
+	 * @param WP_Query|null $wp_query The page's list.
+	 * @return bool
+	 */
+	public function keep_built_in_pages( $preempt, $wp_query = null ) {
+		if ( $preempt || ! $wp_query instanceof WP_Query || ! $wp_query->is_paged() || $wp_query->posts_count > 0 ) {
+			return $preempt;
+		}
+
+		$kind = self::query_kind( $wp_query );
+
+		return '' !== $kind && self::kind_is_built_in( $kind ) ? true : $preempt;
 	}
 
 	/**
@@ -433,7 +470,7 @@ final class SL_ESF_Property_Templates {
 	public static function render_results( array $attributes = [] ): string {
 		wp_enqueue_style( 'sl-esf-property-cards' );
 
-		$per_page = max( 1, min( absint( $attributes['perPage'] ?? self::PER_PAGE ), 48 ) );
+		$per_page = max( 1, min( absint( $attributes['perPage'] ?? self::per_page() ), 48 ) );
 		$columns  = self::columns( $attributes['columns'] ?? 3 );
 		$empty    = trim( (string) ( $attributes['emptyMessage'] ?? '' ) );
 		if ( '' === $empty ) {
@@ -446,6 +483,9 @@ final class SL_ESF_Property_Templates {
 		if ( $sort ) {
 			// The address asks for an order (the page's own list follows it): the grid follows it too, and is not shuffled.
 			$args = array_merge( $args, $sort );
+			if ( 'relevance' === ( $sort['orderby'] ?? '' ) ) {
+				$args = self::with_relevance( $args );
+			}
 		} elseif ( 'newest' !== ( $attributes['order'] ?? 'shuffle' ) && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
 			$seed                 = sl_esf_get_shuffle_seed();
 			$args['orderby']      = sl_esf_get_shuffle_orderby();
@@ -458,6 +498,8 @@ final class SL_ESF_Property_Templates {
 		$html  = self::open_wrapper( $columns, 'results' );
 
 		if ( ! $query->have_posts() ) {
+			self::$past_last_page = SL_ESF_Results_Query::current_page() > 1 && '' !== self::request_kind();
+
 			return $html . '<p class="sl-esf-results__notice">' . esc_html( $empty ) . '</p></div>';
 		}
 
@@ -476,6 +518,38 @@ final class SL_ESF_Property_Templates {
 		$html .= '</div>';
 
 		return $html;
+	}
+
+	/**
+	 * Ranks the grid's properties by how well their titles match the search words, as WordPress does. The grid has found its
+	 * properties itself (names, destinations), so the words are given only to rank them, never to narrow them again.
+	 *
+	 * @param array $args The grid's query arguments.
+	 * @return array
+	 */
+	private static function with_relevance( array $args ): array {
+		$text = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
+		if ( '' === $text ) {
+			// Nothing to rank by: WordPress would treat it as the default order.
+			$args['orderby'] = 'date';
+
+			return $args;
+		}
+
+		$args['s']                = $text;
+		$args['sl_esf_rank_only'] = 1;
+		add_filter( 'posts_search', [ __CLASS__, 'keep_ranking_words_from_narrowing' ], 10, 2 );
+
+		return $args;
+	}
+
+	/**
+	 * @param string   $search The words' own condition.
+	 * @param WP_Query $query  The list being asked for.
+	 * @return string
+	 */
+	public static function keep_ranking_words_from_narrowing( $search, $query ) {
+		return $query instanceof WP_Query && $query->get( 'sl_esf_rank_only' ) ? '' : $search;
 	}
 
 	/**

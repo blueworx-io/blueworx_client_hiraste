@@ -29,6 +29,15 @@ if ( 'search' === $sl_kind ) {
 	}
 }
 
+// The grid is drawn first: a page past its last page is a 404, and that is known only once the grid has asked.
+$sl_grid = SL_ESF_Property_Templates::render_results();
+if ( SL_ESF_Property_Templates::past_last_page() ) {
+	global $wp_query;
+	$wp_query->set_404();
+	status_header( 404 );
+	nocache_headers();
+}
+
 $sl_block_theme = wp_is_block_theme();
 if ( $sl_block_theme ) {
 	// A block theme has no header.php: draw the page the way its own templates do, around its header and footer parts.
@@ -57,7 +66,7 @@ if ( $sl_block_theme ) {
 		<?php endif; ?>
 	</header>
 	<div class="sl-esf-page__results">
-		<?php echo SL_ESF_Property_Templates::render_results(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?>
+		<?php echo $sl_grid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?>
 	</div>
 </main>
 <?php

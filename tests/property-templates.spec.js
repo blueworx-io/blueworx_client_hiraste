@@ -151,13 +151,20 @@ add_action( 'init', function () {
 			exit;
 		}, 5 );
 	}
-	// How many properties the page's own list finds, and the sort it was asked for.
-	if ( isset( $_GET['sl_esf_main_count'] ) ) {
-		add_action( 'template_redirect', function () {
-			header( 'Content-Type: text/plain' );
-			echo $GLOBALS['wp_query']->found_posts;
-			exit;
-		}, 5 );
+	// A smaller page, so the fifteen properties make more pages.
+	if ( isset( $_GET['sl_esf_per_page'] ) ) {
+		add_filter( 'sl_esf_builtin_per_page', function () { return 5; } );
+	}
+	// Says whether the grid asked WordPress to rank its properties by how well they match the words.
+	if ( isset( $_GET['sl_esf_rank'] ) ) {
+		add_filter( 'posts_request', function ( $sql, $q ) {
+			if ( $q->get( 'sl_esf_rank_only' ) && ! headers_sent() ) {
+				$order = (string) strstr( $sql, 'ORDER BY' );
+				$where = (string) strstr( $sql, 'ORDER BY', true );
+				header( 'X-Sl-Rank: ' . ( false !== stripos( $order, 'LIKE' ) ? 'ranked' : 'plain' ) . ( false !== stripos( $where, 'LIKE' ) ? '-narrowed' : '' ) );
+			}
+			return $sql;
+		}, 10, 2 );
 	}
 	// An archive that sets its own page size.
 	if ( isset( $_GET['sl_esf_archive_page_size'] ) ) {
@@ -411,11 +418,17 @@ test.describe.serial('Built-in property templates', () => {
     expect(await get('no-grid')).toBe('content:none#header:none#end:list');
   });
 
-  test('the own list of the page asks the grid question about the search words, so their pages match', async ({ request }) => {
-    // The words are a destination name: WordPress's plain text search would find none of the six properties there.
-    const own = (await (await request.get('/?s=Templeshire&post_type=property&sl_esf_main_count=1')).text()).trim();
-    expect(own).toBe('6');
-    expect((await cards(request, '/?s=Templeshire&post_type=property&shuffle=5')).names).toHaveLength(6);
+  test('a page past the last page of the grid is a 404, and every page the grid has is not, whatever the own list of WordPress finds', async ({ request }) => {
+    // Eight properties are in Otherland, which no title holds: the page's own list finds none, the grid finds two pages of five and three.
+    const two = await cards(request, '/page/2/?s=Otherland&post_type=property&sl_esf_per_page=1&shuffle=5');
+    expect(two.names).toHaveLength(3);
+    expect((await request.get('/page/3/?s=Otherland&post_type=property&sl_esf_per_page=1&shuffle=5')).status()).toBe(404);
+    // Words with a plus in the address (a pretty search address does the same) are the same words.
+    expect((await cards(request, '/page/2/?s=Villa+1&post_type=property&sl_esf_per_page=1&shuffle=5')).names.length).toBeGreaterThan(0);
+    // The search form's guest choice narrows the grid: six properties in two pages of five and one; the page's own list has three.
+    const narrowed = '&s=Villa&post_type=property&guests=10&units=&unit_boxes=&sl_esf_per_page=1&shuffle=5';
+    expect((await cards(request, '/page/2/?' + narrowed.slice(1))).names).toHaveLength(1);
+    expect((await request.get('/page/3/?' + narrowed.slice(1))).status()).toBe(404);
   });
 
   test('a page asked to sort shows its cards in that order, not shuffled', async ({ request }) => {
@@ -427,6 +440,14 @@ test.describe.serial('Built-in property templates', () => {
     expect(down.names[0]).toContain('Template Villa Escape');
     // The page links carry the sort to page 2.
     expect(up.body).toMatch(/orderby=title/);
+  });
+
+  test('sorting by relevance ranks the properties of the grid by the search words without narrowing them again', async ({ request }) => {
+    const response = await request.get('/?s=Otherland&post_type=property&orderby=relevance&sl_esf_rank=1&shuffle=5');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['x-sl-rank']).toBe('ranked');
+    // Found by destination name, which no title holds: still all of them.
+    expect((await response.text()).match(/class="sl-esf-card__title"/g)).toHaveLength(8);
   });
 
   test('an archive that sets its own page size still links only to pages that exist', async ({ request }) => {
