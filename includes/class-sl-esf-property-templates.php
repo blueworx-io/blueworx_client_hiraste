@@ -43,6 +43,13 @@ final class SL_ESF_Property_Templates {
 	private static $widget_depth = 0;
 
 	/**
+	 * The sort the address asked for (orderby and order), as the page's own list saw it before WordPress filled in a default.
+	 *
+	 * @var array
+	 */
+	private static $requested_sort = [];
+
+	/**
 	 * Which request (search results or listing) the page being built is.
 	 *
 	 * @var string|null
@@ -60,7 +67,7 @@ final class SL_ESF_Property_Templates {
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
 		add_action( 'elementor/frontend/widget/after_render', [ $this, 'finish_widget' ] );
 		add_filter( 'elementor/widget/render_content', [ $this, 'blank_elementor_related_list' ], 10, 2 );
-		add_filter( 'elementor/frontend/the_content', [ $this, 'append_related_to_elementor_page' ], 20 );
+		add_action( 'elementor/theme/after_do_single', [ $this, 'append_related_to_elementor_page' ] );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
 	}
@@ -160,8 +167,39 @@ final class SL_ESF_Property_Templates {
 
 		if ( '' !== $kind && self::kind_is_built_in( $kind ) ) {
 			$query->set( 'posts_per_page', self::PER_PAGE );
+
+			// Read the sort before WordPress fills in its own default: the shuffle hook (priority 30) has already turned "no sort"
+			// into the shuffle, which is not a request.
+			$orderby = $query->get( 'orderby' );
+			$order   = $query->get( 'order' );
+			$sort    = [];
+			if ( ! empty( $orderby ) && ( ! function_exists( 'sl_esf_get_shuffle_orderby' ) || sl_esf_get_shuffle_orderby() !== $orderby ) ) {
+				$sort['orderby'] = $orderby;
+			}
+			if ( is_array( $order ) || in_array( strtoupper( (string) $order ), [ 'ASC', 'DESC' ], true ) ) {
+				$sort['order'] = $order;
+			}
+			self::$requested_sort = $sort;
+
 			// WordPress lets this override posts_per_page on archives and searches; 0 turns the override off.
 			$query->set( 'posts_per_archive_page', 0 );
+
+			// WordPress's own text search (words in titles and content) finds other properties than the grid does (names,
+			// destinations and the rest), so its last page would be earlier than the grid's, and a link to the grid's last
+			// page a 404. Ask the page's own list the grid's question about the words.
+			$text = trim( (string) $query->get( 's' ) );
+			if ( 'search' === $kind && '' !== $text && function_exists( 'sl_esf_find_text_matching_property_ids' ) ) {
+				$ids = sl_esf_find_text_matching_property_ids( $text );
+				$query->set( 'post__in', ! empty( $ids ) ? $ids : [ 0 ] );
+				add_filter(
+					'posts_search',
+					static function ( $search, $q ) use ( $query ) {
+						return $q === $query ? '' : $search;
+					},
+					10,
+					2
+				);
+			}
 		}
 	}
 
@@ -328,18 +366,16 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * The end of the page an Elementor template draws, for a property page whose template has no related list of its own
-	 * place (or none yet): the built-in list closes the page, once.
-	 *
-	 * @param string $content What Elementor drew.
-	 * @return string
+	 * The end of the single-property template Elementor's theme builder has drawn (not a header or footer, which are drawn
+	 * with their own locations), for a template with no related list of its own to take the place of: the built-in list
+	 * closes the template, once.
 	 */
-	public function append_related_to_elementor_page( $content ) {
-		if ( self::$widget_depth > 0 || self::$related_drawn || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
-			return $content;
+	public function append_related_to_elementor_page(): void {
+		if ( self::$widget_depth > 0 || self::$related_drawn || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+			return;
 		}
 
-		return $content . self::render_related( absint( get_queried_object_id() ) );
+		echo self::render_related( absint( get_queried_object_id() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
 	}
 
 	/**
@@ -406,7 +442,11 @@ final class SL_ESF_Property_Templates {
 
 		$args = SL_ESF_Results_Query::args( $per_page );
 		$seed = null;
-		if ( 'newest' !== ( $attributes['order'] ?? 'shuffle' ) && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
+		$sort = self::requested_sort();
+		if ( $sort ) {
+			// The address asks for an order (the page's own list follows it): the grid follows it too, and is not shuffled.
+			$args = array_merge( $args, $sort );
+		} elseif ( 'newest' !== ( $attributes['order'] ?? 'shuffle' ) && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
 			$seed                 = sl_esf_get_shuffle_seed();
 			$args['orderby']      = sl_esf_get_shuffle_orderby();
 			// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
@@ -436,6 +476,16 @@ final class SL_ESF_Property_Templates {
 		$html .= '</div>';
 
 		return $html;
+	}
+
+	/**
+	 * The order an address asks for (orderby and/or order), on a search or listing page only; empty when it asks for none, so
+	 * the grid shuffles. The main query has already turned a missing order into the shuffle, which is not a request.
+	 *
+	 * @return array{orderby?: mixed, order?: mixed}
+	 */
+	private static function requested_sort(): array {
+		return '' === self::request_kind() ? [] : self::$requested_sort;
 	}
 
 	/**

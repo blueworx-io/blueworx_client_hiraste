@@ -140,9 +140,22 @@ add_action( 'init', function () {
 			} else {
 				$out[] = 'content:' . $has( $content_draws() );
 			}
-			$out[] = 'end:' . $has( apply_filters( 'elementor/frontend/the_content', '<p>page</p>' ) );
+			// A header (or any other Elementor content) drawn first does not take the list.
+			$out[] = 'header:' . $has( apply_filters( 'elementor/frontend/the_content', '<p>header</p>' ) );
+			// The end of the single-property template.
+			ob_start();
+			do_action( 'elementor/theme/after_do_single' );
+			$out[] = 'end:' . $has( ob_get_clean() );
 			header( 'Content-Type: text/plain' );
 			echo implode( '#', $out );
+			exit;
+		}, 5 );
+	}
+	// How many properties the page's own list finds, and the sort it was asked for.
+	if ( isset( $_GET['sl_esf_main_count'] ) ) {
+		add_action( 'template_redirect', function () {
+			header( 'Content-Type: text/plain' );
+			echo $GLOBALS['wp_query']->found_posts;
 			exit;
 		}, 5 );
 	}
@@ -391,11 +404,29 @@ test.describe.serial('Built-in property templates', () => {
   test('the built-in list takes the Elementor list slot whichever side of the property content it is on, and closes the page when there is none', async ({ request }) => {
     const get = async (c) => (await (await request.get('/property/template-villa-1/?sl_esf_order=' + c)).text()).trim();
     // Content first: the content does not carry the list, the grid's place does, and nothing is added after.
-    expect(await get('content-first')).toBe('content:none#grid:list#end:none');
+    expect(await get('content-first')).toBe('content:none#grid:list#header:none#end:none');
     // Grid first: the content and a shortcode in it add no second list.
-    expect(await get('grid-first')).toBe('grid:list#content:none#shortcode:none#end:none');
+    expect(await get('grid-first')).toBe('grid:list#content:none#shortcode:none#header:none#end:none');
     // No related grid on the template: the page's end holds the list.
-    expect(await get('no-grid')).toBe('content:none#end:list');
+    expect(await get('no-grid')).toBe('content:none#header:none#end:list');
+  });
+
+  test('the own list of the page asks the grid question about the search words, so their pages match', async ({ request }) => {
+    // The words are a destination name: WordPress's plain text search would find none of the six properties there.
+    const own = (await (await request.get('/?s=Templeshire&post_type=property&sl_esf_main_count=1')).text()).trim();
+    expect(own).toBe('6');
+    expect((await cards(request, '/?s=Templeshire&post_type=property&shuffle=5')).names).toHaveLength(6);
+  });
+
+  test('a page asked to sort shows its cards in that order, not shuffled', async ({ request }) => {
+    const up = await cards(request, '/?s=Villa&post_type=property&orderby=title&order=asc');
+    expect(up.names).toEqual([...up.names].sort());
+    expect(up.names[0]).toBe('Template Villa 1');
+    expect(up.headers['cache-control'] || '').not.toContain('no-store');
+    const down = await cards(request, '/?s=Villa&post_type=property&orderby=title&order=desc');
+    expect(down.names[0]).toContain('Template Villa Escape');
+    // The page links carry the sort to page 2.
+    expect(up.body).toMatch(/orderby=title/);
   });
 
   test('an archive that sets its own page size still links only to pages that exist', async ({ request }) => {
