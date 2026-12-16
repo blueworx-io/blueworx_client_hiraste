@@ -58,7 +58,7 @@ final class SL_ESF_Templates_Settings {
 			],
 			'related' => [
 				'title' => __( 'Related properties', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Replaces the Elementor template single-property-related-loop-item. Each property page ends with other properties from the same destination or collection. The Elementor related list on the property page is hidden while this is on.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Replaces the Elementor template single-property-related-loop-item. Each property page ends with other properties from the same destination or collection. The Elementor related list on the property page is replaced by this one, in the same place, while this is on.', 'blueworx-hiraste-enhancements' ),
 			],
 		];
 	}

@@ -22,6 +22,20 @@ final class SL_ESF_Property_Templates {
 	const SWITCHES = [ 'search', 'archive', 'related' ];
 
 	/**
+	 * How many properties the built-in results page shows. WordPress is told the same number for the page's own list, so
+	 * it never finds fewer pages than the grid links to (a page past the end of its own list is a 404).
+	 */
+	const PER_PAGE = 12;
+
+	/**
+	 * Whether the related-properties list has been drawn for the property page being shown (by the automatic list, the
+	 * block, the shortcode or the Elementor list's place), so it is drawn once.
+	 *
+	 * @var bool
+	 */
+	private static $related_drawn = false;
+
+	/**
 	 * Which request (search results or listing) the page being built is.
 	 *
 	 * @var string|null
@@ -33,11 +47,12 @@ final class SL_ESF_Property_Templates {
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_for_page' ] );
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
+		add_action( 'pre_get_posts', [ $this, 'match_page_size' ] );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
 		add_action( 'elementor/frontend/widget/after_render', [ $this, 'stop_emptying_queries' ] );
-		add_filter( 'elementor/frontend/widget/should_render', [ $this, 'hide_elementor_related_list' ], 10, 2 );
+		add_filter( 'elementor/widget/render_content', [ $this, 'replace_elementor_related_list' ], 10, 2 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
 	}
@@ -100,12 +115,44 @@ final class SL_ESF_Property_Templates {
 	 */
 	public static function built_in_page_wanted(): bool {
 		$kind = self::request_kind();
-		if ( '' === $kind || ! self::is_on( $kind ) ) {
+
+		return '' !== $kind && self::kind_is_built_in( $kind );
+	}
+
+	/**
+	 * Whether a kind of page (search or archive) uses the built-in page: its switch is on and nobody is editing it in Elementor.
+	 *
+	 * @param string $kind search or archive.
+	 */
+	private static function kind_is_built_in( string $kind ): bool {
+		if ( ! self::is_on( $kind ) ) {
 			return false;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells an Elementor editor view apart.
 		return ! isset( $_GET['elementor-preview'] );
+	}
+
+	/**
+	 * Gives the page's own list the same page size as the built-in grid, so the last page of results is not a 404.
+	 *
+	 * @param WP_Query $query A list of posts about to be asked for.
+	 */
+	public function match_page_size( $query ): void {
+		if ( ! $query instanceof WP_Query || ! $query->is_main_query() || is_admin() || $query->is_feed() ) {
+			return;
+		}
+
+		$kind = '';
+		if ( $query->is_search() && in_array( 'property', (array) $query->get( 'post_type' ), true ) ) {
+			$kind = 'search';
+		} elseif ( $query->is_post_type_archive( 'property' ) || $query->is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+			$kind = 'archive';
+		}
+
+		if ( '' !== $kind && self::kind_is_built_in( $kind ) ) {
+			$query->set( 'posts_per_page', self::PER_PAGE );
+		}
 	}
 
 	/**
@@ -151,22 +198,17 @@ final class SL_ESF_Property_Templates {
 	 * @return string
 	 */
 	public function append_related( $content ) {
-		static $done = false;
 		// Only the page's own content: an excerpt is built by running this filter too (SEO tags in the head, an excerpt
 		// widget), and must neither carry the list nor use up the one place it is drawn.
-		if ( $done || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+		if ( self::$related_drawn || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
 			return $content;
 		}
 		if ( get_the_ID() !== get_queried_object_id() ) {
 			return $content;
 		}
-		// A property page that already draws the block or the shortcode must not show the list twice.
-		if ( has_block( 'hiraste/related-properties' ) || has_shortcode( $content, 'hiraste_related_properties' ) ) {
-			return $content;
-		}
 
-		$done = true;
-
+		// A list the page already drew (the block, the shortcode, or the Elementor list's place) is marked as drawn by
+		// render_related(), so it is not drawn twice.
 		return $content . self::render_related( get_the_ID() );
 	}
 
@@ -242,15 +284,23 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Leaves the replaced Elementor related list out of the page, so the built-in list is the only one and switching
-	 * the switch off brings the Elementor list back with nothing else to change.
+	 * Draws the built-in list in the place of the replaced Elementor related list, so the page keeps its layout whether or
+	 * not it has a Post Content widget, and switching the switch off brings the Elementor list back with nothing else to
+	 * change. The list's own query is emptied, so Elementor has built no cards: this only takes over its frame.
 	 *
-	 * @param bool   $should_render Whether Elementor draws the widget.
-	 * @param object $widget        The Elementor widget.
-	 * @return bool
+	 * @param string $content The widget's drawn content.
+	 * @param object $widget  The Elementor widget.
+	 * @return string
 	 */
-	public function hide_elementor_related_list( $should_render, $widget = null ) {
-		return $should_render && self::is_replaced_related_list( $widget ) ? false : $should_render;
+	public function replace_elementor_related_list( $content, $widget = null ) {
+		if ( ! self::is_replaced_related_list( $widget ) ) {
+			return $content;
+		}
+
+		// The emptying lasts until Elementor has finished with the widget; the built-in list needs real queries.
+		$this->stop_emptying_queries( $widget );
+
+		return self::$related_drawn ? '' : self::render_related( absint( get_queried_object_id() ) );
 	}
 
 	/**
@@ -308,7 +358,7 @@ final class SL_ESF_Property_Templates {
 	public static function render_results( array $attributes = [] ): string {
 		wp_enqueue_style( 'sl-esf-property-cards' );
 
-		$per_page = max( 1, min( absint( $attributes['perPage'] ?? 12 ), 48 ) );
+		$per_page = max( 1, min( absint( $attributes['perPage'] ?? self::PER_PAGE ), 48 ) );
 		$columns  = self::columns( $attributes['columns'] ?? 3 );
 		$empty    = trim( (string) ( $attributes['emptyMessage'] ?? '' ) );
 		if ( '' === $empty ) {
@@ -329,8 +379,6 @@ final class SL_ESF_Property_Templates {
 		$html  = self::open_wrapper( $columns, 'results' );
 
 		if ( ! $query->have_posts() ) {
-			wp_reset_postdata();
-
 			return $html . '<p class="sl-esf-results__notice">' . esc_html( $empty ) . '</p></div>';
 		}
 
@@ -348,8 +396,6 @@ final class SL_ESF_Property_Templates {
 		$html .= self::render_pagination( $query, $seed );
 		$html .= '</div>';
 
-		wp_reset_postdata();
-
 		return $html;
 	}
 
@@ -361,10 +407,8 @@ final class SL_ESF_Property_Templates {
 	 */
 	public static function render_related( int $property_id = 0, array $attributes = [] ): string {
 		if ( ! $property_id ) {
-			$property_id = absint( get_queried_object_id() );
-			if ( 'property' !== get_post_type( $property_id ) ) {
-				$property_id = absint( get_the_ID() );
-			}
+			// A term or page of another kind can share a property's number: only a property page's own object counts.
+			$property_id = is_singular( 'property' ) ? absint( get_queried_object_id() ) : absint( get_the_ID() );
 		}
 		if ( ! $property_id || 'property' !== get_post_type( $property_id ) ) {
 			return '';
@@ -391,6 +435,10 @@ final class SL_ESF_Property_Templates {
 			$html .= '<div class="sl-esf-results__item">' . self::render_card( $id ) . '</div>';
 		}
 		$html .= '</div></div></section>';
+
+		if ( is_singular( 'property' ) && get_queried_object_id() === $property_id ) {
+			self::$related_drawn = true;
+		}
 
 		return $html;
 	}
@@ -585,7 +633,7 @@ final class SL_ESF_Property_Templates {
 	 */
 	private static function open_wrapper( int $columns, string $kind ): string {
 		return sprintf(
-			'<div class="sl-esf-results sl-esf-results--columns-%1$d sl-esf-results--%4$s" style="--sl-esf-results-columns-desktop:%1$d;--sl-esf-results-columns-tablet:%2$d;--sl-esf-results-columns-mobile:1;">',
+			'<div class="sl-esf-results sl-esf-results--built-in sl-esf-results--columns-%1$d sl-esf-results--%4$s" style="--sl-esf-results-columns-desktop:%1$d;--sl-esf-results-columns-tablet:%2$d;--sl-esf-results-columns-mobile:1;">',
 			$columns,
 			min( $columns, 2 ),
 			1,

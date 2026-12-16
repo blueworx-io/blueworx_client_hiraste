@@ -3,7 +3,7 @@
  * Self-contained: nothing here needs Elementor or the Elementor results styles.
  * Colours and type follow the Hiraste design (see assets/sl-esf-theme-names.css).
  */
-.sl-esf-results,
+.sl-esf-results--built-in,
 .sl-esf-page {
 	--sl-card-text: #255a6b;
 	--sl-card-accent: #e49e48;
@@ -44,9 +44,9 @@
 	line-height: 1.6;
 }
 
-.sl-esf-results * { box-sizing: border-box; }
+.sl-esf-results--built-in * { box-sizing: border-box; }
 
-.sl-esf-results__grid {
+.sl-esf-results--built-in .sl-esf-results__grid {
 	display: grid;
 	grid-template-columns: repeat(var(--sl-esf-results-columns-mobile, 1), minmax(0, 1fr));
 	column-gap: var(--sl-esf-results-column-gap, 40px);
@@ -54,25 +54,25 @@
 }
 
 @media (min-width: 700px) {
-	.sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-tablet, 2), minmax(0, 1fr)); }
+	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-tablet, 2), minmax(0, 1fr)); }
 }
 
 @media (min-width: 1025px) {
-	.sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 3), minmax(0, 1fr)); }
+	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 3), minmax(0, 1fr)); }
 }
 
-.sl-esf-results__item { min-width: 0; }
+.sl-esf-results--built-in .sl-esf-results__item { min-width: 0; }
 
-.sl-esf-results__notice {
+.sl-esf-results--built-in .sl-esf-results__notice {
 	padding: 16px 18px;
 	border: 1px solid rgba(0, 0, 0, .12);
 	background: #fff;
 	font-size: 14px;
 }
 
-.sl-esf-results__pagination { margin-top: 40px; }
+.sl-esf-results--built-in .sl-esf-results__pagination { margin-top: 40px; }
 
-.sl-esf-results__pagination ul.page-numbers {
+.sl-esf-results--built-in .sl-esf-results__pagination ul.page-numbers {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -83,8 +83,8 @@
 	padding: 0;
 }
 
-.sl-esf-results__pagination .page-numbers a,
-.sl-esf-results__pagination .page-numbers span {
+.sl-esf-results--built-in .sl-esf-results__pagination .page-numbers a,
+.sl-esf-results--built-in .sl-esf-results__pagination .page-numbers span {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -98,7 +98,7 @@
 	text-decoration: none;
 }
 
-.sl-esf-results__pagination .page-numbers .current {
+.sl-esf-results--built-in .sl-esf-results__pagination .page-numbers .current {
 	border-color: var(--sl-card-text);
 	background: var(--sl-card-text);
 	color: #fff;
