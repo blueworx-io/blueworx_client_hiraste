@@ -77,6 +77,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 		add_action( 'pre_get_posts', [ $this, 'match_page_size' ], 99 );
 		add_filter( 'pre_handle_404', [ $this, 'keep_built_in_pages' ], 10, 2 );
+		add_action( 'template_redirect', [ $this, 'answer_head_request' ], 1 );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
@@ -203,6 +204,27 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
+	 * WordPress never runs the page template for a HEAD request (a link checker's), so the template cannot say 404 for a page
+	 * past the grid's last page. Ask the grid's question here instead, for those requests only.
+	 */
+	public function answer_head_request(): void {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'HEAD' !== $_SERVER['REQUEST_METHOD'] || ! self::built_in_page_wanted() || SL_ESF_Results_Query::current_page() < 2 ) {
+			return;
+		}
+
+		$args                  = SL_ESF_Results_Query::args( self::per_page() );
+		$args['fields']        = 'ids';
+		$args['no_found_rows'] = true;
+		$query                 = new WP_Query( $args );
+		if ( ! $query->posts ) {
+			global $wp_query;
+			$wp_query->set_404();
+			status_header( 404 );
+			nocache_headers();
+		}
+	}
+
+	/**
 	 * Which built-in page (search or archive) a main query is for, or '' for any other list.
 	 *
 	 * @param WP_Query $query A list of posts.
@@ -231,7 +253,7 @@ final class SL_ESF_Property_Templates {
 	 * @return bool
 	 */
 	public function keep_built_in_pages( $preempt, $wp_query = null ) {
-		if ( $preempt || ! $wp_query instanceof WP_Query || ! $wp_query->is_paged() || $wp_query->posts_count > 0 ) {
+		if ( $preempt || ! $wp_query instanceof WP_Query || ! $wp_query->is_paged() || $wp_query->post_count > 0 ) {
 			return $preempt;
 		}
 
@@ -529,6 +551,11 @@ final class SL_ESF_Property_Templates {
 	 */
 	private static function with_relevance( array $args ): array {
 		$text = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
+		// Words with a minus in front are left out of a search, so they say nothing about which come first.
+		$words = array_filter( preg_split( '/[[:space:]]+/', $text ), static function ( $word ) {
+			return '' !== $word && '-' !== $word[0];
+		} );
+		$text  = implode( ' ', $words );
 		if ( '' === $text ) {
 			// Nothing to rank by: WordPress would treat it as the default order.
 			$args['orderby'] = 'date';

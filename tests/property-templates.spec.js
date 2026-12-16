@@ -450,6 +450,21 @@ test.describe.serial('Built-in property templates', () => {
     expect((await response.text()).match(/class="sl-esf-card__title"/g)).toHaveLength(8);
   });
 
+  test('a link checker (HEAD) gets the same 404 for a page past the last page of the grid', async ({ request }) => {
+    expect((await request.head('/page/2/?s=Otherland&post_type=property&sl_esf_per_page=1&shuffle=5')).status()).toBe(200);
+    expect((await request.head('/page/3/?s=Otherland&post_type=property&sl_esf_per_page=1&shuffle=5')).status()).toBe(404);
+  });
+
+  test('relevance sorting leaves out words with a minus, and does not break when only those are given', async ({ request }) => {
+    const mixed = await request.get('/?s=Template+Villa+-Escape&post_type=property&orderby=relevance&sl_esf_rank=1&shuffle=5');
+    expect(mixed.status()).toBe(200);
+    expect(mixed.headers()['x-sl-rank']).toBe('ranked');
+    const only = await request.get('/?s=-Escape&post_type=property&orderby=relevance&sl_esf_rank=1&shuffle=5');
+    expect(only.status()).toBe(200);
+    expect(only.headers()['x-sl-rank']).toBeUndefined();
+    expect(await only.text()).not.toMatch(PHP_ERROR);
+  });
+
   test('an archive that sets its own page size still links only to pages that exist', async ({ request }) => {
     const page = await cards(request, '/page/2/?s=Villa&post_type=property&sl_esf_archive_page_size=1&shuffle=5');
     expect(page.names).toHaveLength(3);
