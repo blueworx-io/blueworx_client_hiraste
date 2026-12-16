@@ -36,6 +36,13 @@ final class SL_ESF_Property_Templates {
 	private static $related_drawn = false;
 
 	/**
+	 * How many Elementor widgets are being drawn right now (a Post Content widget draws the property's content inside one).
+	 *
+	 * @var int
+	 */
+	private static $widget_depth = 0;
+
+	/**
 	 * Which request (search results or listing) the page being built is.
 	 *
 	 * @var string|null
@@ -47,12 +54,13 @@ final class SL_ESF_Property_Templates {
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_for_page' ] );
 		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
-		add_action( 'pre_get_posts', [ $this, 'match_page_size' ] );
+		add_action( 'pre_get_posts', [ $this, 'match_page_size' ], 99 );
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
-		add_action( 'elementor/frontend/widget/after_render', [ $this, 'stop_emptying_queries' ] );
-		add_filter( 'elementor/widget/render_content', [ $this, 'replace_elementor_related_list' ], 10, 2 );
+		add_action( 'elementor/frontend/widget/after_render', [ $this, 'finish_widget' ] );
+		add_filter( 'elementor/widget/render_content', [ $this, 'blank_elementor_related_list' ], 10, 2 );
+		add_filter( 'elementor/frontend/the_content', [ $this, 'append_related_to_elementor_page' ], 20 );
 		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
 		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
 	}
@@ -152,6 +160,8 @@ final class SL_ESF_Property_Templates {
 
 		if ( '' !== $kind && self::kind_is_built_in( $kind ) ) {
 			$query->set( 'posts_per_page', self::PER_PAGE );
+			// WordPress lets this override posts_per_page on archives and searches; 0 turns the override off.
+			$query->set( 'posts_per_archive_page', 0 );
 		}
 	}
 
@@ -204,6 +214,11 @@ final class SL_ESF_Property_Templates {
 			return $content;
 		}
 		if ( get_the_ID() !== get_queried_object_id() ) {
+			return $content;
+		}
+		// Inside an Elementor widget (a Post Content widget): the page's template draws the list where its related grid is
+		// (or at its end, below), so the list is not tacked on to the content.
+		if ( self::$widget_depth > 0 ) {
 			return $content;
 		}
 
@@ -261,6 +276,7 @@ final class SL_ESF_Property_Templates {
 	 * @param object $widget The Elementor widget about to be drawn.
 	 */
 	public function start_emptying_queries( $widget ): void {
+		++self::$widget_depth;
 		if ( self::is_replaced_related_list( $widget ) ) {
 			add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
 		}
@@ -269,7 +285,7 @@ final class SL_ESF_Property_Templates {
 	/**
 	 * @param object $widget The Elementor widget that has been drawn.
 	 */
-	public function stop_emptying_queries( $widget ): void {
+	private function stop_emptying_queries( $widget ): void {
 		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
 	}
 
@@ -284,23 +300,46 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Draws the built-in list in the place of the replaced Elementor related list, so the page keeps its layout whether or
-	 * not it has a Post Content widget, and switching the switch off brings the Elementor list back with nothing else to
-	 * change. The list's own query is emptied, so Elementor has built no cards: this only takes over its frame.
+	 * Leaves the replaced Elementor related list's own content out (it has no cards, but may hold a "nothing found" message).
+	 * The built-in list is drawn in its place when the widget has finished (finish_widget), which runs even when the widget drew
+	 * nothing at all, as Elementor skips this filter for a widget with no output.
 	 *
 	 * @param string $content The widget's drawn content.
 	 * @param object $widget  The Elementor widget.
 	 * @return string
 	 */
-	public function replace_elementor_related_list( $content, $widget = null ) {
-		if ( ! self::is_replaced_related_list( $widget ) ) {
+	public function blank_elementor_related_list( $content, $widget = null ) {
+		return self::is_replaced_related_list( $widget ) ? '' : $content;
+	}
+
+	/**
+	 * After an Elementor widget: the emptying of the replaced list's queries ends, and the built-in list is drawn in the
+	 * replaced list's place, so the page keeps its layout whether or not it has a Post Content widget (and before or after it).
+	 *
+	 * @param object $widget The Elementor widget that has been drawn.
+	 */
+	public function finish_widget( $widget ): void {
+		self::$widget_depth = max( 0, self::$widget_depth - 1 );
+		$this->stop_emptying_queries( $widget );
+
+		if ( self::is_replaced_related_list( $widget ) && ! self::$related_drawn ) {
+			echo self::render_related( absint( get_queried_object_id() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
+		}
+	}
+
+	/**
+	 * The end of the page an Elementor template draws, for a property page whose template has no related list of its own
+	 * place (or none yet): the built-in list closes the page, once.
+	 *
+	 * @param string $content What Elementor drew.
+	 * @return string
+	 */
+	public function append_related_to_elementor_page( $content ) {
+		if ( self::$widget_depth > 0 || self::$related_drawn || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) ) {
 			return $content;
 		}
 
-		// The emptying lasts until Elementor has finished with the widget; the built-in list needs real queries.
-		$this->stop_emptying_queries( $widget );
-
-		return self::$related_drawn ? '' : self::render_related( absint( get_queried_object_id() ) );
+		return $content . self::render_related( absint( get_queried_object_id() ) );
 	}
 
 	/**
@@ -414,6 +453,12 @@ final class SL_ESF_Property_Templates {
 			return '';
 		}
 
+		// The page's own property: one list on the page, whichever of the template, the block or the shortcode asks first.
+		$is_page_own = is_singular( 'property' ) && get_queried_object_id() === $property_id && ! doing_filter( 'get_the_excerpt' ) && ! doing_action( 'wp_head' );
+		if ( $is_page_own && self::$related_drawn ) {
+			return '';
+		}
+
 		$ids = self::related_ids( $property_id, max( 1, min( absint( $attributes['count'] ?? 3 ), 12 ) ) );
 		if ( ! $ids ) {
 			return '';
@@ -436,7 +481,7 @@ final class SL_ESF_Property_Templates {
 		}
 		$html .= '</div></div></section>';
 
-		if ( is_singular( 'property' ) && get_queried_object_id() === $property_id ) {
+		if ( $is_page_own ) {
 			self::$related_drawn = true;
 		}
 

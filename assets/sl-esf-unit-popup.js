@@ -74,7 +74,8 @@
 		if (!moved) setUnitIdInUrl(unitId);
 	}, true);
 
-	document.addEventListener('elementor/popup/show', function (event) {
+	// Elementor fires this on window only; its event on document is a jQuery one that never arrives here.
+	window.addEventListener('elementor/popup/show', function (event) {
 		if (!event.detail || String(event.detail.id) !== String(config.popupId)) return;
 		loadUnitIntoPopup();
 	});

@@ -85,18 +85,74 @@ add_action( 'init', function () {
 			do_action( 'elementor/frontend/widget/before_render', $other );
 			$during_other = $count();
 			do_action( 'elementor/frontend/widget/after_render', $other );
+			// The replaced list draws nothing itself (Elementor then skips its content filter): the built-in list follows it.
 			do_action( 'elementor/frontend/widget/before_render', $mine );
 			$during_mine = $count();
+			ob_start();
 			do_action( 'elementor/frontend/widget/after_render', $mine );
+			$mine_out = ob_get_clean();
 			$after = $count();
 			header( 'Content-Type: text/plain' );
 			echo "queries:$during_other,$during_mine,$after#";
 			echo ( $mine->set ? 'emptied' : 'untouched' ) . ',' . ( $other->set ? 'emptied' : 'untouched' ) . '#';
 			// What each widget's drawn content becomes: the replaced list's place holds the built-in list, nothing else changes.
-			$drawn = function ( $w ) { return false !== strpos( apply_filters( 'elementor/widget/render_content', '<p>old</p>', $w ), 'sl-esf-related' ) ? 'replaced' : 'kept'; };
-			echo implode( '|', [ $drawn( $widget( 'loop-grid', $id ) ), $drawn( $widget( 'loop-grid', $id + 999 ) ), $drawn( $widget( 'heading', $id ) ) ] );
+			$blanked = function ( $w ) { return '' === apply_filters( 'elementor/widget/render_content', '<p>old</p>', $w ) ? 'blanked' : 'kept'; };
+			echo ( false !== strpos( $mine_out, 'sl-esf-related' ) ? 'drawn' : 'nothing' ) . '|';
+			echo implode( '|', [ $blanked( $widget( 'loop-grid', $id ) ), $blanked( $widget( 'loop-grid', $id + 999 ) ), $blanked( $widget( 'heading', $id ) ) ] );
 			exit;
 		}, 5 );
+	}
+
+	// Where the list goes when an Elementor template draws the page: a Post Content widget before the related grid, the grid
+	// before the content, and a template with no related grid at all. Each answers where the list was drawn.
+	if ( isset( $_GET['sl_esf_order'] ) ) {
+		add_action( 'template_redirect', function () {
+			$id   = (int) get_page_by_path( 'single-property-related-loop-item', OBJECT, 'elementor_library' )->ID;
+			$grid = new class( $id ) {
+				private $i; function __construct( $i ) { $this->i = $i; }
+				function get_name() { return 'loop-grid'; }
+				function get_settings( $key = null ) { return 'template_id' === $key ? $this->i : null; }
+			};
+			$post = new class() { function get_name() { return 'theme-post-content'; } function get_settings( $key = null ) { return null; } };
+			setup_postdata( $GLOBALS['post'] = get_queried_object() );
+			$has   = function ( $html ) { return false !== strpos( $html, 'sl-esf-related' ) ? 'list' : 'none'; };
+			$grid_draws = function () use ( $grid ) {
+				do_action( 'elementor/frontend/widget/before_render', $grid );
+				ob_start();
+				do_action( 'elementor/frontend/widget/after_render', $grid );
+				return ob_get_clean();
+			};
+			$content_draws = function () use ( $post ) {
+				do_action( 'elementor/frontend/widget/before_render', $post );
+				$out = apply_filters( 'the_content', '<p>Property text</p>' );
+				do_action( 'elementor/frontend/widget/after_render', $post );
+				return $out;
+			};
+			$case = sanitize_key( wp_unslash( $_GET['sl_esf_order'] ) );
+			$out  = [];
+			if ( 'content-first' === $case ) {
+				$out[] = 'content:' . $has( $content_draws() );
+				$out[] = 'grid:' . $has( $grid_draws() );
+			} elseif ( 'grid-first' === $case ) {
+				$out[] = 'grid:' . $has( $grid_draws() );
+				$out[] = 'content:' . $has( $content_draws() );
+				$out[] = 'shortcode:' . $has( do_shortcode( '[hiraste_related_properties]' ) );
+			} else {
+				$out[] = 'content:' . $has( $content_draws() );
+			}
+			$out[] = 'end:' . $has( apply_filters( 'elementor/frontend/the_content', '<p>page</p>' ) );
+			header( 'Content-Type: text/plain' );
+			echo implode( '#', $out );
+			exit;
+		}, 5 );
+	}
+	// An archive that sets its own page size.
+	if ( isset( $_GET['sl_esf_archive_page_size'] ) ) {
+		add_action( 'pre_get_posts', function ( $query ) {
+			if ( $query->is_main_query() ) {
+				$query->set( 'posts_per_archive_page', 20 );
+			}
+		} );
 	}
 
 	if ( 'v2' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
@@ -320,9 +376,9 @@ test.describe.serial('Built-in property templates', () => {
     expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
   });
 
-  test('with the related switch on, the built-in list takes the place of the Elementor list of that template, and no other widget changes', async ({ request }) => {
+  test('with the related switch on, the built-in list follows the Elementor list of that template even when that list drew nothing, and no other widget changes', async ({ request }) => {
     const answer = await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text();
-    expect(answer.trim()).toBe('queries:1,0,1#emptied,untouched#replaced|kept|kept');
+    expect(answer.trim()).toBe('queries:1,0,1#emptied,untouched#drawn|blanked|kept|kept');
   });
 
   test('the last page of results exists even when WordPress shows more to a page than the grid does', async ({ request }) => {
@@ -330,6 +386,21 @@ test.describe.serial('Built-in property templates', () => {
     const page = await cards(request, '/page/2/?s=Villa&post_type=property&sl_esf_wp_page_size=1&shuffle=5');
     expect(page.names).toHaveLength(3);
     expect((await request.get('/property/page/2/?sl_esf_wp_page_size=1&shuffle=5')).status()).toBe(200);
+  });
+
+  test('the built-in list takes the Elementor list slot whichever side of the property content it is on, and closes the page when there is none', async ({ request }) => {
+    const get = async (c) => (await (await request.get('/property/template-villa-1/?sl_esf_order=' + c)).text()).trim();
+    // Content first: the content does not carry the list, the grid's place does, and nothing is added after.
+    expect(await get('content-first')).toBe('content:none#grid:list#end:none');
+    // Grid first: the content and a shortcode in it add no second list.
+    expect(await get('grid-first')).toBe('grid:list#content:none#shortcode:none#end:none');
+    // No related grid on the template: the page's end holds the list.
+    expect(await get('no-grid')).toBe('content:none#end:list');
+  });
+
+  test('an archive that sets its own page size still links only to pages that exist', async ({ request }) => {
+    const page = await cards(request, '/page/2/?s=Villa&post_type=property&sl_esf_archive_page_size=1&shuffle=5');
+    expect(page.names).toHaveLength(3);
   });
 
   test('a property page that holds the shortcode shows the related list once', async ({ request }) => {
@@ -371,7 +442,7 @@ test.describe.serial('Built-in property templates', () => {
     expect(await (await request.get('/destinations/templeshire/?shuffle=5')).text()).toContain('sl-esf-built-in-page');
     expect(await (await request.get('/property/template-villa-1/')).text()).not.toContain('sl-esf-related');
     // Off again: Elementor's own related list is drawn as before.
-    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('queries:1,1,1#untouched,untouched#kept|kept|kept');
+    expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('queries:1,1,1#untouched,untouched#nothing|kept|kept|kept');
   });
 
   test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
