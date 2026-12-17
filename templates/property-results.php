@@ -40,6 +40,9 @@ if ( SL_ESF_Property_Templates::past_last_page() ) {
 
 $sl_block_theme = wp_is_block_theme();
 if ( $sl_block_theme ) {
+	// The theme's header and footer are drawn before the page head, as WordPress does for its own block templates: a menu
+	// block asks for its script while it is drawn, and the head and footer can only print what they know of by then.
+	$sl_parts = SL_ESF_Property_Templates::block_theme_parts();
 	// A block theme has no header.php: draw the page the way its own templates do, around its header and footer parts.
 	?>
 <!DOCTYPE html>
@@ -52,7 +55,7 @@ if ( $sl_block_theme ) {
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
 <div class="wp-site-blocks">
-	<?php block_template_part( 'header' ); ?>
+	<?php echo $sl_parts['header']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A block theme's own part, drawn by WordPress. ?>
 	<?php
 } else {
 	get_header();
@@ -72,7 +75,7 @@ if ( $sl_block_theme ) {
 <?php
 if ( $sl_block_theme ) {
 	?>
-	<?php block_template_part( 'footer' ); ?>
+	<?php echo $sl_parts['footer']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A block theme's own part, drawn by WordPress. ?>
 </div>
 <?php wp_footer(); ?>
 </body>

@@ -44,6 +44,21 @@ add_action( 'init', function () {
 	if ( isset( $_GET['sl_esf_wp_page_size'] ) ) {
 		add_filter( 'pre_option_posts_per_page', function () { return 20; } );
 	}
+	// A block theme's template that chose its own header and footer parts (and puts something else around them).
+	if ( isset( $_GET['sl_esf_custom_parts'] ) ) {
+		add_filter( 'template_include', function ( $template ) {
+			global $_wp_current_template_content;
+			$_wp_current_template_content = '<!-- wp:group --><div class="wp-block-group"><!-- wp:template-part {"slug":"header-collapsed"} /--></div><!-- /wp:group --><!-- wp:group {"tagName":"main"} --><main class="wp-block-group"></main><!-- /wp:group --><!-- wp:template-part {"slug":"footer-wide"} /-->';
+			return $template;
+		}, 10 );
+		// Says whether a block of the header was drawn before the page head was printed.
+		add_filter( 'render_block', function ( $html, $block ) {
+			if ( 'core/site-title' === $block['blockName'] && ! headers_sent() ) {
+				header( 'X-Sl-Header-Drawn: ' . ( 0 === did_action( 'wp_head' ) ? 'before-head' : 'after-head' ) );
+			}
+			return $html;
+		}, 10, 2 );
+	}
 	// A property whose own content holds the shortcode.
 	if ( isset( $_GET['sl_esf_shortcode_content'] ) ) {
 		add_filter( 'the_content', function ( $content ) {
@@ -88,9 +103,11 @@ add_action( 'init', function () {
 			// The replaced list draws nothing itself (Elementor then skips its content filter): the built-in list follows it.
 			do_action( 'elementor/frontend/widget/before_render', $mine );
 			$during_mine = $count();
+			// Inside the widget's wrapper, before it draws its own (here empty) content.
 			ob_start();
-			do_action( 'elementor/frontend/widget/after_render', $mine );
+			do_action( 'elementor/widget/before_render_content', $mine );
 			$mine_out = ob_get_clean();
+			do_action( 'elementor/frontend/widget/after_render', $mine );
 			$after = $count();
 			header( 'Content-Type: text/plain' );
 			echo "queries:$during_other,$during_mine,$after#";
@@ -119,8 +136,10 @@ add_action( 'init', function () {
 			$grid_draws = function () use ( $grid ) {
 				do_action( 'elementor/frontend/widget/before_render', $grid );
 				ob_start();
+				do_action( 'elementor/widget/before_render_content', $grid );
+				$drawn = ob_get_clean();
 				do_action( 'elementor/frontend/widget/after_render', $grid );
-				return ob_get_clean();
+				return $drawn;
 			};
 			$content_draws = function () use ( $post ) {
 				do_action( 'elementor/frontend/widget/before_render', $post );
@@ -314,6 +333,27 @@ test.describe.serial('Built-in property templates', () => {
 
     // The same order number gives the same order.
     expect((await cards(request, '/?s=Villa&post_type=property&shuffle=77')).names).toEqual(first.names);
+  });
+
+  test('the page keeps the header and footer the theme chose for it, and draws the header before the page head', async ({ request }) => {
+    const around = (body) => ({
+      header: body.slice(body.indexOf('<header class="wp-block-template-part">'), body.indexOf('id="sl-esf-main"')),
+      footer: body.slice(body.indexOf('</main>'), body.lastIndexOf('</body>')),
+    });
+    const plain = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
+    expect(plain.headers['x-sl-header-drawn']).toBeUndefined();
+    const chosen = await cards(request, '/?s=Villa&post_type=property&shuffle=77&sl_esf_custom_parts=1');
+    const was = around(plain.body);
+    const now = around(chosen.body);
+
+    // The theme's collapsed header and wide footer (named only by their slugs) replace its default ones, in the same places.
+    expect(was.header).toContain('wp-block-site-title');
+    expect(now.header).toContain('wp-block-site-title');
+    expect(now.header).not.toBe(was.header);
+    expect(now.footer).toContain('wp-block-template-part');
+    expect(now.footer).not.toBe(was.footer);
+    // And the header was drawn before the page head was printed.
+    expect(chosen.headers['x-sl-header-drawn']).toBe('before-head');
   });
 
   test('a search with no order number is shuffled and kept out of caches', async ({ request }) => {

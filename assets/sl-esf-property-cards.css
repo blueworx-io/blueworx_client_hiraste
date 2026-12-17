@@ -7,6 +7,8 @@
 .sl-esf-page {
 	--sl-card-text: #255a6b;
 	--sl-card-accent: #e49e48;
+	/* The accent is too light for small text on white (2.3:1); this darker orange reads at 5.5:1. */
+	--sl-card-accent-text: #9a5a0b;
 	--sl-card-surface: #faecdc;
 	--sl-card-background: #f7f2ec;
 	--sl-card-radius: 8px;
@@ -61,7 +63,15 @@
 	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 3), minmax(0, 1fr)); }
 }
 
-.sl-esf-results--built-in .sl-esf-results__item { min-width: 0; }
+.sl-esf-results--built-in .sl-esf-results__item {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+/* The card takes the room left in its grid item and the map panel under it keeps its own height, so opening the map grows the row instead of pushing the map out of it. */
+.sl-esf-results--built-in .sl-esf-results__item > .sl-esf-card { flex: 1 1 auto; }
+.sl-esf-results--built-in .sl-esf-results__item > .sl-esf-map { flex: 0 0 auto; }
 
 .sl-esf-results--built-in .sl-esf-results__notice {
 	padding: 16px 18px;
@@ -108,7 +118,6 @@
 .sl-esf-card {
 	display: flex;
 	flex-direction: column;
-	height: 100%;
 	overflow: hidden;
 	border-radius: var(--sl-card-radius);
 	background: #fff;
@@ -152,7 +161,7 @@
 
 .sl-esf-card__place {
 	margin: 0;
-	color: var(--sl-card-accent);
+	color: var(--sl-card-accent-text);
 	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 1.2px;
@@ -185,7 +194,7 @@
 
 .sl-esf-card__links a { color: var(--sl-card-text); }
 .sl-esf-card__links a:hover,
-.sl-esf-card__links a:focus-visible { color: var(--sl-card-accent); }
+.sl-esf-card__links a:focus-visible { color: var(--sl-card-accent-text); }
 
 /* Related properties on a property page */
 .sl-esf-related { margin: 56px 0 0; }

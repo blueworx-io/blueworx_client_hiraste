@@ -81,6 +81,7 @@ final class SL_ESF_Property_Templates {
 		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
 		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
+		add_action( 'elementor/widget/before_render_content', [ $this, 'draw_related_in_widget' ] );
 		add_action( 'elementor/frontend/widget/after_render', [ $this, 'finish_widget' ] );
 		add_filter( 'elementor/widget/render_content', [ $this, 'blank_elementor_related_list' ], 10, 2 );
 		add_action( 'elementor/theme/after_do_single', [ $this, 'append_related_to_elementor_page' ] );
@@ -287,6 +288,92 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
+	 * The header and footer a block theme chose for this page, drawn before the page head is printed (as WordPress does for
+	 * its own block templates), so the scripts their blocks need (the menu's, for one) are known to the head and footer.
+	 *
+	 * They are the template parts of the template WordPress picked for the page (a search, an archive, a destination), by
+	 * their area; a template with none falls back to the theme's parts named "header" and "footer".
+	 *
+	 * @return array{header: string, footer: string}
+	 */
+	public static function block_theme_parts(): array {
+		global $_wp_current_template_content;
+
+		$found = [ 'header' => null, 'footer' => null ];
+		if ( is_string( $_wp_current_template_content ) && '' !== $_wp_current_template_content ) {
+			self::find_template_parts( parse_blocks( $_wp_current_template_content ), $found );
+		}
+
+		$out = [];
+		foreach ( [ 'header', 'footer' ] as $area ) {
+			$block = $found[ $area ] ?? null;
+			if ( ! $block ) {
+				$block = [
+					'blockName'    => 'core/template-part',
+					'attrs'        => [ 'slug' => $area, 'tagName' => $area ],
+					'innerBlocks'  => [],
+					'innerHTML'    => '',
+					'innerContent' => [],
+				];
+			}
+			$out[ $area ] = render_block( $block );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * @param array[] $blocks Parsed blocks to look through, including the ones inside them.
+	 * @param array   $found  The first header part and the last footer part found so far.
+	 */
+	private static function find_template_parts( array $blocks, array &$found ): void {
+		foreach ( $blocks as $block ) {
+			if ( 'core/template-part' === ( $block['blockName'] ?? '' ) ) {
+				$area = self::template_part_area( (array) ( $block['attrs'] ?? [] ) );
+				if ( 'header' === $area && null === $found['header'] ) {
+					$found['header'] = $block;
+				} elseif ( 'footer' === $area ) {
+					$found['footer'] = $block;
+				}
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				self::find_template_parts( $block['innerBlocks'], $found );
+			}
+		}
+	}
+
+	/**
+	 * The area (header, footer, or another) a template part block belongs to: the one the block sets, else the one the theme
+	 * gives the part it names (a part like "vertical-header" is named in the theme's theme.json), else a guess from its name.
+	 *
+	 * @param array $attrs The template part block's attributes.
+	 */
+	private static function template_part_area( array $attrs ): string {
+		if ( ! empty( $attrs['area'] ) ) {
+			return (string) $attrs['area'];
+		}
+
+		$slug = (string) ( $attrs['slug'] ?? '' );
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$theme    = ! empty( $attrs['theme'] ) ? (string) $attrs['theme'] : get_stylesheet();
+		$template = get_block_template( $theme . '//' . $slug, 'wp_template_part' );
+		if ( $template && ! empty( $template->area ) ) {
+			return (string) $template->area;
+		}
+
+		foreach ( [ 'header', 'footer' ] as $area ) {
+			if ( 0 === strpos( $slug, $area ) ) {
+				return $area;
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * @param string[] $classes Body classes.
 	 * @return string[]
 	 */
@@ -398,8 +485,8 @@ final class SL_ESF_Property_Templates {
 
 	/**
 	 * Leaves the replaced Elementor related list's own content out (it has no cards, but may hold a "nothing found" message).
-	 * The built-in list is drawn in its place when the widget has finished (finish_widget), which runs even when the widget drew
-	 * nothing at all, as Elementor skips this filter for a widget with no output.
+	 * The built-in list is drawn inside the widget's wrapper just before this (draw_related_in_widget), which runs even when the
+	 * widget draws nothing at all, as Elementor skips this filter for a widget with no output.
 	 *
 	 * @param string $content The widget's drawn content.
 	 * @param object $widget  The Elementor widget.
@@ -410,18 +497,34 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * After an Elementor widget: the emptying of the replaced list's queries ends, and the built-in list is drawn in the
-	 * replaced list's place, so the page keeps its layout whether or not it has a Post Content widget (and before or after it).
+	 * Inside the replaced Elementor related list, just before it draws its own content: the built-in list is drawn here, in
+	 * the widget's own wrapper, so it keeps the widget's width, spacing and device visibility, and the page keeps its layout
+	 * whether or not it has a Post Content widget (and before or after it). Elementor runs this even when the widget then
+	 * draws nothing, as it skips the content filter for a widget with no output.
+	 *
+	 * @param object $widget The Elementor widget about to draw its content.
+	 */
+	public function draw_related_in_widget( $widget ): void {
+		if ( ! self::is_replaced_related_list( $widget ) || self::$related_drawn ) {
+			return;
+		}
+
+		// The widget's own lists are emptied while it draws; the built-in list needs its real ones.
+		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+		$html = self::render_related( absint( get_queried_object_id() ) );
+		add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
+	}
+
+	/**
+	 * After an Elementor widget: the emptying of the replaced list's queries ends.
 	 *
 	 * @param object $widget The Elementor widget that has been drawn.
 	 */
 	public function finish_widget( $widget ): void {
 		self::$widget_depth = max( 0, self::$widget_depth - 1 );
 		$this->stop_emptying_queries( $widget );
-
-		if ( self::is_replaced_related_list( $widget ) && ! self::$related_drawn ) {
-			echo self::render_related( absint( get_queried_object_id() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
-		}
 	}
 
 	/**
