@@ -26,7 +26,7 @@ add_action( 'init', function () {
 	register_post_type( 'elementor_library', [ 'public' => false, 'show_ui' => false, 'label' => 'Templates' ] );
 
 	if ( isset( $_GET['sl_esf_tpl_cleanup'] ) ) {
-		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'page', 'elementor_library' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_tpl_fixture', 'meta_value' => '1' ] ) as $old ) {
+		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'page', 'elementor_library', 'wp_template_part' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_tpl_fixture', 'meta_value' => '1' ] ) as $old ) {
 			wp_delete_post( $old->ID, true );
 		}
 		delete_option( 'sl_esf_tpl_set_up_done' );
@@ -44,20 +44,72 @@ add_action( 'init', function () {
 	if ( isset( $_GET['sl_esf_wp_page_size'] ) ) {
 		add_filter( 'pre_option_posts_per_page', function () { return 20; } );
 	}
-	// A block theme's template that chose its own header and footer parts (and puts something else around them).
+	// A block theme's template that chose its own header and footer parts (made here, so the test does not depend on the active
+	// theme's parts) and put its own blocks around them: a sticky group round the header, and a main block of its own.
 	if ( isset( $_GET['sl_esf_custom_parts'] ) ) {
+		$parts = [
+			'sl-esf-test-banner' => [ 'uncategorized', '<!-- wp:paragraph --><p class="sl-esf-test-banner">Test banner</p><!-- /wp:paragraph -->' ],
+			'sl-esf-test-footer' => [ 'footer', '<!-- wp:paragraph --><p class="sl-esf-test-footer">Test footer</p><!-- /wp:paragraph -->' ],
+		];
+		foreach ( $parts as $slug => $part ) {
+			if ( ! get_block_template( get_stylesheet() . '//' . $slug, 'wp_template_part' ) ) {
+				$id = wp_insert_post( [ 'post_type' => 'wp_template_part', 'post_status' => 'publish', 'post_name' => $slug, 'post_title' => $slug, 'post_content' => $part[1], 'meta_input' => [ '_sl_esf_tpl_fixture' => '1' ] ] );
+				wp_set_object_terms( $id, get_stylesheet(), 'wp_theme' );
+				wp_set_object_terms( $id, $part[0], 'wp_template_part_area' );
+			}
+		}
 		add_filter( 'template_include', function ( $template ) {
 			global $_wp_current_template_content;
-			$_wp_current_template_content = '<!-- wp:group --><div class="wp-block-group"><!-- wp:template-part {"slug":"header-collapsed"} /--></div><!-- /wp:group --><!-- wp:group {"tagName":"main"} --><main class="wp-block-group"></main><!-- /wp:group --><!-- wp:template-part {"slug":"footer-wide"} /-->';
+			$_wp_current_template_content = '<!-- wp:group {"className":"sl-esf-test-sticky"} --><div class="wp-block-group sl-esf-test-sticky"><!-- wp:template-part {"slug":"sl-esf-test-banner","tagName":"header"} /--></div><!-- /wp:group -->'
+				. '<!-- wp:group {"tagName":"main"} --><main class="wp-block-group"><!-- wp:paragraph --><p>TEMPLATE-OWN-CONTENT</p><!-- /wp:paragraph --></main><!-- /wp:group -->'
+				. '<!-- wp:template-part {"slug":"sl-esf-test-footer"} /-->';
 			return $template;
 		}, 10 );
-		// Says whether a block of the header was drawn before the page head was printed.
+		// Says whether the header was drawn before the page head was printed.
 		add_filter( 'render_block', function ( $html, $block ) {
-			if ( 'core/site-title' === $block['blockName'] && ! headers_sent() ) {
+			if ( 'core/template-part' === $block['blockName'] && ! headers_sent() && empty( $block['attrs']['area'] ) && 'sl-esf-test-banner' === ( $block['attrs']['slug'] ?? '' ) ) {
 				header( 'X-Sl-Header-Drawn: ' . ( 0 === did_action( 'wp_head' ) ? 'before-head' : 'after-head' ) );
 			}
 			return $html;
 		}, 10, 2 );
+	}
+	// Elementor related lists, one after another, as a page with a desktop list and a mobile list draws them; one with an inner
+	// widget wrapper (which holds the widget's padding and margins) and one without.
+	if ( isset( $_GET['sl_esf_inner'] ) ) {
+		add_action( 'template_redirect', function () {
+			$id   = (int) get_page_by_path( 'single-property-related-loop-item', OBJECT, 'elementor_library' )->ID;
+			$make = function ( $inner ) use ( $id ) {
+				return new class( $id, $inner ) {
+					private $i; private $w;
+					function __construct( $i, $w ) { $this->i = $i; $this->w = $w; }
+					function get_name() { return 'loop-grid'; }
+					function get_settings( $key = null ) { return 'template_id' === $key ? $this->i : null; }
+					function has_widget_inner_wrapper() { return $this->w; }
+				};
+			};
+			$draw = function ( $widget ) {
+				do_action( 'elementor/frontend/widget/before_render', $widget );
+				ob_start();
+				do_action( 'elementor/widget/before_render_content', $widget );
+				$out = ob_get_clean();
+				do_action( 'elementor/frontend/widget/after_render', $widget );
+				return $out;
+			};
+			setup_postdata( $GLOBALS['post'] = get_queried_object() );
+			$describe = function ( $html ) {
+				$lists = substr_count( $html, 'class="sl-esf-related"' );
+				$kind  = 0 === strpos( $html, '<div class="elementor-widget-container"><section class="sl-esf-related"' ) ? 'wrapped' : ( 0 === strpos( $html, '<section class="sl-esf-related"' ) ? 'bare' : 'other' );
+				return $kind . ':' . $lists;
+			};
+			$out   = [];
+			$out[] = $describe( $draw( $make( true ) ) );
+			$out[] = $describe( $draw( $make( false ) ) );
+			$out[] = $describe( $draw( $make( true ) ) );
+			$out[] = ( '' === do_shortcode( '[hiraste_related_properties]' ) ? 'shortcode-none' : 'shortcode-list' );
+			header( 'Content-Type: text/plain' );
+			echo implode( '#', $out );
+			exit;
+		}, 5 );
 	}
 	// A property whose own content holds the shortcode.
 	if ( isset( $_GET['sl_esf_shortcode_content'] ) ) {
@@ -335,25 +387,30 @@ test.describe.serial('Built-in property templates', () => {
     expect((await cards(request, '/?s=Villa&post_type=property&shuffle=77')).names).toEqual(first.names);
   });
 
-  test('the page keeps the header and footer the theme chose for it, and draws the header before the page head', async ({ request }) => {
-    const around = (body) => ({
-      header: body.slice(body.indexOf('<header class="wp-block-template-part">'), body.indexOf('id="sl-esf-main"')),
-      footer: body.slice(body.indexOf('</main>'), body.lastIndexOf('</body>')),
-    });
-    const plain = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
-    expect(plain.headers['x-sl-header-drawn']).toBeUndefined();
+  test('the page keeps the header and footer the theme chose for it, with the blocks around them, and draws them before the page head', async ({ request }) => {
     const chosen = await cards(request, '/?s=Villa&post_type=property&shuffle=77&sl_esf_custom_parts=1');
-    const was = around(plain.body);
-    const now = around(chosen.body);
+    const body = chosen.body;
+    const sticky = body.indexOf('sl-esf-test-sticky');
+    const banner = body.indexOf('Test banner');
+    const main = body.indexOf('id="sl-esf-main"');
+    const footer = body.indexOf('Test footer');
 
-    // The theme's collapsed header and wide footer (named only by their slugs) replace its default ones, in the same places.
-    expect(was.header).toContain('wp-block-site-title');
-    expect(now.header).toContain('wp-block-site-title');
-    expect(now.header).not.toBe(was.header);
-    expect(now.footer).toContain('wp-block-template-part');
-    expect(now.footer).not.toBe(was.footer);
-    // And the header was drawn before the page head was printed.
+    // The group round the header stays, with the header (found by its tag) inside it; the template's own content is replaced
+    // by the results, once; the footer follows.
+    expect(sticky).toBeGreaterThan(-1);
+    expect(banner).toBeGreaterThan(sticky);
+    expect(main).toBeGreaterThan(banner);
+    expect(footer).toBeGreaterThan(main);
+    expect(body).not.toContain('TEMPLATE-OWN-CONTENT');
+    expect((body.match(/id="sl-esf-main"/g) || []).length).toBe(1);
+    expect(chosen.names).toHaveLength(12);
+    // The header was drawn before the page head was printed.
     expect(chosen.headers['x-sl-header-drawn']).toBe('before-head');
+
+    // Without the test's template, the theme's own parts are used and not these.
+    const plain = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
+    expect(plain.body).not.toContain('Test banner');
+    expect(plain.body).toContain('id="sl-esf-main"');
   });
 
   test('a search with no order number is shuffled and kept out of caches', async ({ request }) => {
@@ -440,6 +497,12 @@ test.describe.serial('Built-in property templates', () => {
   test('with the related switch on, the built-in list follows the Elementor list of that template even when that list drew nothing, and no other widget changes', async ({ request }) => {
     const answer = await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text();
     expect(answer.trim()).toBe('queries:1,0,1#emptied,untouched#drawn|blanked|kept|kept');
+  });
+
+  test('every replaced Elementor related list gets its own copy, inside its inner wrapper when it has one', async ({ request }) => {
+    const answer = await (await request.get('/property/template-villa-1/?sl_esf_inner=1')).text();
+    // A desktop list and a mobile list both get the list; a shortcode afterwards adds no third.
+    expect(answer.trim()).toBe('wrapped:1#bare:1#wrapped:1#shortcode-none');
   });
 
   test('the last page of results exists even when WordPress shows more to a page than the grid does', async ({ request }) => {

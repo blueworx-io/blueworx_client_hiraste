@@ -288,63 +288,173 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * The header and footer a block theme chose for this page, drawn before the page head is printed (as WordPress does for
-	 * its own block templates), so the scripts their blocks need (the menu's, for one) are known to the head and footer.
-	 *
-	 * They are the template parts of the template WordPress picked for the page (a search, an archive, a destination), by
-	 * their area; a template with none falls back to the theme's parts named "header" and "footer".
-	 *
-	 * @return array{header: string, footer: string}
+	 * What stands where the results go in the markup of a block theme's page (see block_theme_markup()).
 	 */
-	public static function block_theme_parts(): array {
+	const MAIN_TOKEN = '<!--sl-esf-main-->';
+
+	/**
+	 * The block theme's page for this request, drawn before the page head is printed (as WordPress does for its own block
+	 * templates), so the scripts its blocks need (the menu's, for one) are known to the head and footer.
+	 *
+	 * It is the template WordPress picked for the page (a search, an archive, a destination) with its header and footer parts,
+	 * and the blocks around them (a sticky group, say), kept just as they are, and the template's own content (the main
+	 * block, a query loop) replaced by MAIN_TOKEN, once. A template with no header or footer part falls back to the theme's
+	 * parts named "header" and "footer".
+	 *
+	 * @return string The markup, holding MAIN_TOKEN where the results go.
+	 */
+	public static function block_theme_markup(): string {
 		global $_wp_current_template_content;
 
-		$found = [ 'header' => null, 'footer' => null ];
+		$placed = false;
+		$found  = [ 'header' => null, 'footer' => null ];
+		$blocks = [];
+
 		if ( is_string( $_wp_current_template_content ) && '' !== $_wp_current_template_content ) {
-			self::find_template_parts( parse_blocks( $_wp_current_template_content ), $found );
+			foreach ( parse_blocks( $_wp_current_template_content ) as $block ) {
+				$kept = self::keep_template_chrome( $block, $placed, $found );
+				if ( null !== $kept ) {
+					$blocks[] = $kept;
+				}
+			}
 		}
 
-		$out = [];
-		foreach ( [ 'header', 'footer' ] as $area ) {
-			$block = $found[ $area ] ?? null;
-			if ( ! $block ) {
-				$block = [
+		if ( ! $placed ) {
+			// A template with nothing of its own to replace (or no template to read): its parts around the results.
+			$blocks = [];
+			foreach ( [ 'header', 'footer' ] as $area ) {
+				$part = $found[ $area ] ?? [
 					'blockName'    => 'core/template-part',
 					'attrs'        => [ 'slug' => $area, 'tagName' => $area ],
 					'innerBlocks'  => [],
 					'innerHTML'    => '',
 					'innerContent' => [],
 				];
+				if ( 'footer' === $area ) {
+					$blocks[] = self::main_marker();
+				}
+				$blocks[] = $part;
 			}
-			$out[ $area ] = render_block( $block );
 		}
 
-		return $out;
+		return implode( '', array_map( 'render_block', $blocks ) );
+	}
+
+	private static function main_marker(): array {
+		return [
+			'blockName'    => null,
+			'attrs'        => [],
+			'innerBlocks'  => [],
+			'innerHTML'    => self::MAIN_TOKEN,
+			'innerContent' => [ self::MAIN_TOKEN ],
+		];
 	}
 
 	/**
-	 * @param array[] $blocks Parsed blocks to look through, including the ones inside them.
-	 * @param array   $found  The first header part and the last footer part found so far.
+	 * Keeps what holds a header or footer part (the part itself, and each block around it), and swaps the first block that is
+	 * the template's own content for the results marker; the rest of that content is left out.
+	 *
+	 * @param array $block  A parsed block of the template.
+	 * @param bool  $placed Whether the results marker has been placed yet.
+	 * @param array $found  The first header part and the last footer part met so far.
+	 * @return array|null The block to draw, or null to leave it out.
 	 */
-	private static function find_template_parts( array $blocks, array &$found ): void {
-		foreach ( $blocks as $block ) {
-			if ( 'core/template-part' === ( $block['blockName'] ?? '' ) ) {
-				$area = self::template_part_area( (array) ( $block['attrs'] ?? [] ) );
-				if ( 'header' === $area && null === $found['header'] ) {
-					$found['header'] = $block;
-				} elseif ( 'footer' === $area ) {
-					$found['footer'] = $block;
+	private static function keep_template_chrome( array $block, bool &$placed, array &$found ): ?array {
+		$name = $block['blockName'] ?? null;
+		if ( null === $name && '' === trim( (string) ( $block['innerHTML'] ?? '' ) ) ) {
+			return null;
+		}
+
+		$area = self::chrome_area( $block );
+		if ( '' !== $area ) {
+			if ( 'header' === $area && null === $found['header'] ) {
+				$found['header'] = $block;
+			} elseif ( 'footer' === $area ) {
+				$found['footer'] = $block;
+			}
+
+			return $block;
+		}
+
+		if ( in_array( $name, [ 'core/spacer', 'core/separator' ], true ) ) {
+			return $block;
+		}
+
+		if ( ! empty( $block['innerBlocks'] ) && self::holds_chrome( $block['innerBlocks'] ) ) {
+			// Keep the block and its own markup; only what is inside it changes.
+			$children = [];
+			$content  = [];
+			$index    = 0;
+			foreach ( (array) $block['innerContent'] as $chunk ) {
+				if ( null !== $chunk ) {
+					$content[] = $chunk;
+					continue;
+				}
+				$kept = self::keep_template_chrome( $block['innerBlocks'][ $index++ ], $placed, $found );
+				if ( null !== $kept ) {
+					$children[] = $kept;
+					$content[]  = null;
 				}
 			}
-			if ( ! empty( $block['innerBlocks'] ) ) {
-				self::find_template_parts( $block['innerBlocks'], $found );
-			}
+			$block['innerBlocks']  = $children;
+			$block['innerContent'] = $content;
+
+			return $block;
 		}
+
+		if ( ! $placed ) {
+			$placed = true;
+
+			return self::main_marker();
+		}
+
+		return null;
 	}
 
 	/**
-	 * The area (header, footer, or another) a template part block belongs to: the one the block sets, else the one the theme
-	 * gives the part it names (a part like "vertical-header" is named in the theme's theme.json), else a guess from its name.
+	 * @param array[] $blocks Parsed blocks.
+	 */
+	private static function holds_chrome( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			if ( '' !== self::chrome_area( $block ) || ( ! empty( $block['innerBlocks'] ) && self::holds_chrome( $block['innerBlocks'] ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * 'header' or 'footer' for a template part block that is the page's header or footer, else ''. A part is one by its area
+	 * (the block's own, else the one the theme gives the part it names), else by the tag the block draws as, else by its name.
+	 *
+	 * @param array $block A parsed block.
+	 */
+	private static function chrome_area( array $block ): string {
+		if ( 'core/template-part' !== ( $block['blockName'] ?? '' ) ) {
+			return '';
+		}
+
+		$attrs = (array) ( $block['attrs'] ?? [] );
+		$area  = self::template_part_area( $attrs );
+		if ( in_array( $area, [ 'header', 'footer' ], true ) ) {
+			return $area;
+		}
+		if ( ! empty( $attrs['tagName'] ) && in_array( $attrs['tagName'], [ 'header', 'footer' ], true ) ) {
+			return (string) $attrs['tagName'];
+		}
+		foreach ( [ 'header', 'footer' ] as $guess ) {
+			if ( 0 === strpos( (string) ( $attrs['slug'] ?? '' ), $guess ) ) {
+				return $guess;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * The area a template part block is in: the one the block sets, else the one the theme gives the part it names (a part like
+	 * "vertical-header" is named in the theme's theme.json); '' when neither says.
 	 *
 	 * @param array $attrs The template part block's attributes.
 	 */
@@ -360,17 +470,8 @@ final class SL_ESF_Property_Templates {
 
 		$theme    = ! empty( $attrs['theme'] ) ? (string) $attrs['theme'] : get_stylesheet();
 		$template = get_block_template( $theme . '//' . $slug, 'wp_template_part' );
-		if ( $template && ! empty( $template->area ) ) {
-			return (string) $template->area;
-		}
 
-		foreach ( [ 'header', 'footer' ] as $area ) {
-			if ( 0 === strpos( $slug, $area ) ) {
-				return $area;
-			}
-		}
-
-		return '';
+		return $template && ! empty( $template->area ) ? (string) $template->area : '';
 	}
 
 	/**
@@ -497,22 +598,35 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Inside the replaced Elementor related list, just before it draws its own content: the built-in list is drawn here, in
-	 * the widget's own wrapper, so it keeps the widget's width, spacing and device visibility, and the page keeps its layout
-	 * whether or not it has a Post Content widget (and before or after it). Elementor runs this even when the widget then
-	 * draws nothing, as it skips the content filter for a widget with no output.
+	 * Inside each replaced Elementor related list (a page can hold one for desktop and another for mobile, each with its own
+	 * visibility), just before it draws its own content: the built-in list is drawn here, in the widget's own wrapper, so it
+	 * keeps the widget's width, spacing and device visibility, and the page keeps its layout whether or not it has a Post
+	 * Content widget (and before or after it). Elementor runs this even when the widget then draws nothing, as it skips the
+	 * content filter for a widget with no output.
+	 *
+	 * Elementor opens the widget's inner wrapper (which carries its padding and margins) after this runs, so it is opened
+	 * here for the list, when the widget has one.
 	 *
 	 * @param object $widget The Elementor widget about to draw its content.
 	 */
 	public function draw_related_in_widget( $widget ): void {
-		if ( ! self::is_replaced_related_list( $widget ) || self::$related_drawn ) {
+		if ( ! self::is_replaced_related_list( $widget ) ) {
 			return;
 		}
 
 		// The widget's own lists are emptied while it draws; the built-in list needs its real ones.
 		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
-		$html = self::render_related( absint( get_queried_object_id() ) );
+		$html = self::render_related( absint( get_queried_object_id() ), [ 'in_widget' => true ] );
 		add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+
+		if ( '' === $html ) {
+			return;
+		}
+
+		$inner = ! method_exists( $widget, 'has_widget_inner_wrapper' ) || $widget->has_widget_inner_wrapper();
+		if ( $inner ) {
+			$html = '<div class="elementor-widget-container">' . $html . '</div>';
+		}
 
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
 	}
@@ -709,7 +823,8 @@ final class SL_ESF_Property_Templates {
 
 		// The page's own property: one list on the page, whichever of the template, the block or the shortcode asks first.
 		$is_page_own = is_singular( 'property' ) && get_queried_object_id() === $property_id && ! doing_filter( 'get_the_excerpt' ) && ! doing_action( 'wp_head' );
-		if ( $is_page_own && self::$related_drawn ) {
+		// (A replaced Elementor list asks for its own copy each: a desktop list and a mobile list both need one.)
+		if ( $is_page_own && self::$related_drawn && empty( $attributes['in_widget'] ) ) {
 			return '';
 		}
 
