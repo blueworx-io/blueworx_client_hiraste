@@ -36,6 +36,14 @@ final class SL_ESF_Property_Templates {
 	private static $related_drawn = false;
 
 	/**
+	 * Whether the page's list was first drawn by a replaced Elementor list. Those may each draw their own copy (a desktop list and
+	 * a mobile list); a list drawn by anything else (the shortcode, the block, the page's end) leaves no room for them.
+	 *
+	 * @var bool
+	 */
+	private static $related_drawn_by_widget = false;
+
+	/**
 	 * How many Elementor widgets are being drawn right now (a Post Content widget draws the property's content inside one).
 	 *
 	 * @var int
@@ -298,8 +306,8 @@ final class SL_ESF_Property_Templates {
 	 *
 	 * It is the template WordPress picked for the page (a search, an archive, a destination) with its header and footer parts,
 	 * and the blocks around them (a sticky group, say), kept just as they are, and the template's own content (the main
-	 * block, a query loop) replaced by MAIN_TOKEN, once. A template with no header or footer part falls back to the theme's
-	 * parts named "header" and "footer".
+	 * block, a query loop) replaced by MAIN_TOKEN, once. A header or footer the template does not hold falls back to the
+	 * theme's part named "header" or "footer", each on its own.
 	 *
 	 * @return string The markup, holding MAIN_TOKEN where the results go.
 	 */
@@ -319,21 +327,26 @@ final class SL_ESF_Property_Templates {
 			}
 		}
 
+		$default = function ( string $area ): array {
+			return [
+				'blockName'    => 'core/template-part',
+				'attrs'        => [ 'slug' => $area, 'tagName' => $area ],
+				'innerBlocks'  => [],
+				'innerHTML'    => '',
+				'innerContent' => [],
+			];
+		};
+
 		if ( ! $placed ) {
 			// A template with nothing of its own to replace (or no template to read): its parts around the results.
-			$blocks = [];
-			foreach ( [ 'header', 'footer' ] as $area ) {
-				$part = $found[ $area ] ?? [
-					'blockName'    => 'core/template-part',
-					'attrs'        => [ 'slug' => $area, 'tagName' => $area ],
-					'innerBlocks'  => [],
-					'innerHTML'    => '',
-					'innerContent' => [],
-				];
-				if ( 'footer' === $area ) {
-					$blocks[] = self::main_marker();
-				}
-				$blocks[] = $part;
+			$blocks = [ $found['header'] ?? $default( 'header' ), self::main_marker(), $found['footer'] ?? $default( 'footer' ) ];
+		} else {
+			// A part the template does not hold (or holds only inside a pattern, which is not opened here) is the theme's own.
+			if ( null === $found['header'] ) {
+				array_unshift( $blocks, $default( 'header' ) );
+			}
+			if ( null === $found['footer'] ) {
+				$blocks[] = $default( 'footer' );
 			}
 		}
 
@@ -824,7 +837,7 @@ final class SL_ESF_Property_Templates {
 		// The page's own property: one list on the page, whichever of the template, the block or the shortcode asks first.
 		$is_page_own = is_singular( 'property' ) && get_queried_object_id() === $property_id && ! doing_filter( 'get_the_excerpt' ) && ! doing_action( 'wp_head' );
 		// (A replaced Elementor list asks for its own copy each: a desktop list and a mobile list both need one.)
-		if ( $is_page_own && self::$related_drawn && empty( $attributes['in_widget'] ) ) {
+		if ( $is_page_own && self::$related_drawn && ( empty( $attributes['in_widget'] ) || ! self::$related_drawn_by_widget ) ) {
 			return '';
 		}
 
@@ -851,6 +864,9 @@ final class SL_ESF_Property_Templates {
 		$html .= '</div></div></section>';
 
 		if ( $is_page_own ) {
+			if ( ! self::$related_drawn ) {
+				self::$related_drawn_by_widget = ! empty( $attributes['in_widget'] );
+			}
 			self::$related_drawn = true;
 		}
 

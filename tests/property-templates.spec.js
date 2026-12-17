@@ -62,7 +62,7 @@ add_action( 'init', function () {
 			global $_wp_current_template_content;
 			$_wp_current_template_content = '<!-- wp:group {"className":"sl-esf-test-sticky"} --><div class="wp-block-group sl-esf-test-sticky"><!-- wp:template-part {"slug":"sl-esf-test-banner","tagName":"header"} /--></div><!-- /wp:group -->'
 				. '<!-- wp:group {"tagName":"main"} --><main class="wp-block-group"><!-- wp:paragraph --><p>TEMPLATE-OWN-CONTENT</p><!-- /wp:paragraph --></main><!-- /wp:group -->'
-				. '<!-- wp:template-part {"slug":"sl-esf-test-footer"} /-->';
+				. ( 'no-footer' === $_GET['sl_esf_custom_parts'] ? '' : '<!-- wp:template-part {"slug":"sl-esf-test-footer"} /-->' );
 			return $template;
 		}, 10 );
 		// Says whether the header was drawn before the page head was printed.
@@ -101,7 +101,11 @@ add_action( 'init', function () {
 				$kind  = 0 === strpos( $html, '<div class="elementor-widget-container"><section class="sl-esf-related"' ) ? 'wrapped' : ( 0 === strpos( $html, '<section class="sl-esf-related"' ) ? 'bare' : 'other' );
 				return $kind . ':' . $lists;
 			};
-			$out   = [];
+			$out = [];
+			// A list already drawn by a shortcode in the page's content leaves no room for the widget's.
+			if ( 'shortcode-first' === $_GET['sl_esf_inner'] ) {
+				$out[] = ( false !== strpos( do_shortcode( '[hiraste_related_properties]' ), 'sl-esf-related' ) ? 'shortcode-list' : 'shortcode-none' );
+			}
 			$out[] = $describe( $draw( $make( true ) ) );
 			$out[] = $describe( $draw( $make( false ) ) );
 			$out[] = $describe( $draw( $make( true ) ) );
@@ -407,6 +411,12 @@ test.describe.serial('Built-in property templates', () => {
     // The header was drawn before the page head was printed.
     expect(chosen.headers['x-sl-header-drawn']).toBe('before-head');
 
+    // A template that holds a header but no footer still has the theme's own footer, after the results.
+    const noFooter = await cards(request, '/?s=Villa&post_type=property&shuffle=77&sl_esf_custom_parts=no-footer');
+    expect(noFooter.body).toContain('Test banner');
+    expect(noFooter.body).not.toContain('Test footer');
+    expect(noFooter.body.indexOf('<footer', noFooter.body.indexOf('id="sl-esf-main"'))).toBeGreaterThan(-1);
+
     // Without the test's template, the theme's own parts are used and not these.
     const plain = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
     expect(plain.body).not.toContain('Test banner');
@@ -503,6 +513,10 @@ test.describe.serial('Built-in property templates', () => {
     const answer = await (await request.get('/property/template-villa-1/?sl_esf_inner=1')).text();
     // A desktop list and a mobile list both get the list; a shortcode afterwards adds no third.
     expect(answer.trim()).toBe('wrapped:1#bare:1#wrapped:1#shortcode-none');
+
+    // A list a shortcode drew first is the page's one list: the widgets add none.
+    const first = await (await request.get('/property/template-villa-1/?sl_esf_inner=shortcode-first')).text();
+    expect(first.trim()).toBe('shortcode-list#other:0#other:0#other:0#shortcode-none');
   });
 
   test('the last page of results exists even when WordPress shows more to a page than the grid does', async ({ request }) => {
