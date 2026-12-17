@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.15.6
+Stable tag: 0.15.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.15.7 =
+* Updated the shared page lock to 1.2.1. A client login can still change words, photos, links and lists, and show or hide a section. On Spectra sections it can no longer change the design, or widen a narrow section by accident. The editor now offers clients only standard, Spectra, SureForms and the site’s own blocks.
 
 = 0.15.6 =
 * Fix: clicking a unit on a property page shows its photos and details again, instead of an empty pop-up.
