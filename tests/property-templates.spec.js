@@ -346,7 +346,8 @@ test.describe.serial('Built-in property templates', () => {
 
   test('a property name is escaped on the card', async ({ request }) => {
     const page = await cards(request, '/?s=Escape&post_type=property&shuffle=5');
-    expect(page.body).toContain('Template Villa Escape &lt;i&gt;x&lt;/i&gt; &amp; &#8220;Co&#8221;');
+    // WordPress writes the ampersand as &#038; or &amp; depending on its version; either is escaped.
+    expect(page.body).toMatch(/Template Villa Escape &lt;i&gt;x&lt;\/i&gt; (&amp;|&#038;) &#8220;Co&#8221;/);
     expect(page.body).not.toContain('Escape <i>x</i>');
   });
 
