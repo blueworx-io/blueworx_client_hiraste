@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/related-properties",
+	"title": "Related properties",
+	"category": "widgets",
+	"icon": "admin-multisite",
+	"description": "Other properties in the same destination or collection as the one being shown. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"heading": { "type": "string", "default": "" },
+		"count": { "type": "number", "default": 3 },
+		"columns": { "type": "number", "default": 3 }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-property-cards",
+	"render": "file:./render.php"
+}

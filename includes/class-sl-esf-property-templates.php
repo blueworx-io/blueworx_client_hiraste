@@ -1,0 +1,1079 @@
+<?php
+/**
+ * The property search results, listing and related-properties templates, built in code.
+ *
+ * These replace three Elementor templates that were slow to build: the search results page, the
+ * listing (archive) loop and the related-properties loop item on a property page. Nothing here
+ * needs Elementor: the cards, the grid and the page are plain server-rendered HTML, and the
+ * properties come from the same query the Elementor results widget uses (SL_ESF_Results_Query).
+ *
+ * Each can be switched on by itself (Settings > Property templates), so the live site moves over one
+ * at a time and can go back at once. With a switch off, nothing here changes how a page is built.
+ *
+ * @package BlueWorx_Hiraste
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+final class SL_ESF_Property_Templates {
+
+	const OPTION   = 'sl_esf_builtin_templates';
+	const BLOCKS   = [ 'property-results', 'related-properties' ];
+	const SWITCHES = [ 'search', 'archive', 'related' ];
+
+	/**
+	 * How many properties the built-in results page shows. WordPress is told the same number for the page's own list, so
+	 * it never finds fewer pages than the grid links to (a page past the end of its own list is a 404).
+	 */
+	const PER_PAGE = 12;
+
+	/**
+	 * Whether the related-properties list has been drawn for the property page being shown (by the automatic list, the
+	 * block, the shortcode or the Elementor list's place), so it is drawn once.
+	 *
+	 * @var bool
+	 */
+	private static $related_drawn = false;
+
+	/**
+	 * Whether the page's list was first drawn by a replaced Elementor list. Those may each draw their own copy (a desktop list and
+	 * a mobile list); a list drawn by anything else (the shortcode, the block, the page's end) leaves no room for them.
+	 *
+	 * @var bool
+	 */
+	private static $related_drawn_by_widget = false;
+
+	/**
+	 * How many Elementor widgets are being drawn right now (a Post Content widget draws the property's content inside one).
+	 *
+	 * @var int
+	 */
+	private static $widget_depth = 0;
+
+	/**
+	 * The sort the address asked for (orderby and order), as the page's own list saw it before WordPress filled in a default.
+	 *
+	 * @var array
+	 */
+	private static $requested_sort = [];
+
+	/**
+	 * Whether the grid just drawn was asked for a page it has none of (past its last page).
+	 *
+	 * @var bool
+	 */
+	private static $past_last_page = false;
+
+	/**
+	 * Whether the results grid drawn for this page has no such page: the page is a 404.
+	 */
+	public static function past_last_page(): bool {
+		return self::$past_last_page;
+	}
+
+	/**
+	 * Which request (search results or listing) the page being built is.
+	 *
+	 * @var string|null
+	 */
+	private static $kind = null;
+
+	public function __construct() {
+		add_action( 'init', [ $this, 'register' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_for_page' ] );
+		add_filter( 'template_include', [ $this, 'use_built_in_page' ], 20 );
+		add_filter( 'body_class', [ $this, 'add_body_class' ] );
+		add_action( 'pre_get_posts', [ $this, 'match_page_size' ], 99 );
+		add_filter( 'pre_handle_404', [ $this, 'keep_built_in_pages' ], 10, 2 );
+		add_action( 'template_redirect', [ $this, 'answer_head_request' ], 1 );
+		add_filter( 'the_content', [ $this, 'append_related' ], 20 );
+		add_filter( 'elementor/query/query_args', [ $this, 'empty_elementor_related_list' ], 10, 2 );
+		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_emptying_queries' ] );
+		add_action( 'elementor/widget/before_render_content', [ $this, 'draw_related_in_widget' ] );
+		add_action( 'elementor/frontend/widget/after_render', [ $this, 'finish_widget' ] );
+		add_filter( 'elementor/widget/render_content', [ $this, 'blank_elementor_related_list' ], 10, 2 );
+		add_action( 'elementor/theme/after_do_single', [ $this, 'append_related_to_elementor_page' ] );
+		add_shortcode( 'hiraste_related_properties', [ $this, 'render_related_shortcode' ] );
+		add_shortcode( 'hiraste_property_results', [ $this, 'render_results_shortcode' ] );
+	}
+
+	/**
+	 * Registers the styles and the two blocks.
+	 */
+	public function register(): void {
+		wp_register_style( 'sl-esf-property-cards', SL_ESF_PLUGIN_URL . 'assets/sl-esf-property-cards.css', [], SL_ESF_VERSION );
+
+		foreach ( self::BLOCKS as $name ) {
+			$dir = SL_ESF_PLUGIN_DIR . 'blocks/' . $name;
+			if ( is_dir( $dir ) ) {
+				register_block_type( $dir );
+			}
+		}
+	}
+
+	/**
+	 * Whether a switch is on.
+	 *
+	 * @param string $key search, archive or related.
+	 */
+	public static function is_on( string $key ): bool {
+		$saved = get_option( self::OPTION, [] );
+		$on    = is_array( $saved ) && ! empty( $saved[ $key ] );
+
+		return (bool) apply_filters( 'sl_esf_builtin_template_on', $on, $key );
+	}
+
+	/**
+	 * What the page being asked for is: 'search' (property search results), 'archive' (the property listing, or a
+	 * destination, collection or amenity), or '' for anything else.
+	 */
+	public static function request_kind(): string {
+		if ( null !== self::$kind && did_action( 'wp' ) ) {
+			return self::$kind;
+		}
+
+		$kind = '';
+		if ( ! is_admin() && did_action( 'wp' ) && ! is_feed() ) {
+			// WordPress hands the post type back as a list when the address names one (?post_type=property).
+			if ( is_search() && in_array( 'property', (array) get_query_var( 'post_type' ), true ) ) {
+				$kind = 'search';
+			} elseif ( is_post_type_archive( 'property' ) || is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+				$kind = 'archive';
+			}
+		}
+
+		if ( did_action( 'wp' ) ) {
+			self::$kind = $kind;
+		}
+
+		return $kind;
+	}
+
+	/**
+	 * Whether the built-in page and cards should be used for this request: the page is a search or a listing, its
+	 * switch is on, and nobody is editing it in Elementor.
+	 */
+	public static function built_in_page_wanted(): bool {
+		$kind = self::request_kind();
+
+		return '' !== $kind && self::kind_is_built_in( $kind );
+	}
+
+	/**
+	 * Whether a kind of page (search or archive) uses the built-in page: its switch is on and nobody is editing it in Elementor.
+	 *
+	 * @param string $kind search or archive.
+	 */
+	private static function kind_is_built_in( string $kind ): bool {
+		if ( ! self::is_on( $kind ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells an Elementor editor view apart.
+		return ! isset( $_GET['elementor-preview'] );
+	}
+
+	/**
+	 * Gives the page's own list the same page size as the built-in grid, so the last page of results is not a 404.
+	 *
+	 * @param WP_Query $query A list of posts about to be asked for.
+	 */
+	public function match_page_size( $query ): void {
+		$kind = $query instanceof WP_Query ? self::query_kind( $query ) : '';
+
+		if ( '' !== $kind && self::kind_is_built_in( $kind ) ) {
+			$query->set( 'posts_per_page', self::per_page() );
+
+			// Read the sort before WordPress fills in its own default: the shuffle hook (priority 30) has already turned "no sort"
+			// into the shuffle, which is not a request.
+			$orderby = $query->get( 'orderby' );
+			$order   = $query->get( 'order' );
+			$sort    = [];
+			if ( ! empty( $orderby ) && ( ! function_exists( 'sl_esf_get_shuffle_orderby' ) || sl_esf_get_shuffle_orderby() !== $orderby ) ) {
+				$sort['orderby'] = $orderby;
+			}
+			if ( is_array( $order ) || in_array( strtoupper( (string) $order ), [ 'ASC', 'DESC' ], true ) ) {
+				$sort['order'] = $order;
+			}
+			self::$requested_sort = $sort;
+
+			// WordPress lets this override posts_per_page on archives and searches; 0 turns the override off.
+			$query->set( 'posts_per_archive_page', 0 );
+
+			// Cards that the page's own list does not find (it searches words in titles and content, the grid also names and
+			// destinations) are not a missing page: see keep_built_in_pages().
+		}
+	}
+
+	/**
+	 * How many properties a built-in results page shows.
+	 */
+	public static function per_page(): int {
+		return max( 1, min( absint( apply_filters( 'sl_esf_builtin_per_page', self::PER_PAGE ) ), 48 ) );
+	}
+
+	/**
+	 * WordPress never runs the page template for a HEAD request (a link checker's), so the template cannot say 404 for a page
+	 * past the grid's last page. Ask the grid's question here instead, for those requests only.
+	 */
+	public function answer_head_request(): void {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'HEAD' !== $_SERVER['REQUEST_METHOD'] || ! self::built_in_page_wanted() || SL_ESF_Results_Query::current_page() < 2 ) {
+			return;
+		}
+
+		$args                  = SL_ESF_Results_Query::args( self::per_page() );
+		$args['fields']        = 'ids';
+		$args['no_found_rows'] = true;
+		$query                 = new WP_Query( $args );
+		if ( ! $query->posts ) {
+			global $wp_query;
+			$wp_query->set_404();
+			status_header( 404 );
+			nocache_headers();
+		}
+	}
+
+	/**
+	 * Which built-in page (search or archive) a main query is for, or '' for any other list.
+	 *
+	 * @param WP_Query $query A list of posts.
+	 */
+	private static function query_kind( WP_Query $query ): string {
+		if ( ! $query->is_main_query() || is_admin() || $query->is_feed() ) {
+			return '';
+		}
+		if ( $query->is_search() && in_array( 'property', (array) $query->get( 'post_type' ), true ) ) {
+			return 'search';
+		}
+		if ( $query->is_post_type_archive( 'property' ) || $query->is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+			return 'archive';
+		}
+
+		return '';
+	}
+
+	/**
+	 * WordPress sends a 404 for a page past the end of the page's own list, but the built-in grid asks a wider question (names,
+	 * destinations, the search form's guests and units) with its own page count. So WordPress does not decide here: the page
+	 * draws its grid first, and answers 404 itself when the grid has no such page (see the page template).
+	 *
+	 * @param bool          $preempt  Whether something has already decided.
+	 * @param WP_Query|null $wp_query The page's list.
+	 * @return bool
+	 */
+	public function keep_built_in_pages( $preempt, $wp_query = null ) {
+		if ( $preempt || ! $wp_query instanceof WP_Query || ! $wp_query->is_paged() || $wp_query->post_count > 0 ) {
+			return $preempt;
+		}
+
+		$kind = self::query_kind( $wp_query );
+
+		return '' !== $kind && self::kind_is_built_in( $kind ) ? true : $preempt;
+	}
+
+	/**
+	 * Loads the card styles in the head of the pages that use them.
+	 */
+	public function enqueue_for_page(): void {
+		if ( self::built_in_page_wanted() || ( is_singular( 'property' ) && self::is_on( 'related' ) ) ) {
+			wp_enqueue_style( 'sl-esf-property-cards' );
+		}
+	}
+
+	/**
+	 * Swaps the page's template for the built-in one.
+	 *
+	 * @param string $template The template WordPress chose.
+	 */
+	public function use_built_in_page( $template ) {
+		if ( ! self::built_in_page_wanted() ) {
+			return $template;
+		}
+
+		$file = SL_ESF_PLUGIN_DIR . 'templates/property-results.php';
+
+		return is_readable( $file ) ? $file : $template;
+	}
+
+	/**
+	 * What stands where the results go in the markup of a block theme's page (see block_theme_markup()).
+	 */
+	const MAIN_TOKEN = '<!--sl-esf-main-->';
+
+	/**
+	 * The block theme's page for this request, drawn before the page head is printed (as WordPress does for its own block
+	 * templates), so the scripts its blocks need (the menu's, for one) are known to the head and footer.
+	 *
+	 * It is the template WordPress picked for the page (a search, an archive, a destination) with its header and footer parts,
+	 * and the blocks around them (a sticky group, say), kept just as they are, and the template's own content (the main
+	 * block, a query loop) replaced by MAIN_TOKEN, once. A header or footer the template does not hold falls back to the
+	 * theme's part named "header" or "footer", each on its own.
+	 *
+	 * @return string The markup, holding MAIN_TOKEN where the results go.
+	 */
+	public static function block_theme_markup(): string {
+		global $_wp_current_template_content;
+
+		$placed = false;
+		$found  = [ 'header' => null, 'footer' => null ];
+		$blocks = [];
+
+		if ( is_string( $_wp_current_template_content ) && '' !== $_wp_current_template_content ) {
+			foreach ( parse_blocks( $_wp_current_template_content ) as $block ) {
+				$kept = self::keep_template_chrome( $block, $placed, $found );
+				if ( null !== $kept ) {
+					$blocks[] = $kept;
+				}
+			}
+		}
+
+		$default = function ( string $area ): array {
+			return [
+				'blockName'    => 'core/template-part',
+				'attrs'        => [ 'slug' => $area, 'tagName' => $area ],
+				'innerBlocks'  => [],
+				'innerHTML'    => '',
+				'innerContent' => [],
+			];
+		};
+
+		if ( ! $placed ) {
+			// A template with nothing of its own to replace (or no template to read): its parts around the results.
+			$blocks = [ $found['header'] ?? $default( 'header' ), self::main_marker(), $found['footer'] ?? $default( 'footer' ) ];
+		} else {
+			// A part the template does not hold (or holds only inside a pattern, which is not opened here) is the theme's own.
+			if ( null === $found['header'] ) {
+				array_unshift( $blocks, $default( 'header' ) );
+			}
+			if ( null === $found['footer'] ) {
+				$blocks[] = $default( 'footer' );
+			}
+		}
+
+		return implode( '', array_map( 'render_block', $blocks ) );
+	}
+
+	private static function main_marker(): array {
+		return [
+			'blockName'    => null,
+			'attrs'        => [],
+			'innerBlocks'  => [],
+			'innerHTML'    => self::MAIN_TOKEN,
+			'innerContent' => [ self::MAIN_TOKEN ],
+		];
+	}
+
+	/**
+	 * Keeps what holds a header or footer part (the part itself, and each block around it), and swaps the first block that is
+	 * the template's own content for the results marker; the rest of that content is left out.
+	 *
+	 * @param array $block  A parsed block of the template.
+	 * @param bool  $placed Whether the results marker has been placed yet.
+	 * @param array $found  The first header part and the last footer part met so far.
+	 * @return array|null The block to draw, or null to leave it out.
+	 */
+	private static function keep_template_chrome( array $block, bool &$placed, array &$found ): ?array {
+		$name = $block['blockName'] ?? null;
+		if ( null === $name && '' === trim( (string) ( $block['innerHTML'] ?? '' ) ) ) {
+			return null;
+		}
+
+		$area = self::chrome_area( $block );
+		if ( '' !== $area ) {
+			if ( 'header' === $area && null === $found['header'] ) {
+				$found['header'] = $block;
+			} elseif ( 'footer' === $area ) {
+				$found['footer'] = $block;
+			}
+
+			return $block;
+		}
+
+		if ( in_array( $name, [ 'core/spacer', 'core/separator' ], true ) ) {
+			return $block;
+		}
+
+		if ( ! empty( $block['innerBlocks'] ) && self::holds_chrome( $block['innerBlocks'] ) ) {
+			// Keep the block and its own markup; only what is inside it changes.
+			$children = [];
+			$content  = [];
+			$index    = 0;
+			foreach ( (array) $block['innerContent'] as $chunk ) {
+				if ( null !== $chunk ) {
+					$content[] = $chunk;
+					continue;
+				}
+				$kept = self::keep_template_chrome( $block['innerBlocks'][ $index++ ], $placed, $found );
+				if ( null !== $kept ) {
+					$children[] = $kept;
+					$content[]  = null;
+				}
+			}
+			$block['innerBlocks']  = $children;
+			$block['innerContent'] = $content;
+
+			return $block;
+		}
+
+		if ( ! $placed ) {
+			$placed = true;
+
+			return self::main_marker();
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param array[] $blocks Parsed blocks.
+	 */
+	private static function holds_chrome( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			if ( '' !== self::chrome_area( $block ) || ( ! empty( $block['innerBlocks'] ) && self::holds_chrome( $block['innerBlocks'] ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * 'header' or 'footer' for a template part block that is the page's header or footer, else ''. A part is one by its area
+	 * (the block's own, else the one the theme gives the part it names), else by the tag the block draws as, else by its name.
+	 *
+	 * @param array $block A parsed block.
+	 */
+	private static function chrome_area( array $block ): string {
+		if ( 'core/template-part' !== ( $block['blockName'] ?? '' ) ) {
+			return '';
+		}
+
+		$attrs = (array) ( $block['attrs'] ?? [] );
+		$area  = self::template_part_area( $attrs );
+		if ( in_array( $area, [ 'header', 'footer' ], true ) ) {
+			return $area;
+		}
+		if ( ! empty( $attrs['tagName'] ) && in_array( $attrs['tagName'], [ 'header', 'footer' ], true ) ) {
+			return (string) $attrs['tagName'];
+		}
+		foreach ( [ 'header', 'footer' ] as $guess ) {
+			if ( 0 === strpos( (string) ( $attrs['slug'] ?? '' ), $guess ) ) {
+				return $guess;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * The area a template part block is in: the one the block sets, else the one the theme gives the part it names (a part like
+	 * "vertical-header" is named in the theme's theme.json); '' when neither says.
+	 *
+	 * @param array $attrs The template part block's attributes.
+	 */
+	private static function template_part_area( array $attrs ): string {
+		if ( ! empty( $attrs['area'] ) ) {
+			return (string) $attrs['area'];
+		}
+
+		$slug = (string) ( $attrs['slug'] ?? '' );
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$theme    = ! empty( $attrs['theme'] ) ? (string) $attrs['theme'] : get_stylesheet();
+		$template = get_block_template( $theme . '//' . $slug, 'wp_template_part' );
+
+		return $template && ! empty( $template->area ) ? (string) $template->area : '';
+	}
+
+	/**
+	 * @param string[] $classes Body classes.
+	 * @return string[]
+	 */
+	public function add_body_class( $classes ) {
+		if ( self::built_in_page_wanted() ) {
+			$classes[] = 'sl-esf-built-in-page';
+		}
+
+		return $classes;
+	}
+
+	/**
+	 * Related properties after a property's own content, when that switch is on.
+	 *
+	 * @param string $content The content.
+	 * @return string
+	 */
+	public function append_related( $content ) {
+		// Only the page's own content: an excerpt is built by running this filter too (SEO tags in the head, an excerpt
+		// widget), and must neither carry the list nor use up the one place it is drawn.
+		if ( self::$related_drawn || doing_filter( 'get_the_excerpt' ) || doing_action( 'wp_head' ) || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+			return $content;
+		}
+		if ( get_the_ID() !== get_queried_object_id() ) {
+			return $content;
+		}
+		// Inside an Elementor widget (a Post Content widget): the page's template draws the list where its related grid is
+		// (or at its end, below), so the list is not tacked on to the content.
+		if ( self::$widget_depth > 0 ) {
+			return $content;
+		}
+
+		// A list the page already drew (the block, the shortcode, or the Elementor list's place) is marked as drawn by
+		// render_related(), so it is not drawn twice.
+		return $content . self::render_related( get_the_ID() );
+	}
+
+	/**
+	 * Whether an Elementor widget is the related list built on the single-property-related-loop-item template, which the
+	 * built-in list replaces (the related switch is on, on a property page).
+	 *
+	 * @param mixed $widget The Elementor widget.
+	 */
+	private static function is_replaced_related_list( $widget ): bool {
+		if ( ! is_object( $widget ) || ! method_exists( $widget, 'get_name' ) || ! is_singular( 'property' ) || ! self::is_on( 'related' ) ) {
+			return false;
+		}
+		if ( ! in_array( $widget->get_name(), [ 'loop-grid', 'loop-carousel' ], true ) ) {
+			return false;
+		}
+
+		$template_id = sl_esf_get_template_id_by_slug( 'single-property-related-loop-item' );
+
+		return $template_id && absint( $widget->get_settings( 'template_id' ) ) === $template_id;
+	}
+
+	/**
+	 * Makes the replaced Elementor related list ask for nothing, so it finds no properties and builds no cards. The
+	 * should-render filter below only throws away what Elementor has already drawn, so on its own it would save no time.
+	 * This is the list's own query (read when the list asks for its posts, whatever settings Elementor cached earlier).
+	 *
+	 * @param array  $query_args The list's WP_Query arguments.
+	 * @param object $widget     The Elementor widget asking.
+	 * @return array
+	 */
+	public function empty_elementor_related_list( $query_args, $widget = null ) {
+		if ( ! is_array( $query_args ) || ! self::is_replaced_related_list( $widget ) ) {
+			return $query_args;
+		}
+
+		$query_args['post_type']      = 'sl_esf_no_such_type';
+		$query_args['post__in']       = [ 0 ];
+		$query_args['posts_per_page'] = 1;
+		$query_args['no_found_rows']  = true;
+
+		return $query_args;
+	}
+
+	/**
+	 * While the replaced Elementor related list draws, every other list of posts it asks for finds nothing. Its own query
+	 * is emptied above, but a "current query" list, or a "related" list with a fallback, asks for posts another way and
+	 * would still build a card that is then thrown away.
+	 *
+	 * @param object $widget The Elementor widget about to be drawn.
+	 */
+	public function start_emptying_queries( $widget ): void {
+		++self::$widget_depth;
+		if ( self::is_replaced_related_list( $widget ) ) {
+			add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+		}
+	}
+
+	/**
+	 * @param object $widget The Elementor widget that has been drawn.
+	 */
+	private function stop_emptying_queries( $widget ): void {
+		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+	}
+
+	/**
+	 * @param WP_Query $query A list of posts about to be asked for.
+	 */
+	public function empty_query( $query ): void {
+		if ( $query instanceof WP_Query && ! $query->is_main_query() ) {
+			$query->set( 'post_type', 'sl_esf_no_such_type' );
+			$query->set( 'post__in', [ 0 ] );
+		}
+	}
+
+	/**
+	 * Leaves the replaced Elementor related list's own content out (it has no cards, but may hold a "nothing found" message).
+	 * The built-in list is drawn inside the widget's wrapper just before this (draw_related_in_widget), which runs even when the
+	 * widget draws nothing at all, as Elementor skips this filter for a widget with no output.
+	 *
+	 * @param string $content The widget's drawn content.
+	 * @param object $widget  The Elementor widget.
+	 * @return string
+	 */
+	public function blank_elementor_related_list( $content, $widget = null ) {
+		return self::is_replaced_related_list( $widget ) ? '' : $content;
+	}
+
+	/**
+	 * Inside each replaced Elementor related list (a page can hold one for desktop and another for mobile, each with its own
+	 * visibility), just before it draws its own content: the built-in list is drawn here, in the widget's own wrapper, so it
+	 * keeps the widget's width, spacing and device visibility, and the page keeps its layout whether or not it has a Post
+	 * Content widget (and before or after it). Elementor runs this even when the widget then draws nothing, as it skips the
+	 * content filter for a widget with no output.
+	 *
+	 * Elementor opens the widget's inner wrapper (which carries its padding and margins) after this runs, so it is opened
+	 * here for the list, when the widget has one.
+	 *
+	 * @param object $widget The Elementor widget about to draw its content.
+	 */
+	public function draw_related_in_widget( $widget ): void {
+		if ( ! self::is_replaced_related_list( $widget ) ) {
+			return;
+		}
+
+		// The widget's own lists are emptied while it draws; the built-in list needs its real ones.
+		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+		$html = self::render_related( absint( get_queried_object_id() ), [ 'in_widget' => true ] );
+		add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
+
+		if ( '' === $html ) {
+			return;
+		}
+
+		$inner = ! method_exists( $widget, 'has_widget_inner_wrapper' ) || $widget->has_widget_inner_wrapper();
+		if ( $inner ) {
+			$html = '<div class="elementor-widget-container">' . $html . '</div>';
+		}
+
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
+	}
+
+	/**
+	 * After an Elementor widget: the emptying of the replaced list's queries ends.
+	 *
+	 * @param object $widget The Elementor widget that has been drawn.
+	 */
+	public function finish_widget( $widget ): void {
+		self::$widget_depth = max( 0, self::$widget_depth - 1 );
+		$this->stop_emptying_queries( $widget );
+	}
+
+	/**
+	 * The end of the single-property template Elementor's theme builder has drawn (not a header or footer, which are drawn
+	 * with their own locations), for a template with no related list of its own to take the place of: the built-in list
+	 * closes the template, once.
+	 */
+	public function append_related_to_elementor_page(): void {
+		if ( self::$widget_depth > 0 || self::$related_drawn || is_admin() || ! self::is_on( 'related' ) || ! is_singular( 'property' ) || ! is_main_query() ) {
+			return;
+		}
+
+		echo self::render_related( absint( get_queried_object_id() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
+	}
+
+	/**
+	 * [hiraste_related_properties] or [hiraste_related_properties count="3" columns="3" heading="You may also like"]
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 */
+	public function render_related_shortcode( $atts ) {
+		$atts = shortcode_atts(
+			[
+				'post_id' => 0,
+				'count'   => 3,
+				'columns' => 3,
+				'heading' => '',
+			],
+			$atts,
+			'hiraste_related_properties'
+		);
+
+		return self::render_related( absint( $atts['post_id'] ), $atts );
+	}
+
+	/**
+	 * [hiraste_property_results] or [hiraste_property_results per_page="12" columns="3" order="shuffle"]
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 */
+	public function render_results_shortcode( $atts ) {
+		$atts = shortcode_atts(
+			[
+				'per_page' => 12,
+				'columns'  => 3,
+				'order'    => 'shuffle',
+				'empty'    => '',
+			],
+			$atts,
+			'hiraste_property_results'
+		);
+
+		return self::render_results(
+			[
+				'perPage'      => $atts['per_page'],
+				'columns'      => $atts['columns'],
+				'order'        => $atts['order'],
+				'emptyMessage' => $atts['empty'],
+			]
+		);
+	}
+
+	/**
+	 * The grid of properties a search or listing page asks for, with its page links.
+	 *
+	 * @param array $attributes perPage (1 to 48), columns (1 to 4), order (shuffle or newest) and emptyMessage.
+	 */
+	public static function render_results( array $attributes = [] ): string {
+		wp_enqueue_style( 'sl-esf-property-cards' );
+
+		$per_page = max( 1, min( absint( $attributes['perPage'] ?? self::per_page() ), 48 ) );
+		$columns  = self::columns( $attributes['columns'] ?? 3 );
+		$empty    = trim( (string) ( $attributes['emptyMessage'] ?? '' ) );
+		if ( '' === $empty ) {
+			$empty = __( 'No properties found.', 'blueworx-hiraste-enhancements' );
+		}
+
+		$args = SL_ESF_Results_Query::args( $per_page );
+		$seed = null;
+		$sort = self::requested_sort();
+		if ( $sort ) {
+			// The address asks for an order (the page's own list follows it): the grid follows it too, and is not shuffled.
+			$args = array_merge( $args, $sort );
+			if ( 'relevance' === ( $sort['orderby'] ?? '' ) ) {
+				$args = self::with_relevance( $args );
+			}
+		} elseif ( 'newest' !== ( $attributes['order'] ?? 'shuffle' ) && function_exists( 'sl_esf_get_shuffle_seed' ) ) {
+			$seed                 = sl_esf_get_shuffle_seed();
+			$args['orderby']      = sl_esf_get_shuffle_orderby();
+			// Each order number is its own result list, rarely asked for twice: keep them out of a persistent cache.
+			$args['cache_results'] = false;
+			sl_esf_shuffle_shown();
+		}
+
+		$query = new WP_Query( $args );
+		$html  = self::open_wrapper( $columns, 'results' );
+
+		if ( ! $query->have_posts() ) {
+			self::$past_last_page = SL_ESF_Results_Query::current_page() > 1 && '' !== self::request_kind();
+
+			return $html . '<p class="sl-esf-results__notice">' . esc_html( $empty ) . '</p></div>';
+		}
+
+		self::prime_caches( wp_list_pluck( $query->posts, 'ID' ) );
+
+		$html .= '<div class="sl-esf-results__grid">';
+		foreach ( $query->posts as $property ) {
+			$html .= '<div class="sl-esf-results__item">' . self::render_card( $property->ID );
+			if ( class_exists( 'SL_ESF_Property_Map' ) ) {
+				$html .= SL_ESF_Property_Map::render( $property->ID, true );
+			}
+			$html .= '</div>';
+		}
+		$html .= '</div>';
+		$html .= self::render_pagination( $query, $seed );
+		$html .= '</div>';
+
+		return $html;
+	}
+
+	/**
+	 * Ranks the grid's properties by how well their titles match the search words, as WordPress does. The grid has found its
+	 * properties itself (names, destinations), so the words are given only to rank them, never to narrow them again.
+	 *
+	 * @param array $args The grid's query arguments.
+	 * @return array
+	 */
+	private static function with_relevance( array $args ): array {
+		$text = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
+		// Words with a minus in front are left out of a search, so they say nothing about which come first.
+		$words = array_filter( preg_split( '/[[:space:]]+/', $text ), static function ( $word ) {
+			return '' !== $word && '-' !== $word[0];
+		} );
+		$text  = implode( ' ', $words );
+		if ( '' === $text ) {
+			// Nothing to rank by: WordPress would treat it as the default order.
+			$args['orderby'] = 'date';
+
+			return $args;
+		}
+
+		$args['s']                = $text;
+		$args['sl_esf_rank_only'] = 1;
+		add_filter( 'posts_search', [ __CLASS__, 'keep_ranking_words_from_narrowing' ], 10, 2 );
+
+		return $args;
+	}
+
+	/**
+	 * @param string   $search The words' own condition.
+	 * @param WP_Query $query  The list being asked for.
+	 * @return string
+	 */
+	public static function keep_ranking_words_from_narrowing( $search, $query ) {
+		return $query instanceof WP_Query && $query->get( 'sl_esf_rank_only' ) ? '' : $search;
+	}
+
+	/**
+	 * The order an address asks for (orderby and/or order), on a search or listing page only; empty when it asks for none, so
+	 * the grid shuffles. The main query has already turned a missing order into the shuffle, which is not a request.
+	 *
+	 * @return array{orderby?: mixed, order?: mixed}
+	 */
+	private static function requested_sort(): array {
+		return '' === self::request_kind() ? [] : self::$requested_sort;
+	}
+
+	/**
+	 * Properties like the one being looked at: the same destination or collection, never the property itself.
+	 *
+	 * @param int   $property_id The property, or 0 for the page's own.
+	 * @param array $attributes  count (1 to 12), columns (1 to 4) and heading.
+	 */
+	public static function render_related( int $property_id = 0, array $attributes = [] ): string {
+		if ( ! $property_id ) {
+			// A term or page of another kind can share a property's number: only a property page's own object counts.
+			$property_id = is_singular( 'property' ) ? absint( get_queried_object_id() ) : absint( get_the_ID() );
+		}
+		if ( ! $property_id || 'property' !== get_post_type( $property_id ) ) {
+			return '';
+		}
+
+		// The page's own property: one list on the page, whichever of the template, the block or the shortcode asks first.
+		$is_page_own = is_singular( 'property' ) && get_queried_object_id() === $property_id && ! doing_filter( 'get_the_excerpt' ) && ! doing_action( 'wp_head' );
+		// (A replaced Elementor list asks for its own copy each: a desktop list and a mobile list both need one.)
+		if ( $is_page_own && self::$related_drawn && ( empty( $attributes['in_widget'] ) || ! self::$related_drawn_by_widget ) ) {
+			return '';
+		}
+
+		$ids = self::related_ids( $property_id, max( 1, min( absint( $attributes['count'] ?? 3 ), 12 ) ) );
+		if ( ! $ids ) {
+			return '';
+		}
+
+		wp_enqueue_style( 'sl-esf-property-cards' );
+		self::prime_caches( $ids );
+
+		$heading = trim( (string) ( $attributes['heading'] ?? '' ) );
+		if ( '' === $heading ) {
+			$heading = __( 'You may also like', 'blueworx-hiraste-enhancements' );
+		}
+
+		$html  = '<section class="sl-esf-related">';
+		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
+		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3 ), 'related' );
+		$html .= '<div class="sl-esf-results__grid">';
+		foreach ( $ids as $id ) {
+			$html .= '<div class="sl-esf-results__item">' . self::render_card( $id ) . '</div>';
+		}
+		$html .= '</div></div></section>';
+
+		if ( $is_page_own ) {
+			if ( ! self::$related_drawn ) {
+				self::$related_drawn_by_widget = ! empty( $attributes['in_widget'] );
+			}
+			self::$related_drawn = true;
+		}
+
+		return $html;
+	}
+
+	/**
+	 * The ids of the related properties, newest first.
+	 *
+	 * @param int $property_id The property.
+	 * @param int $count       How many.
+	 * @return int[]
+	 */
+	public static function related_ids( int $property_id, int $count ): array {
+		$clauses = [];
+		foreach ( [ 'destinations', 'collections' ] as $taxonomy ) {
+			$terms = get_the_terms( $property_id, $taxonomy );
+			if ( is_array( $terms ) && $terms ) {
+				$clauses[] = [
+					'taxonomy' => $taxonomy,
+					'field'    => 'term_id',
+					'terms'    => wp_list_pluck( $terms, 'term_id' ),
+				];
+			}
+		}
+		if ( ! $clauses ) {
+			return [];
+		}
+
+		$query = new WP_Query(
+			[
+				'post_type'              => 'property',
+				'post_status'            => 'publish',
+				'posts_per_page'         => $count,
+				'post__not_in'           => [ $property_id ],
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Two small clauses on indexed term tables.
+				'tax_query'              => array_merge( [ 'relation' => 'OR' ], $clauses ),
+			]
+		);
+
+		return array_map( 'absint', $query->posts );
+	}
+
+	/**
+	 * Loads the properties' fields, terms and units in a few queries rather than one for each card.
+	 *
+	 * @param int[] $property_ids The properties on show.
+	 */
+	private static function prime_caches( array $property_ids ): void {
+		$property_ids = array_values( array_filter( array_map( 'absint', $property_ids ) ) );
+		if ( ! $property_ids ) {
+			return;
+		}
+
+		update_meta_cache( 'post', $property_ids );
+		update_object_term_cache( $property_ids, 'property' );
+
+		$unit_ids = [];
+		foreach ( $property_ids as $property_id ) {
+			$unit_ids = array_merge( $unit_ids, sl_esf_get_property_unit_ids( $property_id ) );
+		}
+		if ( $unit_ids ) {
+			update_meta_cache( 'post', array_values( array_unique( $unit_ids ) ) );
+		}
+	}
+
+	/**
+	 * One property's card.
+	 *
+	 * @param int $property_id The property.
+	 */
+	public static function render_card( int $property_id ): string {
+		$title = get_the_title( $property_id );
+		$link  = get_permalink( $property_id );
+		if ( '' === $title || ! $link ) {
+			return '';
+		}
+
+		$place = '';
+		$terms = get_the_terms( $property_id, 'destinations' );
+		if ( is_array( $terms ) && $terms ) {
+			$place = implode( ', ', wp_list_pluck( $terms, 'name' ) );
+		}
+
+		$sleeps   = 0;
+		$bedrooms = 0;
+		foreach ( sl_esf_get_property_unit_ids( $property_id ) as $unit_id ) {
+			$sleeps   += absint( get_post_meta( $unit_id, 'total_guests', true ) );
+			$bedrooms += absint( get_post_meta( $unit_id, 'total_bedrooms', true ) );
+		}
+		$facts = [];
+		if ( $sleeps ) {
+			/* translators: %d is how many guests a property sleeps. */
+			$facts[] = sprintf( _n( 'Sleeps %d', 'Sleeps %d', $sleeps, 'blueworx-hiraste-enhancements' ), $sleeps );
+		}
+		if ( $bedrooms ) {
+			/* translators: %d is a number of bedrooms. */
+			$facts[] = sprintf( _n( '%d bedroom', '%d bedrooms', $bedrooms, 'blueworx-hiraste-enhancements' ), $bedrooms );
+		}
+
+		$image = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-card__image', 'loading' => 'lazy', 'alt' => '' ] );
+
+		$map_link = '';
+		if ( class_exists( 'SL_ESF_Property_Map' ) ) {
+			$location = SL_ESF_Property_Map::get_location( $property_id );
+			if ( $location ) {
+				$map_link = add_query_arg(
+					[
+						'api'         => 1,
+						'destination' => $location['lat'] . ',' . $location['lng'],
+					],
+					'https://www.google.com/maps/dir/'
+				);
+			}
+		}
+
+		$favourite = shortcode_exists( 'favourite_button' ) ? do_shortcode( '[favourite_button post_id="' . absint( $property_id ) . '"]' ) : '';
+
+		ob_start();
+		?>
+		<article class="sl-esf-card">
+			<div class="sl-esf-card__media">
+				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
+					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
+				</a>
+				<?php if ( '' !== $favourite ) : ?>
+					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
+				<?php endif; ?>
+			</div>
+			<div class="sl-esf-card__body">
+				<?php if ( '' !== $place ) : ?>
+					<p class="sl-esf-card__place"><?php echo esc_html( $place ); ?></p>
+				<?php endif; ?>
+				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
+				<?php if ( $facts ) : ?>
+					<p class="sl-esf-card__facts"><?php echo esc_html( implode( ' · ', $facts ) ); ?></p>
+				<?php endif; ?>
+				<p class="sl-esf-card__links">
+					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php if ( '' !== $map_link ) : ?>
+						<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php endif; ?>
+				</p>
+			</div>
+		</article>
+		<?php
+
+		return trim( (string) ob_get_clean() );
+	}
+
+	/**
+	 * The page links under a grid of results.
+	 *
+	 * @param WP_Query $query The results.
+	 * @param int|null $seed  The order number the page used.
+	 */
+	private static function render_pagination( WP_Query $query, $seed = null ): string {
+		if ( $query->max_num_pages < 2 ) {
+			return '';
+		}
+
+		$links = paginate_links(
+			[
+				// Unescaped here: paginate_links() escapes each link itself, and an already-escaped base turns
+				// "&" into "&#038;", which breaks the added query args into a fragment.
+				'base'      => str_replace( 999999999, '%#%', get_pagenum_link( 999999999, false ) ),
+				'format'    => '',
+				'current'   => SL_ESF_Results_Query::current_page(),
+				'total'     => $query->max_num_pages,
+				'type'      => 'list',
+				'prev_text' => __( 'Previous', 'blueworx-hiraste-enhancements' ),
+				'next_text' => __( 'Next', 'blueworx-hiraste-enhancements' ),
+				'add_args'  => SL_ESF_Results_Query::pagination_args( $seed ),
+			]
+		);
+
+		if ( ! $links ) {
+			return '';
+		}
+
+		return '<nav class="sl-esf-results__pagination" aria-label="' . esc_attr__( 'Property results pagination', 'blueworx-hiraste-enhancements' ) . '">' . wp_kses_post( $links ) . '</nav>';
+	}
+
+	/**
+	 * The opening of a grid's wrapper, with the column counts it uses on each screen.
+	 *
+	 * @param int    $columns Columns on a wide screen.
+	 * @param string $kind    results or related.
+	 */
+	private static function open_wrapper( int $columns, string $kind ): string {
+		return sprintf(
+			'<div class="sl-esf-results sl-esf-results--built-in sl-esf-results--columns-%1$d sl-esf-results--%4$s" style="--sl-esf-results-columns-desktop:%1$d;--sl-esf-results-columns-tablet:%2$d;--sl-esf-results-columns-mobile:1;">',
+			$columns,
+			min( $columns, 2 ),
+			1,
+			esc_attr( $kind )
+		);
+	}
+
+	private static function columns( $value ): int {
+		$value = absint( $value );
+
+		return $value >= 1 && $value <= 4 ? $value : 3;
+	}
+}
