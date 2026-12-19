@@ -71,12 +71,20 @@ add_action( 'init', function () {
 	$make( 'page', 'sl-t-form-pattern', '<!-- wp:block {"ref":' . $pattern . '} /-->' );
 	// The shortcode shown as an example, not used.
 	$make( 'page', 'sl-t-form-example', '[[sc_form id="1"]]' );
-	// The form five patterns down, each reference written with spaces, as the block parser allows.
-	$deep = $make( 'wp_block', 'sl-t-deep-5', '<!-- wp:surecart/form {"id":1} /-->' );
-	for ( $i = 4; $i >= 1; $i-- ) {
+	// The form sixty patterns down, each reference written with spaces, as the block parser allows.
+	$deep = $make( 'wp_block', 'sl-t-deep-end', '<!-- wp:surecart/form {"id":1} /-->' );
+	for ( $i = 60; $i >= 1; $i-- ) {
 		$deep = $make( 'wp_block', 'sl-t-deep-' . $i, '<!-- wp:block { "ref" : ' . $deep . ' } /-->' );
 	}
 	$make( 'page', 'sl-t-form-deep', '<!-- wp:block { "ref" : ' . $deep . ' } /-->' );
+	// The long spelling of a pattern reference, and a pattern whose password is "0" (which WordPress counts as none).
+	$long = $make( 'wp_block', 'sl-t-long-spelling-pattern', '<!-- wp:surecart/form {"id":1} /-->' );
+	$make( 'page', 'sl-t-form-core-block', '<!-- wp:core/block {"ref":' . $long . '} /-->' );
+	$zero = $make( 'wp_block', 'sl-t-zero-password-pattern', '<!-- wp:surecart/form {"id":1} /-->' );
+	wp_update_post( [ 'ID' => $zero, 'post_password' => '0' ] );
+	$make( 'page', 'sl-t-form-zero-password', '<!-- wp:block {"ref":' . $zero . '} /-->' );
+	// A reference that is not a whole number is not a pattern for WordPress.
+	$make( 'page', 'sl-t-form-bad-ref', '<!-- wp:block {"ref":"' . $long . 'abc"} /-->' );
 	// A draft pattern is not shown by WordPress, so its form does not make a checkout page.
 	$draft = $make( 'wp_block', 'sl-t-form-draft-pattern', '<!-- wp:surecart/form {"id":1} /-->' );
 	wp_update_post( [ 'ID' => $draft, 'post_status' => 'draft' ] );
@@ -209,7 +217,7 @@ test.describe.serial('Page speed', () => {
   });
 
   test('SureCart pages (checkout, product) load all SureCart block styles as before, and nothing else extra', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern', '/?pagename=sl-t-form-deep']) {
+    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern', '/?pagename=sl-t-form-deep', '/?pagename=sl-t-form-core-block', '/?pagename=sl-t-form-zero-password']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(true);
@@ -219,8 +227,8 @@ test.describe.serial('Page speed', () => {
     }
   });
 
-  test('a page that only shows the checkout shortcode as an example, or uses a draft pattern, does not count as a checkout page', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-form-example', '/?pagename=sl-t-form-draft']) {
+  test('a page that only shows the checkout shortcode as an example, a draft pattern or a bad pattern reference, does not count as a checkout page', async ({ request }) => {
+    for (const url of ['/?pagename=sl-t-form-example', '/?pagename=sl-t-form-draft', '/?pagename=sl-t-form-bad-ref']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-unused'), url).toBe(false);
