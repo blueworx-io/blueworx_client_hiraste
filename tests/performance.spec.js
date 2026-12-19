@@ -71,6 +71,16 @@ add_action( 'init', function () {
 	$make( 'page', 'sl-t-form-pattern', '<!-- wp:block {"ref":' . $pattern . '} /-->' );
 	// The shortcode shown as an example, not used.
 	$make( 'page', 'sl-t-form-example', '[[sc_form id="1"]]' );
+	// The form five patterns down, each reference written with spaces, as the block parser allows.
+	$deep = $make( 'wp_block', 'sl-t-deep-5', '<!-- wp:surecart/form {"id":1} /-->' );
+	for ( $i = 4; $i >= 1; $i-- ) {
+		$deep = $make( 'wp_block', 'sl-t-deep-' . $i, '<!-- wp:block { "ref" : ' . $deep . ' } /-->' );
+	}
+	$make( 'page', 'sl-t-form-deep', '<!-- wp:block { "ref" : ' . $deep . ' } /-->' );
+	// A draft pattern is not shown by WordPress, so its form does not make a checkout page.
+	$draft = $make( 'wp_block', 'sl-t-form-draft-pattern', '<!-- wp:surecart/form {"id":1} /-->' );
+	wp_update_post( [ 'ID' => $draft, 'post_status' => 'draft' ] );
+	$make( 'page', 'sl-t-form-draft', '<!-- wp:block {"ref":' . $draft . '} /-->' );
 	// A page whose hero is one of the plugin's own bundled pictures, given as a path.
 	$make( 'page', 'sl-t-hero-block', '<!-- wp:hiraste/section-hero {"title":"Hero","imageUrl":"list-with-us/hero.jpg"} /-->' );
 	$checkout = $make( 'page', 'sl-t-checkout', '<!-- wp:paragraph --><p>Checkout.</p><!-- /wp:paragraph -->' );
@@ -199,7 +209,7 @@ test.describe.serial('Page speed', () => {
   });
 
   test('SureCart pages (checkout, product) load all SureCart block styles as before, and nothing else extra', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern']) {
+    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern', '/?pagename=sl-t-form-deep']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(true);
@@ -209,11 +219,13 @@ test.describe.serial('Page speed', () => {
     }
   });
 
-  test('a page that only shows the checkout shortcode as an example does not count as a checkout page', async ({ request }) => {
-    const { status, body } = await get(request, '/?pagename=sl-t-form-example');
-    expect(status).toBe(200);
-    expect(hasStyle(body, 'sl-t-sc-unused')).toBe(false);
-    expect(hasStyle(body, 'sl-t-sc-used')).toBe(false);
+  test('a page that only shows the checkout shortcode as an example, or uses a draft pattern, does not count as a checkout page', async ({ request }) => {
+    for (const url of ['/?pagename=sl-t-form-example', '/?pagename=sl-t-form-draft']) {
+      const { status, body } = await get(request, url);
+      expect(status, url).toBe(200);
+      expect(hasStyle(body, 'sl-t-sc-unused'), url).toBe(false);
+      expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(false);
+    }
   });
 
   test('the block-style filters are on for visitors, and off in admin and in the Elementor preview', async ({ request }) => {

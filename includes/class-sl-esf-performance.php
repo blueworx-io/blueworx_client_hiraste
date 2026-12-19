@@ -170,7 +170,7 @@ final class SL_ESF_Performance {
 			}
 		}
 		// A page built around one of these, wherever it was made.
-		return $this->content_has_surecart_page_block( $post->post_content, 0 );
+		return $this->content_has_surecart_page_block( $post->post_content, array() );
 	}
 
 	/**
@@ -178,9 +178,9 @@ final class SL_ESF_Performance {
 	 * example with [[sc_form]]), the shop list, the account page or the cart, also inside a synced pattern.
 	 *
 	 * @param string $content The content.
-	 * @param int    $depth   How many synced patterns deep this is.
+	 * @param array  $seen    The synced patterns already looked at (pattern ID => true), so none is read twice.
 	 */
-	private function content_has_surecart_page_block( $content, $depth ) {
+	private function content_has_surecart_page_block( $content, array $seen ) {
 		if ( preg_match( '#<!-- wp:surecart/(?:form|checkout-form|product-list|customer-dashboard|dashboard-page|cart)(?=[\s/]|-->)#', $content ) ) {
 			return true;
 		}
@@ -195,16 +195,36 @@ final class SL_ESF_Performance {
 		}
 
 		// A synced pattern keeps its blocks in its own post; the page holds only a reference to it.
-		if ( $depth < 3 && false !== strpos( $content, '<!-- wp:block' ) && preg_match_all( '#<!-- wp:block \{[^}]*"ref":(\d+)#', $content, $refs ) ) {
-			foreach ( array_unique( $refs[1] ) as $ref ) {
-				$pattern = get_post( (int) $ref );
-				if ( $pattern instanceof WP_Post && 'wp_block' === $pattern->post_type && $this->content_has_surecart_page_block( $pattern->post_content, $depth + 1 ) ) {
+		if ( false !== strpos( $content, 'wp:block' ) ) {
+			$refs = array();
+			$this->collect_pattern_refs( parse_blocks( $content ), $refs );
+			foreach ( array_unique( $refs ) as $ref ) {
+				if ( isset( $seen[ $ref ] ) || count( $seen ) >= 50 ) {
+					continue;
+				}
+				$seen[ $ref ] = true;
+				$pattern      = get_post( $ref );
+				// WordPress shows a pattern only when it is published and has no password.
+				if ( $pattern instanceof WP_Post && 'wp_block' === $pattern->post_type && 'publish' === $pattern->post_status && '' === $pattern->post_password
+					&& $this->content_has_surecart_page_block( $pattern->post_content, $seen ) ) {
 					return true;
 				}
 			}
 		}
 
 		return false;
+	}
+
+	/** The IDs of the synced patterns used in some blocks, at any depth. */
+	private function collect_pattern_refs( array $blocks, array &$refs ) {
+		foreach ( $blocks as $block ) {
+			if ( 'core/block' === ( $block['blockName'] ?? '' ) && ! empty( $block['attrs']['ref'] ) ) {
+				$refs[] = (int) $block['attrs']['ref'];
+			}
+			if ( ! empty( $block['innerBlocks'] ) ) {
+				$this->collect_pattern_refs( $block['innerBlocks'], $refs );
+			}
+		}
 	}
 
 	/* ---------------------------------------------------------------------------------------------
