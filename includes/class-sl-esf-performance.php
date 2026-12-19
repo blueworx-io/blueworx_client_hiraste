@@ -28,13 +28,13 @@ final class SL_ESF_Performance {
 		'nunito sans'  => array( 'name' => 'Nunito Sans', 'weights' => array( 400, 700 ) ),
 	);
 
-	/** The width at and below which Elementor shows its mobile background image. */
+	/** The width at and below which Elementor shows its mobile background image, unless the site changed it. */
 	const MOBILE_MAX_WIDTH = 767;
 
 	/** Google Fonts tags already dealt with in this request: handle => true (dropped) or the families sent. */
 	private $font_handled = array();
 
-	/** The families and weights already sent in a Google Fonts request: lower case name => weights. */
+	/** The families and weights already sent in a Google Fonts request: media => lower case name => weights. */
 	private $font_sent = array();
 
 	/** The hero image addresses for this request, or null before they are looked up. */
@@ -106,7 +106,12 @@ final class SL_ESF_Performance {
 	 * and scripts as WordPress did before, so those pages look and work as they do now.
 	 */
 	public function keep_surecart_block_assets() {
-		if ( ! $this->is_front_view() || ! wp_should_load_block_assets_on_demand() ) {
+		if ( ! $this->is_front_view() ) {
+			return;
+		}
+		// WordPress 6.8 added the on-demand setting; before it, loading separately was the one setting.
+		$on_demand = function_exists( 'wp_should_load_block_assets_on_demand' ) ? wp_should_load_block_assets_on_demand() : wp_should_load_separate_core_block_assets();
+		if ( ! $on_demand ) {
 			return;
 		}
 		if ( ! apply_filters( 'sl_esf_load_block_styles_on_demand', true ) || ! $this->is_surecart_page() ) {
@@ -164,8 +169,11 @@ final class SL_ESF_Performance {
 				return true;
 			}
 		}
-		// A page built around one of these, wherever it was made.
-		return 1 === preg_match( '#<!-- wp:surecart/(?:checkout-form|product-list|customer-dashboard|dashboard-page|cart)(?=[\s/]|-->)#', $post->post_content );
+		// A page built around one of these, wherever it was made (the checkout form is a block or the [sc_form] shortcode).
+		if ( false !== strpos( $post->post_content, '[sc_form' ) ) {
+			return true;
+		}
+		return 1 === preg_match( '#<!-- wp:surecart/(?:form|checkout-form|product-list|customer-dashboard|dashboard-page|cart)(?=[\s/]|-->)#', $post->post_content );
 	}
 
 	/* ---------------------------------------------------------------------------------------------
@@ -188,7 +196,7 @@ final class SL_ESF_Performance {
 
 		$host = wp_parse_url( html_entity_decode( $href ), PHP_URL_HOST );
 		if ( 'fonts.googleapis.com' === $host ) {
-			return $this->trim_google_fonts( $tag, $handle );
+			return $this->trim_google_fonts( $tag, $handle, $media );
 		}
 
 		if ( 1 === preg_match( '#/themify[^/]*\.css(?:\?|$)#i', $href ) ) {
@@ -202,7 +210,8 @@ final class SL_ESF_Performance {
 	 * One Google Fonts request with only the weights used and display=swap, in place of the several the
 	 * theme and Elementor each make.
 	 */
-	private function trim_google_fonts( $tag, $handle ) {
+	private function trim_google_fonts( $tag, $handle, $media = 'all' ) {
+		$media = $media ? (string) $media : 'all';
 		/**
 		 * Whether Google Fonts requests are cut down to one request with only the weights used.
 		 *
@@ -216,29 +225,39 @@ final class SL_ESF_Performance {
 			return true === $this->font_handled[ $handle ] ? '' : $tag;
 		}
 
-		// Every Google Fonts stylesheet still to print in this batch (this one included).
+		// Every Google Fonts stylesheet still to print in this batch (this one included), for the same media:
+		// one for print and one for screen are not the same request.
 		$styles  = wp_styles();
 		$handles = array();
 		foreach ( array_merge( array( $handle ), (array) $styles->to_do ) as $pending ) {
 			$src = isset( $styles->registered[ $pending ] ) ? $styles->registered[ $pending ]->src : '';
-			if ( is_string( $src ) && 'fonts.googleapis.com' === wp_parse_url( html_entity_decode( $src ), PHP_URL_HOST ) ) {
+			$args = isset( $styles->registered[ $pending ] ) && $styles->registered[ $pending ]->args ? (string) $styles->registered[ $pending ]->args : 'all';
+			if ( is_string( $src ) && 'fonts.googleapis.com' === wp_parse_url( html_entity_decode( $src ), PHP_URL_HOST ) && ( $pending === $handle || $args === $media ) ) {
 				$handles[ $pending ] = $src;
 			}
 		}
 
 		$families = array();
 		$trimmed  = false;
+		$clash    = false;
 		foreach ( $handles as $src ) {
 			foreach ( $this->parse_google_families( $src ) as $key => $family ) {
 				$trimmed = $trimmed || isset( self::TRIMMED_FONTS[ $key ] );
 				if ( ! isset( $families[ $key ] ) ) {
 					$families[ $key ] = $family;
+				} elseif ( ! isset( self::TRIMMED_FONTS[ $key ] ) && $families[ $key ]['spec'] !== $family['spec'] ) {
+					$clash = true;
+				} elseif ( ! isset( self::TRIMMED_FONTS[ $key ] ) ) {
+					// The same family asked for twice in the old form (Roboto 400, then Roboto 700): keep both.
+					$pairs = array_unique( array_merge( $families[ $key ]['pairs'], $family['pairs'] ) );
+					sort( $pairs );
+					$families[ $key ]['pairs'] = $pairs;
 				}
 			}
 		}
 
-		// Nothing here to trim (a site that does not use these families): leave the requests as they are.
-		if ( ! $trimmed ) {
+		// Nothing here to trim, or two asks for one other family that cannot be joined: leave the requests as they are.
+		if ( ! $trimmed || $clash ) {
 			foreach ( array_keys( $handles ) as $pending ) {
 				$this->font_handled[ $pending ] = false;
 			}
@@ -248,7 +267,7 @@ final class SL_ESF_Performance {
 		// A request already sent that holds all of this one: nothing more to ask for.
 		$new = false;
 		foreach ( $families as $key => $family ) {
-			if ( ! isset( $this->font_sent[ $key ] ) || array_diff( $this->weights_of( $key, $family ), $this->font_sent[ $key ] ) ) {
+			if ( ! isset( $this->font_sent[ $media ][ $key ] ) || array_diff( $this->weights_of( $key, $family ), $this->font_sent[ $media ][ $key ] ) ) {
 				$new = true;
 			}
 		}
@@ -262,7 +281,7 @@ final class SL_ESF_Performance {
 		$this->font_handled[ $handle ] = false;
 
 		foreach ( $families as $key => $family ) {
-			$this->font_sent[ $key ] = $this->weights_of( $key, $family );
+			$this->font_sent[ $media ][ $key ] = $this->weights_of( $key, $family );
 		}
 
 		$url = $this->build_google_fonts_url( $families );
@@ -536,7 +555,8 @@ final class SL_ESF_Performance {
 					continue;
 				}
 				if ( 'hiraste/section-hero' === $block['blockName'] && ! empty( $block['attrs']['imageUrl'] ) ) {
-					$found['desktop'] = esc_url_raw( $block['attrs']['imageUrl'] );
+					// The address the block itself prints, so the preload fetches the very same file.
+					$found['desktop'] = esc_url_raw( SL_ESF_Blocks::image_url( $block['attrs']['imageUrl'] ) );
 				}
 				break;
 			}
@@ -602,16 +622,17 @@ final class SL_ESF_Performance {
 		}
 
 		$has_mobile = '' !== $hero['mobile'] && $hero['mobile'] !== $hero['desktop'];
+		$mobile_max = $this->mobile_max_width();
 		$links      = array(
 			array(
 				'href'  => $hero['desktop'],
-				'media' => $has_mobile ? '(min-width: ' . ( self::MOBILE_MAX_WIDTH + 1 ) . 'px)' : '',
+				'media' => $has_mobile ? '(min-width: ' . ( $mobile_max + 1 ) . 'px)' : '',
 			),
 		);
 		if ( $has_mobile ) {
 			$links[] = array(
 				'href'  => $hero['mobile'],
-				'media' => '(max-width: ' . self::MOBILE_MAX_WIDTH . 'px)',
+				'media' => '(max-width: ' . $mobile_max . 'px)',
 			);
 		}
 
@@ -622,6 +643,18 @@ final class SL_ESF_Performance {
 				'' === $link['media'] ? '' : ' media="' . esc_attr( $link['media'] ) . '"'
 			);
 		}
+	}
+
+	/** The widest screen Elementor counts as mobile on this site (its breakpoint can be changed in its settings). */
+	private function mobile_max_width() {
+		$width = self::MOBILE_MAX_WIDTH;
+		if ( class_exists( '\Elementor\Plugin' ) && ! empty( \Elementor\Plugin::$instance->breakpoints ) && method_exists( \Elementor\Plugin::$instance->breakpoints, 'get_active_breakpoints' ) ) {
+			$active = \Elementor\Plugin::$instance->breakpoints->get_active_breakpoints();
+			if ( isset( $active['mobile'] ) && is_object( $active['mobile'] ) && method_exists( $active['mobile'], 'get_value' ) && (int) $active['mobile']->get_value() > 0 ) {
+				$width = (int) $active['mobile']->get_value();
+			}
+		}
+		return $width;
 	}
 
 	/** Whether an image address is the hero image, ignoring size suffixes, queries and http or https. */

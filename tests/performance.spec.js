@@ -63,6 +63,11 @@ add_action( 'init', function () {
 	$make( 'page', 'sl-t-plain', '<!-- wp:paragraph --><p>Nothing special here.</p><!-- /wp:paragraph -->' );
 	$make( 'page', 'sl-t-content', '<!-- wp:surecart/test-used /-->' );
 	$make( 'page', 'sl-t-selects', '[sl_t_selects]' );
+	// Checkout pages made with SureCart's form block or its shortcode, not set as the default checkout.
+	$make( 'page', 'sl-t-form-block', '<!-- wp:surecart/form {"id":1} /-->' );
+	$make( 'page', 'sl-t-form-shortcode', '[sc_form id="1"]' );
+	// A page whose hero is one of the plugin's own bundled pictures, given as a path.
+	$make( 'page', 'sl-t-hero-block', '<!-- wp:hiraste/section-hero {"title":"Hero","imageUrl":"list-with-us/hero.jpg"} /-->' );
 	$checkout = $make( 'page', 'sl-t-checkout', '<!-- wp:paragraph --><p>Checkout.</p><!-- /wp:paragraph -->' );
 	update_option( 'surecart_checkout_page_id', $checkout );
 	$make( 'sc_product', 'sl-t-product', '<!-- wp:paragraph --><p>A product.</p><!-- /wp:paragraph -->' );
@@ -92,13 +97,18 @@ add_action( 'wp_body_open', function () {
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'sl-t-gf-one', 'https://fonts.googleapis.com/css?family=Merriweather:100,100italic,300,400,700,900|Nunito+Sans:200,300,400,600,700,800,900&display=auto', [], null );
 	wp_enqueue_style( 'sl-t-gf-two', 'https://fonts.googleapis.com/css2?family=Square+Peg&display=swap', [], null );
+	// The same other family asked for twice, one weight each: both weights must stay.
+	wp_enqueue_style( 'sl-t-gf-three', 'https://fonts.googleapis.com/css?family=Roboto:400', [], null );
+	wp_enqueue_style( 'sl-t-gf-four', 'https://fonts.googleapis.com/css?family=Roboto:700', [], null );
+	// A print-only font request must not be merged into the screen one.
+	wp_enqueue_style( 'sl-t-gf-print', 'https://fonts.googleapis.com/css2?family=Lobster&display=swap', [], null, 'print' );
 	wp_enqueue_style( 'sl-t-themify', content_url( 'mu-plugins/sl-esf-test-assets/themify-icons.css' ), [], null );
 } );
 
 // The home page as the front page, for requests that ask for it.
 if ( isset( $_GET['sl_t_front'] ) ) {
 	add_filter( 'pre_option_show_on_front', function () { return 'page'; } );
-	add_filter( 'pre_option_page_on_front', function () { $p = get_page_by_path( 'sl-t-home' ); return $p ? $p->ID : 0; } );
+	add_filter( 'pre_option_page_on_front', function () { $p = get_page_by_path( 'block' === $_GET['sl_t_front'] ? 'sl-t-hero-block' : 'sl-t-home' ); return $p ? $p->ID : 0; } );
 }
 
 // What the two block-style filters say, on the front end and in admin-ajax.
@@ -184,7 +194,7 @@ test.describe.serial('Page speed', () => {
   });
 
   test('SureCart pages (checkout, product) load all SureCart block styles as before, and nothing else extra', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product']) {
+    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(true);
@@ -202,14 +212,23 @@ test.describe.serial('Page speed', () => {
 
   test('only the listed Google Fonts weights are requested, in one request with display=swap', async ({ request }) => {
     const { body } = await get(request, '/?pagename=sl-t-plain');
-    const links = [...body.matchAll(/<link[^>]*rel=['"]stylesheet['"][^>]*href=['"]([^'"]*fonts\.googleapis\.com[^'"]*)['"][^>]*>/g)].map((m) => m[1].replace(/&#038;|&amp;/g, '&'));
+    const tags = [...body.matchAll(/<link[^>]*rel=['"]stylesheet['"][^>]*fonts\.googleapis\.com[^>]*>/g)].map((m) => m[0]);
+    // One request for the screen, and the print-only one left on its own.
+    expect(tags).toHaveLength(2);
+    const print = tags.filter((t) => /media=['"]print['"]/.test(t));
+    expect(print).toHaveLength(1);
+    expect(print[0]).toContain('family=Lobster');
+    const links = tags.filter((t) => !/media=['"]print['"]/.test(t)).map((t) => t.match(/href=['"]([^'"]*)['"]/)[1].replace(/&#038;|&amp;/g, '&'));
     expect(links).toHaveLength(1);
     const url = links[0];
+    // The other family's two weights are both kept.
+    expect(url).toContain('family=Roboto:wght@400;700');
     expect(url).toContain('family=Merriweather:wght@400;700');
     expect(url).toContain('family=Nunito+Sans:wght@400;700');
     expect(url).toContain('family=Square+Peg');
     expect(url).toContain('display=swap');
     expect(url).not.toMatch(/100|300|900|italic|ital/);
+    expect(url).not.toContain('Lobster');
     // In the alphabetical order Google asks for.
     expect(url.indexOf('Merriweather')).toBeLessThan(url.indexOf('Nunito'));
     expect(url.indexOf('Nunito')).toBeLessThan(url.indexOf('Square'));
@@ -243,6 +262,15 @@ test.describe.serial('Page speed', () => {
     expect(body.match(/<img[^>]*other\.png[^>]*>/)[0]).toContain('loading="lazy"');
   });
 
+  test('a hero made from the plugin\'s own hero block is preloaded from the same address the block prints', async ({ request }) => {
+    const { body } = await get(request, '/?sl_t_front=block');
+    const head = body.slice(0, body.indexOf('</head>'));
+    const preload = head.match(/<link rel="preload" as="image" href="([^"]*)" fetchpriority="high">/);
+    expect(preload).not.toBeNull();
+    expect(preload[1]).toMatch(/\/assets\/images\/list-with-us\/hero\.jpg$/);
+    expect(body).toContain('src="' + preload[1] + '"');
+  });
+
   test('no hero preload on a page that is not the front page', async ({ request }) => {
     const { body } = await get(request, '/?pagename=sl-t-plain');
     expect(body).not.toContain('rel="preload" as="image"');
@@ -255,7 +283,7 @@ test.describe.serial('Page speed', () => {
     expect(hasStyle(body, 'sl-t-spectra-unused')).toBe(true);
     // Google Fonts as asked for: two requests, all the weights.
     const links = [...body.matchAll(/<link[^>]*rel=['"]stylesheet['"][^>]*href=['"][^'"]*fonts\.googleapis\.com[^'"]*['"][^>]*>/g)];
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(5);
     expect(body).toContain('Merriweather:100,100italic');
     // The icon font's file is linked as it was.
     expect(body).toMatch(/<link[^>]*sl-t-themify-css/);
