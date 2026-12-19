@@ -83,6 +83,10 @@ add_action( 'init', function () {
 	$zero = $make( 'wp_block', 'sl-t-zero-password-pattern', '<!-- wp:surecart/form {"id":1} /-->' );
 	wp_update_post( [ 'ID' => $zero, 'post_password' => '0' ] );
 	$make( 'page', 'sl-t-form-zero-password', '<!-- wp:block {"ref":' . $zero . '} /-->' );
+	// WordPress also takes a whole number written in quotes or with ".0".
+	foreach ( [ 'quoted' => '"' . $long . '"', 'decimal' => $long . '.0', 'quoted-decimal' => '"' . $long . '.0"' ] as $kind => $ref ) {
+		$make( 'page', 'sl-t-form-ref-' . $kind, '<!-- wp:block {"ref":' . $ref . '} /-->' );
+	}
 	// A reference that is not a whole number is not a pattern for WordPress.
 	$make( 'page', 'sl-t-form-bad-ref', '<!-- wp:block {"ref":"' . $long . 'abc"} /-->' );
 	// A draft pattern is not shown by WordPress, so its form does not make a checkout page.
@@ -217,7 +221,7 @@ test.describe.serial('Page speed', () => {
   });
 
   test('SureCart pages (checkout, product) load all SureCart block styles as before, and nothing else extra', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern', '/?pagename=sl-t-form-deep', '/?pagename=sl-t-form-core-block', '/?pagename=sl-t-form-zero-password']) {
+    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern', '/?pagename=sl-t-form-deep', '/?pagename=sl-t-form-core-block', '/?pagename=sl-t-form-zero-password', '/?pagename=sl-t-form-ref-quoted', '/?pagename=sl-t-form-ref-decimal', '/?pagename=sl-t-form-ref-quoted-decimal']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(true);

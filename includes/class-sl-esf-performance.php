@@ -219,9 +219,9 @@ final class SL_ESF_Performance {
 	/** The IDs of the synced patterns used in some blocks, at any depth. */
 	private function collect_pattern_refs( array $blocks, array &$refs ) {
 		foreach ( $blocks as $block ) {
-			// The parser names both wp:block and wp:core/block "core/block". A reference must be a whole number, as WordPress requires.
-			if ( 'core/block' === ( $block['blockName'] ?? '' ) && ! empty( $block['attrs']['ref'] ) && is_int( $block['attrs']['ref'] ) ) {
-				$refs[] = $block['attrs']['ref'];
+			// The parser names both wp:block and wp:core/block "core/block". A reference must be a whole number, which WordPress also takes in quotes or as 101.0.
+			if ( 'core/block' === ( $block['blockName'] ?? '' ) && ! empty( $block['attrs']['ref'] ) && rest_is_integer( $block['attrs']['ref'] ) ) {
+				$refs[] = (int) $block['attrs']['ref'];
 			}
 			if ( ! empty( $block['innerBlocks'] ) ) {
 				$this->collect_pattern_refs( $block['innerBlocks'], $refs );
