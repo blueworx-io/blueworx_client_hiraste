@@ -66,6 +66,11 @@ add_action( 'init', function () {
 	// Checkout pages made with SureCart's form block or its shortcode, not set as the default checkout.
 	$make( 'page', 'sl-t-form-block', '<!-- wp:surecart/form {"id":1} /-->' );
 	$make( 'page', 'sl-t-form-shortcode', '[sc_form id="1"]' );
+	// A checkout form kept in a synced pattern: the page holds only a reference to it.
+	$pattern = $make( 'wp_block', 'sl-t-form-pattern-block', '<!-- wp:surecart/form {"id":1} /-->' );
+	$make( 'page', 'sl-t-form-pattern', '<!-- wp:block {"ref":' . $pattern . '} /-->' );
+	// The shortcode shown as an example, not used.
+	$make( 'page', 'sl-t-form-example', '[[sc_form id="1"]]' );
 	// A page whose hero is one of the plugin's own bundled pictures, given as a path.
 	$make( 'page', 'sl-t-hero-block', '<!-- wp:hiraste/section-hero {"title":"Hero","imageUrl":"list-with-us/hero.jpg"} /-->' );
 	$checkout = $make( 'page', 'sl-t-checkout', '<!-- wp:paragraph --><p>Checkout.</p><!-- /wp:paragraph -->' );
@@ -97,8 +102,8 @@ add_action( 'wp_body_open', function () {
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'sl-t-gf-one', 'https://fonts.googleapis.com/css?family=Merriweather:100,100italic,300,400,700,900|Nunito+Sans:200,300,400,600,700,800,900&display=auto', [], null );
 	wp_enqueue_style( 'sl-t-gf-two', 'https://fonts.googleapis.com/css2?family=Square+Peg&display=swap', [], null );
-	// The same other family asked for twice, one weight each: both weights must stay.
-	wp_enqueue_style( 'sl-t-gf-three', 'https://fonts.googleapis.com/css?family=Roboto:400', [], null );
+	// The same other family asked for twice, once with no weight (the regular one) and once bold: both must stay.
+	wp_enqueue_style( 'sl-t-gf-three', 'https://fonts.googleapis.com/css?family=Roboto', [], null );
 	wp_enqueue_style( 'sl-t-gf-four', 'https://fonts.googleapis.com/css?family=Roboto:700', [], null );
 	// A print-only font request must not be merged into the screen one.
 	wp_enqueue_style( 'sl-t-gf-print', 'https://fonts.googleapis.com/css2?family=Lobster&display=swap', [], null, 'print' );
@@ -123,7 +128,7 @@ add_action( 'template_redirect', function () {
 	}
 	// Take the fixtures away.
 	if ( isset( $_GET['sl_t_cleanup'] ) ) {
-		foreach ( get_posts( [ 'post_type' => [ 'page', 'sc_product' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_perf_fixture', 'meta_value' => '1' ] ) as $p ) {
+		foreach ( get_posts( [ 'post_type' => [ 'page', 'sc_product', 'wp_block' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_perf_fixture', 'meta_value' => '1' ] ) as $p ) {
 			wp_delete_post( $p->ID, true );
 		}
 		delete_option( 'sl_esf_perf_set_up_done' );
@@ -194,7 +199,7 @@ test.describe.serial('Page speed', () => {
   });
 
   test('SureCart pages (checkout, product) load all SureCart block styles as before, and nothing else extra', async ({ request }) => {
-    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode']) {
+    for (const url of ['/?pagename=sl-t-checkout', '/?post_type=sc_product&name=sl-t-product', '/?pagename=sl-t-form-block', '/?pagename=sl-t-form-shortcode', '/?pagename=sl-t-form-pattern']) {
       const { status, body } = await get(request, url);
       expect(status, url).toBe(200);
       expect(hasStyle(body, 'sl-t-sc-used'), url).toBe(true);
@@ -202,6 +207,13 @@ test.describe.serial('Page speed', () => {
       expect(hasStyle(body, 'sl-t-spectra-unused'), url).toBe(false);
       expect(hasStyle(body, 'sl-t-header'), url).toBe(true);
     }
+  });
+
+  test('a page that only shows the checkout shortcode as an example does not count as a checkout page', async ({ request }) => {
+    const { status, body } = await get(request, '/?pagename=sl-t-form-example');
+    expect(status).toBe(200);
+    expect(hasStyle(body, 'sl-t-sc-unused')).toBe(false);
+    expect(hasStyle(body, 'sl-t-sc-used')).toBe(false);
   });
 
   test('the block-style filters are on for visitors, and off in admin and in the Elementor preview', async ({ request }) => {

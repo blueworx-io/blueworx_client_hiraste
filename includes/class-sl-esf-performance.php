@@ -169,11 +169,42 @@ final class SL_ESF_Performance {
 				return true;
 			}
 		}
-		// A page built around one of these, wherever it was made (the checkout form is a block or the [sc_form] shortcode).
-		if ( false !== strpos( $post->post_content, '[sc_form' ) ) {
+		// A page built around one of these, wherever it was made.
+		return $this->content_has_surecart_page_block( $post->post_content, 0 );
+	}
+
+	/**
+	 * Whether content holds the checkout form (a block or the [sc_form] shortcode, but not one shown as an
+	 * example with [[sc_form]]), the shop list, the account page or the cart, also inside a synced pattern.
+	 *
+	 * @param string $content The content.
+	 * @param int    $depth   How many synced patterns deep this is.
+	 */
+	private function content_has_surecart_page_block( $content, $depth ) {
+		if ( preg_match( '#<!-- wp:surecart/(?:form|checkout-form|product-list|customer-dashboard|dashboard-page|cart)(?=[\s/]|-->)#', $content ) ) {
 			return true;
 		}
-		return 1 === preg_match( '#<!-- wp:surecart/(?:form|checkout-form|product-list|customer-dashboard|dashboard-page|cart)(?=[\s/]|-->)#', $post->post_content );
+
+		if ( false !== strpos( $content, 'sc_form' ) && preg_match_all( '/' . get_shortcode_regex( array( 'sc_form' ) ) . '/', $content, $found, PREG_SET_ORDER ) ) {
+			foreach ( $found as $shortcode ) {
+				// "[[sc_form]]" is the way to show the shortcode itself.
+				if ( '[' !== $shortcode[1] || ']' !== $shortcode[6] ) {
+					return true;
+				}
+			}
+		}
+
+		// A synced pattern keeps its blocks in its own post; the page holds only a reference to it.
+		if ( $depth < 3 && false !== strpos( $content, '<!-- wp:block' ) && preg_match_all( '#<!-- wp:block \{[^}]*"ref":(\d+)#', $content, $refs ) ) {
+			foreach ( array_unique( $refs[1] ) as $ref ) {
+				$pattern = get_post( (int) $ref );
+				if ( $pattern instanceof WP_Post && 'wp_block' === $pattern->post_type && $this->content_has_surecart_page_block( $pattern->post_content, $depth + 1 ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	/* ---------------------------------------------------------------------------------------------
@@ -249,7 +280,10 @@ final class SL_ESF_Performance {
 					$clash = true;
 				} elseif ( ! isset( self::TRIMMED_FONTS[ $key ] ) ) {
 					// The same family asked for twice in the old form (Roboto 400, then Roboto 700): keep both.
-					$pairs = array_unique( array_merge( $families[ $key ]['pairs'], $family['pairs'] ) );
+					// A request with no weight at all means the regular one, 400.
+					$had   = $families[ $key ]['pairs'] ? $families[ $key ]['pairs'] : array( '0,400' );
+					$added = $family['pairs'] ? $family['pairs'] : array( '0,400' );
+					$pairs = array_unique( array_merge( $had, $added ) );
 					sort( $pairs );
 					$families[ $key ]['pairs'] = $pairs;
 				}
