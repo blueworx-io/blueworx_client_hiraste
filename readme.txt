@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.16.0
+Stable tag: 0.16.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.16.1 =
+* Faster pages: block styles load only for the blocks on the page (SureCart checkout, cart, account, shop and product pages load as before), Google Fonts load as one request with only the weights used, the icon font shows a fallback while it loads, and the homepage hero image loads first and is never lazy-loaded. The search form's Guests and Units drop-downs are labelled for screen readers. Each speed-up can be switched off with a filter.
 
 = 0.16.0 =
 * New: search results, property listings and related properties can now be built in code, with no Elementor template (about 750 s, 710 s and 180 s to build before). Switch each on in Settings > Property templates; switch it off to go back. Also added the Property results and Related properties blocks and the [hiraste_property_results] and [hiraste_related_properties] shortcodes.
