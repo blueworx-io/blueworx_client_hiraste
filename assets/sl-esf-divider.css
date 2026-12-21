@@ -1,0 +1,18 @@
+/* The vertical line between sections, drawn with CSS (it used to be a turned picture of a horizontal line).
+   Same orange, width and height as the lines on the section blocks. */
+.sl-esf-divider {
+	display: block;
+	box-sizing: border-box;
+	width: var(--sl-esf-divider-width, 2px);
+	height: var(--sl-esf-divider-height, 160px);
+	margin-inline: auto;
+	background: var(--sl-esf-divider-color, #e7a349);
+}
+
+@media (width <= 899px) {
+	.sl-esf-divider { height: var(--sl-esf-divider-height, 100px); }
+}
+
+@media (width <= 599px) {
+	.sl-esf-divider { height: var(--sl-esf-divider-height, 64px); }
+}
