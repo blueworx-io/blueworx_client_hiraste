@@ -47,6 +47,9 @@ Current enhancements include:
 = 0.17.0 =
 * Changed: the vertical divider between sections (the shared Elementor widget, template 446) is now a plain CSS line instead of a turned picture, wherever Elementor shows it.
 
+= 0.16.1 =
+* Faster pages: block styles load only for the blocks on the page (SureCart checkout, cart, account, shop and product pages load as before), Google Fonts load as one request with only the weights used, the icon font shows a fallback while it loads, and the homepage hero image loads first and is never lazy-loaded. The search form's Guests and Units drop-downs are labelled for screen readers. Each speed-up can be switched off with a filter.
+
 = 0.16.0 =
 * New: search results, property listings and related properties can now be built in code, with no Elementor template (about 750 s, 710 s and 180 s to build before). Switch each on in Settings > Property templates; switch it off to go back. Also added the Property results and Related properties blocks and the [hiraste_property_results] and [hiraste_related_properties] shortcodes.
 

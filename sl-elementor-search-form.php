@@ -73,6 +73,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-templates.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-templates-settings.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-performance.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-divider.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
@@ -86,6 +87,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Property_Templates();
 		new SL_ESF_Templates_Settings();
 		new SL_ESF_Analytics_Limit();
+		new SL_ESF_Performance();
 		new SL_ESF_Divider();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
@@ -358,6 +360,10 @@ final class SL_ESF_Plugin {
 			[
 				'title' => __( 'Property Amenities Widget', 'blueworx-hiraste-enhancements' ),
 				'body'  => __( 'Adds an Elementor widget for showing assigned property amenities with icons in a loop grid.', 'blueworx-hiraste-enhancements' ),
+			],
+			[
+				'title' => __( 'Faster Page Loading', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Block styles load only for the blocks on the page (SureCart pages keep theirs), Google Fonts load as one request with only the weights used, the icon font shows a fallback while it loads, and the homepage hero image loads first and is never lazy-loaded. Each can be switched off with a filter: sl_esf_load_block_styles_on_demand, sl_esf_trim_google_fonts, sl_esf_icon_font_display_swap, sl_esf_preload_hero_image.', 'blueworx-hiraste-enhancements' ),
 			],
 			[
 				'title' => __( 'Taxonomy Ordering', 'blueworx-hiraste-enhancements' ),

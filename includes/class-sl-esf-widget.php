@@ -109,29 +109,10 @@ class SL_ESF_Widget extends Widget_Base {
 						<div class="sl-esf__suggest" id="<?php echo esc_attr( $uid ); ?>-suggest" role="listbox" hidden data-sl-esf-suggest></div>
 					</div>
 
-					<div class="sl-esf__field sl-esf__field--select">
-						<label class="sl-esf__label" for="<?php echo esc_attr( $uid ); ?>-guests">Guests</label>
-						<select id="<?php echo esc_attr( $uid ); ?>-guests" class="sl-esf__select" name="guests">
-							<option value="">Any Guests</option>
-							<?php for ( $i=1; $i<=50; $i++ ) : ?>
-								<option value="<?php echo esc_attr( $i ); ?>" <?php selected( $i, $default_guests ); ?>>
-									<?php echo esc_html( $i . ( $i === 1 ? ' Guest' : ' Guests' ) ); ?>
-								</option>
-							<?php endfor; ?>
-						</select>
-					</div>
-
-					<div class="sl-esf__field sl-esf__field--select">
-						<label class="sl-esf__label" for="<?php echo esc_attr( $uid ); ?>-units">Units</label>
-						<select id="<?php echo esc_attr( $uid ); ?>-units" class="sl-esf__select" name="units">
-							<option value="">Any Units</option>
-							<?php for ( $i=1; $i<=$max_units; $i++ ) : ?>
-								<option value="<?php echo esc_attr( $i ); ?>" <?php selected( $i, $default_units ); ?>>
-									<?php echo esc_html( $i . ( $i === 1 ? ' Unit' : ' Units' ) ); ?>
-								</option>
-							<?php endfor; ?>
-						</select>
-					</div>
+					<?php
+					sl_esf_render_count_select( $uid . '-guests', 'guests', __( 'Guests', 'blueworx-hiraste-enhancements' ), __( 'Any Guests', 'blueworx-hiraste-enhancements' ), 50, __( 'Guest', 'blueworx-hiraste-enhancements' ), __( 'Guests', 'blueworx-hiraste-enhancements' ), $default_guests );
+					sl_esf_render_count_select( $uid . '-units', 'units', __( 'Units', 'blueworx-hiraste-enhancements' ), __( 'Any Units', 'blueworx-hiraste-enhancements' ), $max_units, __( 'Unit', 'blueworx-hiraste-enhancements' ), __( 'Units', 'blueworx-hiraste-enhancements' ), $default_units );
+					?>
 
 					<div class="sl-esf__field sl-esf__field--submit">
 						<button class="sl-esf__button" type="submit" name="submit">

@@ -85,3 +85,32 @@ function sl_esf_render_elementor_template( $template_id, $with_css = true ) {
 		sl_esf_template_is_rendering( $template_id, false );
 	}
 }
+
+/**
+ * Print one "how many" drop-down of the search form (guests, units), always with its own label so a
+ * screen reader can say what it is for.
+ *
+ * @param string $id        The drop-down's ID; the label points at it.
+ * @param string $name      The field name sent with the search.
+ * @param string $label     The visible label.
+ * @param string $any_label The first option, which means no limit.
+ * @param int    $max       The highest number offered.
+ * @param string $singular  What one of them is called, such as "Guest".
+ * @param string $plural    What several are called, such as "Guests".
+ * @param int    $selected  The number chosen to begin with.
+ */
+function sl_esf_render_count_select( $id, $name, $label, $any_label, $max, $singular, $plural, $selected = 0 ) {
+	?>
+	<div class="sl-esf__field sl-esf__field--select">
+		<label class="sl-esf__label" for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label>
+		<select id="<?php echo esc_attr( $id ); ?>" class="sl-esf__select" name="<?php echo esc_attr( $name ); ?>">
+			<option value=""><?php echo esc_html( $any_label ); ?></option>
+			<?php for ( $i = 1; $i <= $max; $i++ ) : ?>
+				<option value="<?php echo esc_attr( $i ); ?>" <?php selected( $i, (int) $selected ); ?>>
+					<?php echo esc_html( $i . ' ' . ( 1 === $i ? $singular : $plural ) ); ?>
+				</option>
+			<?php endfor; ?>
+		</select>
+	</div>
+	<?php
+}
