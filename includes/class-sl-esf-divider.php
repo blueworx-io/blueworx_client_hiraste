@@ -3,7 +3,7 @@
  * The vertical divider between sections, drawn with CSS.
  *
  * The site's divider was a shared Elementor global widget (template 446): a picture of a horizontal line
- * turned 90 degrees with CSS fixes. Wherever Elementor draws that widget, this swaps it for a plain CSS line
+ * turned 90 degrees with CSS fixes. Wherever Elementor would draw that widget, this prints a plain CSS line instead
  * in the same orange, 2px wide and 160px tall as the lines on the plugin's own section blocks.
  *
  * @package BlueWorx_Hiraste
@@ -25,7 +25,7 @@ final class SL_ESF_Divider {
 
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
-		add_filter( 'elementor/widget/render_content', array( $this, 'swap_widget' ), 10, 2 );
+		add_filter( 'elementor/frontend/widget/should_render', array( $this, 'swap_widget' ), 10, 2 );
 	}
 
 	/**
@@ -68,14 +68,36 @@ final class SL_ESF_Divider {
 	}
 
 	/**
-	 * Elementor's "render content" filter: a divider widget is drawn as the CSS line.
+	 * Elementor asks "should this widget be drawn?" before it draws one. For the divider widget the answer is no:
+	 * the CSS line is printed in its place. Elementor Pro's global widget hands its drawing to an inner copy of the
+	 * original widget, so it is the global widget itself (which carries the template id) that is caught here, before
+	 * any of its wrapper (and the turn and size fixes set on it) is printed. The Elementor editor is left alone,
+	 * so the widget can still be found and managed there.
 	 *
-	 * @param string $content The widget's own markup.
-	 * @param object $widget  The Elementor widget.
-	 * @return string
+	 * @param bool   $should_render Whether Elementor will draw the widget.
+	 * @param object $widget        The Elementor widget.
+	 * @return bool
 	 */
-	public function swap_widget( $content, $widget ) {
-		return self::is_divider_widget( $widget ) ? self::markup() : $content;
+	public function swap_widget( $should_render, $widget ) {
+		if ( ! $should_render || ! self::is_divider_widget( $widget ) || self::in_editor() ) {
+			return $should_render;
+		}
+		// A fixed string with no input in it.
+		echo self::markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		return false;
+	}
+
+	/**
+	 * Whether Elementor's editor or preview is drawing the page.
+	 *
+	 * @return bool
+	 */
+	private static function in_editor() {
+		if ( ! class_exists( '\Elementor\Plugin' ) || empty( \Elementor\Plugin::$instance->editor ) ) {
+			return false;
+		}
+		$editor = \Elementor\Plugin::$instance->editor;
+		return is_callable( array( $editor, 'is_edit_mode' ) ) && $editor->is_edit_mode();
 	}
 
 	public function enqueue_assets() {

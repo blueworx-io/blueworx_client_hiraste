@@ -1,7 +1,8 @@
 // The vertical divider: the Elementor global widget (template 446) is swapped for a plain CSS line.
 //
 // The test site has no Elementor, so each run adds a small set-up plugin of its own that plays Elementor's part:
-// it hands the plugin's "render content" filter stand-in widgets, and prints what comes back on a test page.
+// it asks the plugin's "should this widget be drawn" filter about stand-in widgets, and draws a stand-in picture
+// (inside a stand-in wrapper) for each one the answer lets through.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +32,11 @@ add_action( 'template_redirect', function () {
 	];
 	?><!doctype html><html><head><?php wp_head(); ?></head><body>
 	<?php foreach ( $cases as $name => $widget ) : ?>
-		<section data-case="<?php echo esc_attr( $name ); ?>"><?php echo apply_filters( 'elementor/widget/render_content', '<img class="original" src="x.png">', $widget ); // phpcs:ignore ?></section>
+		<section data-case="<?php echo esc_attr( $name ); ?>"><?php
+			if ( apply_filters( 'elementor/frontend/widget/should_render', true, $widget ) ) {
+				echo '<div class="elementor-element wrapper"><img class="original" src="x.png"></div>';
+			}
+		?></section>
 	<?php endforeach; ?>
 	<?php wp_footer(); ?></body></html><?php
 	exit;
@@ -55,7 +60,7 @@ test.describe.serial('Vertical divider as a CSS line', () => {
     fs.rmSync(MU_FILE, { force: true });
   });
 
-  test('the divider widget is swapped for the CSS line; other widgets are left alone', async ({ request }) => {
+  test('the divider widget is swapped for the CSS line, with none of its wrapper; other widgets are left alone', async ({ request }) => {
     const response = await request.get('/?sl_esf_divider_test=1');
     expect(response.status()).toBe(200);
     const body = await response.text();
@@ -64,6 +69,7 @@ test.describe.serial('Vertical divider as a CSS line', () => {
       const section = caseHtml(body, name);
       expect(section, name).toContain('class="sl-esf-divider"');
       expect(section, name).not.toContain('<img');
+      expect(section, name).not.toContain('elementor-element');
     }
     for (const name of ['other', 'none']) {
       const section = caseHtml(body, name);
