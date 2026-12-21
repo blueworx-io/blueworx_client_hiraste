@@ -1,0 +1,2 @@
+### Changed
+- The vertical divider between sections (the shared Elementor global widget, template 446, a picture of a horizontal line turned 90 degrees) is now drawn as a plain CSS line wherever Elementor shows it, such as the Collections & Destinations archive template (0.17.0). The line is the same orange, 2px wide and 160px tall as the lines on the section blocks (100px and 64px on smaller screens). Its colour, width and height can be set with the CSS variables `--sl-esf-divider-color`, `--sl-esf-divider-width` and `--sl-esf-divider-height`.

@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.16.1
+Stable tag: 0.17.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.17.0 =
+* Changed: the vertical divider between sections (the shared Elementor widget, template 446) is now a plain CSS line instead of a turned picture, wherever Elementor shows it.
 
 = 0.16.1 =
 * Faster pages: block styles load only for the blocks on the page (SureCart checkout, cart, account, shop and product pages load as before), Google Fonts load as one request with only the weights used, the icon font shows a fallback while it loads, and the homepage hero image loads first and is never lazy-loaded. The search form's Guests and Units drop-downs are labelled for screen readers. Each speed-up can be switched off with a filter.
