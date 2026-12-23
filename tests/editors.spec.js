@@ -117,6 +117,31 @@ add_action( 'init', function () {
 	}
 	$put( $wpdb->postmeta, 'post_id', $u1, 'unit_property', (string) $p );
 
+	// A property with nothing saved in its two Yes/No fields.
+	$e = $make( 'property', 'Editors Empty Villa' );
+
+	// An author with a draft property and unit of their own, beside an administrator's property B whose units the
+	// author may not edit: one published, one draft.
+	$author_pass = 'Pw-' . wp_generate_password( 12, false );
+	$author_name = 'editorsauthor' . wp_generate_password( 6, false );
+	$author      = wp_create_user( $author_name, $author_pass, $author_name . '@example.com' );
+	( new WP_User( $author ) )->set_role( 'author' );
+	$put( $wpdb->usermeta, 'user_id', $author, $flag, '1' );
+	$own = function ( $type, $title ) use ( $make, $author ) {
+		$id = $make( $type, $title );
+		wp_update_post( [ 'ID' => $id, 'post_author' => $author, 'post_status' => 'draft' ] );
+		return $id;
+	};
+	$pa = $own( 'property', 'Editors Author Villa' );
+	$ua = $own( 'unit', 'Editors Author Unit' );
+	$pb = $make( 'property', 'Editors Admin Villa' );
+	$ub = $make( 'unit', 'Editors Admin Unit' );
+	$ud = $make( 'unit', 'Editors Admin Draft Unit' );
+	wp_update_post( [ 'ID' => $ud, 'post_status' => 'draft' ] );
+	$put( $wpdb->postmeta, 'post_id', $pb, 'select_units', serialize( [ (string) $ub, (string) $ud ] ) );
+	$put( $wpdb->postmeta, 'post_id', $ub, 'unit_property', (string) $pb );
+	$put( $wpdb->postmeta, 'post_id', $ud, 'unit_property', (string) $pb );
+
 	$term = wp_insert_term( 'Editors Collection ' . wp_generate_password( 4, false ), 'collections' );
 	$t    = $term['term_id'];
 	$put( $wpdb->termmeta, 'term_id', $t, $flag, '1' );
@@ -131,7 +156,7 @@ add_action( 'init', function () {
 	$put( $wpdb->usermeta, 'user_id', $user, 'favourites', serialize( [ (string) $p ] ) );
 
 	wp_cache_flush();
-	exit( wp_json_encode( compact( 'a12', 'a7', 'a30', 'p', 'u1', 'u2', 'r1', 'r2', 't', 'user' ) ) );
+	exit( wp_json_encode( compact( 'a12', 'a7', 'a30', 'p', 'u1', 'u2', 'r1', 'r2', 't', 'user', 'e', 'author_name', 'author_pass', 'pa', 'ua', 'pb', 'ub', 'ud' ) ) );
 }, 200 );
 `;
 
@@ -257,6 +282,80 @@ test.describe.serial('Edit screens', () => {
     const href = await page.locator(`#post-${ids.p} a.row-title`).getAttribute('href');
     expect(href).toContain(`page=hiraste-property&id=${ids.p}`);
     await page.close();
+  });
+
+  test('the units Yes/No can be left empty, and stays unsaved until changed', async () => {
+    const page = await admin.newPage();
+    await openEditor(page, 'hiraste-property', ids.e);
+    await page.getByRole('tab', { name: /Units and reviews/ }).click();
+    await expect(page.locator('#property_has_units')).toHaveValue('');
+    await expect(page.locator('#property_has_reviews')).toHaveValue('True');
+    await page.getByRole('tab', { name: /General/ }).click();
+    await page.fill('#tagline', 'Nothing else changed');
+    await save(page);
+    const untouched = await dump('post', ids.e);
+    expect(untouched.tagline).toBe('Nothing else changed');
+    expect(untouched).not.toHaveProperty('property_has_units');
+    expect(untouched).not.toHaveProperty('property_has_reviews');
+
+    await openEditor(page, 'hiraste-property', ids.p);
+    await page.getByRole('tab', { name: /Units and reviews/ }).click();
+    await expect(page.locator('#property_has_units')).toHaveValue('True');
+    await page.selectOption('#property_has_units', '');
+    await save(page);
+    await page.close();
+    expect((await dump('post', ids.p)).property_has_units).toBe('');
+  });
+
+  test("an author cannot link or unlink another property's units", async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto('/wp-login.php', { timeout: 60_000 });
+    await page.fill('#user_login', ids.author_name);
+    await page.fill('#user_pass', ids.author_pass);
+    await page.click('#wp-submit');
+    await page.waitForURL(/wp-admin/, { waitUntil: 'commit', timeout: 60_000 });
+
+    // Only the author's own unit is offered; the administrator's units, draft or not, are not listed.
+    await openEditor(page, 'hiraste-property', ids.pa);
+    await page.getByRole('tab', { name: /Units and reviews/ }).click();
+    const list = page.locator('.bw-scrolllist').first();
+    await expect(list).toContainText('Editors Author Unit');
+    await expect(list).not.toContainText('Editors Admin Unit');
+    await expect(list).not.toContainText('Editors Admin Draft Unit');
+
+    // A crafted save naming the administrator's units links only the author's own.
+    const nonce = await page.evaluate(() => window.blueworxPageEditor.nonce);
+    const headers = { 'X-WP-Nonce': nonce };
+    const route = (screen) => `/wp-json/blueworx-page-editor/v1/${screen}`;
+    const loaded = await (await context.request.get(`${route('hiraste-property')}?id=${ids.pa}`, { headers })).json();
+    const saved = await context.request.post(route('hiraste-property'), {
+      headers,
+      data: { id: ids.pa, values: { ...loaded.values, select_units: [String(ids.ua), String(ids.ub), String(ids.ud)] } },
+    });
+    expect(saved.status()).toBe(200);
+    expect(await field('select_units', ids.pa)).toEqual([ids.ua]);
+    expect(await field('select_units', ids.pb)).toEqual([ids.ub, ids.ud]);
+    expect(await field('unit_property', ids.ub)).toBe(ids.pb);
+    expect(await field('unit_property', ids.ud)).toBe(ids.pb);
+
+    // Moving the author's own unit to the administrator's property is refused, and so is opening that property's unit.
+    const unitLoaded = await (await context.request.get(`${route('hiraste-unit')}?id=${ids.ua}`, { headers })).json();
+    const moved = await context.request.post(route('hiraste-unit'), {
+      headers,
+      data: { id: ids.ua, values: { ...unitLoaded.values, unit_property: ids.pb } },
+    });
+    expect(moved.status()).toBe(422);
+    expect((await moved.json()).errors).toHaveProperty('unit_property');
+    const foreign = await context.request.post(route('hiraste-unit'), {
+      headers,
+      data: { id: ids.ub, values: { unit_property: 0 } },
+    });
+    expect(foreign.status()).toBe(422);
+    expect(await field('unit_property', ids.ua)).toBe(ids.pa);
+    expect(await field('unit_property', ids.ub)).toBe(ids.pb);
+    expect(await field('select_units', ids.pb)).toEqual([ids.ub, ids.ud]);
+    await context.close();
   });
 
   test('category fields', async () => {

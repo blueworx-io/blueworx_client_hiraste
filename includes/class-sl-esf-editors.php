@@ -124,7 +124,7 @@ final class SL_ESF_Editors {
 			foreach ( $tab[1] as $panel_id => $panel ) {
 				$fields = array();
 				foreach ( $panel[3] as $name ) {
-					$field = $this->field( $type, $name );
+					$field = $this->field( $type, $name, $id );
 					if ( null !== $field ) {
 						$fields[]                     = $field;
 						$this->defs[ $type ][ $name ] = $field;
@@ -161,14 +161,22 @@ final class SL_ESF_Editors {
 	 *
 	 * @param string $type Post type.
 	 * @param string $name Field name.
+	 * @param int    $id   Record in the address, whose links are offered even where the user may not change them.
 	 * @return array|null
 	 */
-	private function field( $type, $name ) {
-		$field = array(
+	private function field( $type, $name, $id ) {
+		$field  = array(
 			'id'    => $name,
 			'label' => SL_ESF_Editor_Layout::LABELS[ $name ] ?? $name,
 		);
-		$kind  = 'title' === $name ? 'title' : SL_ESF_Fields::MAP['post'][ $type ][ $name ];
+		$kind   = 'title' === $name ? 'title' : SL_ESF_Fields::MAP['post'][ $type ][ $name ];
+		$linked = in_array( $kind, array( 'one', 'many' ), true ) && $id && get_post_type( $id ) === $type
+			? array_filter( (array) sl_esf_field( $name, $id ) )
+			: array();
+		$yes_no = array(
+			array( 'value' => 'True', 'label' => __( 'Yes', 'blueworx-hiraste-enhancements' ) ),
+			array( 'value' => 'False', 'label' => __( 'No', 'blueworx-hiraste-enhancements' ) ),
+		);
 
 		switch ( $kind ) {
 			case 'url':
@@ -181,52 +189,21 @@ final class SL_ESF_Editors {
 					'fields' => array( array( 'id' => 'image', 'kind' => 'media', 'label' => __( 'Picture', 'blueworx-hiraste-enhancements' ) ) ),
 				);
 			case 'one':
-				return $field + array( 'kind' => 'record', 'options' => self::posts( self::TARGETS[ $name ] ) );
+				return $field + array( 'kind' => 'record', 'options' => SL_ESF_Editor_Links::options( self::TARGETS[ $name ], $linked ) );
 			case 'many':
-				$options = self::posts( self::TARGETS[ $name ] );
+				$options = SL_ESF_Editor_Links::options( self::TARGETS[ $name ], $linked );
 				return $options ? $field + array( 'kind' => 'scrolllist', 'options' => $options ) : null;
 			case 'select':
-				// ACF's choices for both, and its default: shown until a value is saved, as ACF showed it.
-				return $field + array(
-					'kind'    => 'select',
-					'default' => 'True',
-					'options' => array(
-						array( 'value' => 'True', 'label' => __( 'Yes', 'blueworx-hiraste-enhancements' ) ),
-						array( 'value' => 'False', 'label' => __( 'No', 'blueworx-hiraste-enhancements' ) ),
-					),
-				);
+				// ACF's settings: reviews must be Yes or No and shows Yes until saved; units may be left empty, and
+				// shows empty until saved (the editor's own empty choice).
+				if ( 'property_has_reviews' === $name ) {
+					return $field + array( 'kind' => 'select', 'options' => $yes_no, 'default' => 'True', 'required' => true );
+				}
+				return $field + array( 'kind' => 'select', 'options' => $yes_no );
 			default:
 				// text, textarea, richtext, number and title share their names with the editor's kinds.
 				return $field + array( 'kind' => $kind );
 		}
-	}
-
-	/**
-	 * Posts of one type to pick from, by title, with the id to tell two of the same name apart.
-	 *
-	 * @param string $type Post type.
-	 * @return array<int,array{value:string,label:string}>
-	 */
-	private static function posts( $type ) {
-		$posts = get_posts( array(
-			'post_type'              => $type,
-			'post_status'            => array( 'publish', 'future', 'draft', 'pending', 'private' ),
-			'numberposts'            => -1,
-			'orderby'                => 'title',
-			'order'                  => 'ASC',
-			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-		) );
-		$out   = array();
-		foreach ( $posts as $post ) {
-			$title = '' === $post->post_title ? __( '(no title)', 'blueworx-hiraste-enhancements' ) : $post->post_title;
-			$out[] = array(
-				'value' => (string) $post->ID,
-				'label' => sprintf( '%s (#%d)', $title, $post->ID ),
-			);
-		}
-		return $out;
 	}
 
 	/**
@@ -269,8 +246,9 @@ final class SL_ESF_Editors {
 					$out[ $name ] = '' === $value ? 0 : $value;
 					break;
 				case 'select':
-					// Never saved: left out, so the editor shows ACF's default.
-					if ( metadata_exists( 'post', $id, $name ) ) {
+					// Never saved: left out, so the editor shows the field's default. Reviews cannot be empty in ACF, which
+					// showed Yes for an empty one, so an empty stored value does the same.
+					if ( metadata_exists( 'post', $id, $name ) && ( '' !== $value || 'property_has_reviews' !== $name ) ) {
 						$out[ $name ] = $value;
 					}
 					break;
@@ -336,11 +314,17 @@ final class SL_ESF_Editors {
 				) ) );
 				break;
 			case 'many':
-				$meant = array_values( array_filter( array_map( 'absint', (array) $value ) ) );
+				$meant = SL_ESF_Editor_Links::merge( sl_esf_field( $name, $id ), array_values( array_filter( array_map( 'absint', (array) $value ) ) ) );
+				break;
+			case 'one':
+				$meant = (int) $value;
+				$was   = sl_esf_field( $name, $id );
+				if ( $meant !== $was && ! SL_ESF_Editor_Links::may_move( $was, $meant ) ) {
+					return false;
+				}
 				break;
 			case 'number':
 			case 'image':
-			case 'one':
 				$meant = (int) $value;
 				break;
 			default:
@@ -365,7 +349,15 @@ final class SL_ESF_Editors {
 		if ( null !== $result || false === $type || 0 !== strpos( $request->get_route(), '/' . self::REST_NS . '/' ) ) {
 			return $result;
 		}
-		if ( self::may_edit( $type, absint( $request->get_param( 'id' ) ) ) ) {
+		$id = absint( $request->get_param( 'id' ) );
+		if ( self::may_edit( $type, $id ) ) {
+			// A unit may only move between properties the user may edit. Said on the field, and nothing is saved.
+			$values = $request->get_param( 'values' );
+			if ( 'unit' === $type && 'POST' === $request->get_method() && is_array( $values ) && isset( $values['unit_property'] )
+				&& absint( $values['unit_property'] ) !== sl_esf_field( 'unit_property', $id )
+				&& ! SL_ESF_Editor_Links::may_move( sl_esf_field( 'unit_property', $id ), absint( $values['unit_property'] ) ) ) {
+				return new WP_REST_Response( array( 'ok' => false, 'errors' => array( 'unit_property' => __( 'You can only move a unit from and to properties you can edit yourself.', 'blueworx-hiraste-enhancements' ) ) ), 422 );
+			}
 			return $result;
 		}
 		$problem = __( 'That record could not be found, or you do not have permission to edit it.', 'blueworx-hiraste-enhancements' );

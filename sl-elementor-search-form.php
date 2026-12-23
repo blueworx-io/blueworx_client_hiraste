@@ -100,6 +100,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-link.php';
 		new SL_ESF_Unit_Link();
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-layout.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-links.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editors.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-user-fields.php';
 		new SL_ESF_Editors();
