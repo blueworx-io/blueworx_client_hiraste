@@ -12,8 +12,14 @@ const MU_FILE = path.join(MU_DIR, 'sl-esf-test-content-types-set-up.php');
 // What ACF does: registers "property" itself, earlier than the plugin does.
 const ACF_STAND_IN = `<?php
 add_action( 'init', function () {
-	register_post_type( 'property', [ 'public' => true, 'show_in_rest' => true, 'label' => 'ACF Properties', 'has_archive' => 'properties', 'rewrite' => [ 'slug' => 'property' ], 'supports' => [ 'title' ] ] );
+	register_post_type( 'property', [ 'public' => true, 'show_in_rest' => true, 'label' => 'ACF Properties', 'has_archive' => 'properties', 'rewrite' => [ 'slug' => 'acf-property' ], 'supports' => [ 'title' ] ] );
 } );
+// ACF stores its own addresses itself, whether or not this plugin refreshes them.
+add_action( 'init', function () {
+	if ( false === strpos( (string) wp_json_encode( get_option( 'rewrite_rules' ) ), 'acf-property' ) ) {
+		flush_rewrite_rules( false );
+	}
+}, 100 );
 `;
 
 const made = { posts: [], terms: [] };
@@ -98,11 +104,13 @@ test.describe.serial('Property, unit and review types', () => {
     fs.writeFileSync(MU_FILE, ACF_STAND_IN);
     const property = await (await request.get('/wp-json/wp/v2/types/property')).json();
     expect(property.name).toBe('ACF Properties');
+    // ACF's addresses are the ones stored now.
+    expect((await request.get('/acf-property/villa-1/')).status()).toBe(200);
   });
 
   test('refreshes addresses on takeover', async ({ request }) => {
     fs.rmSync(MU_FILE, { force: true });
-    const response = await request.get('/property/villa-1/');
+    const response = await request.get('/property/villa-1/', { maxRedirects: 0 });
     expect(response.status()).toBe(200);
     const property = await (await request.get('/wp-json/wp/v2/types/property')).json();
     expect(property.name).toBe('Properties');
