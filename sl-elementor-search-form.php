@@ -93,6 +93,8 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Divider();
 		new SL_ESF_Content_Types();
 		new SL_ESF_Fields();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-link.php';
+		new SL_ESF_Unit_Link();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );
