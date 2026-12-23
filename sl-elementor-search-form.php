@@ -27,6 +27,10 @@ require_once SL_ESF_PLUGIN_DIR . 'blueworx-page-lock/blueworx-page-lock.php';
 // The BlueWorx admin design system, copied whole from the foundation; never edited here.
 require_once SL_ESF_PLUGIN_DIR . 'assets/blueworx-admin-design.php';
 
+// The shared BlueWorx page editor, copied whole from the foundation; never edited here. It loads on
+// plugins_loaded at priority 0, before init() below sets up the screens that use it.
+require_once SL_ESF_PLUGIN_DIR . 'blueworx-page-editor/blueworx-page-editor.php';
+
 use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 
 // The site updates itself from this repo's GitHub Releases. The third argument
@@ -95,6 +99,11 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Fields();
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-link.php';
 		new SL_ESF_Unit_Link();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-layout.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editors.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-user-fields.php';
+		new SL_ESF_Editors();
+		new SL_ESF_Term_User_Fields();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );
