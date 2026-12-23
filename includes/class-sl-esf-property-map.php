@@ -442,7 +442,7 @@ final class SL_ESF_Property_Map {
 	 * The editor is waiting on the save anyway, so look a new or changed Google
 	 * Maps link up now rather than on a visitor's page.
 	 */
-	public function look_up_after_save( $post_id, $post ) {
+	public static function look_up_after_save( $post_id, $post ) {
 		if ( ! $post instanceof WP_Post || 'property' !== $post->post_type || 'publish' !== $post->post_status ) {
 			return;
 		}

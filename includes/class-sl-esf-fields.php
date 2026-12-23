@@ -158,13 +158,17 @@ final class SL_ESF_Fields {
 	}
 
 	/**
-	 * Stores a single ID as ACF does: a string, empty when there is none.
+	 * Stores a single ID as ACF does: a string, empty when there is none. A value that is not a number (a link another
+	 * plugin wrote to the same key) is left as it is.
 	 *
 	 * @param mixed $value Value being saved.
-	 * @return string
+	 * @return mixed
 	 */
 	public static function sanitize_id( $value ) {
-		$id = is_numeric( $value ) ? absint( $value ) : 0;
+		if ( ! is_numeric( $value ) ) {
+			return $value;
+		}
+		$id = absint( $value );
 		return $id ? (string) $id : '';
 	}
 
