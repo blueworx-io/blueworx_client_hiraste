@@ -234,9 +234,8 @@ class SL_ESF_Related_Widget extends Widget_Base {
 		global $post;
 
 		$field_name = $related_type === 'units' ? 'select_units' : 'select_reviews';
-		$field_key = $related_type === 'units' ? 'field_6988dcb9717ab' : 'field_6988466a3d4cc';
 		$post_type = $related_type === 'units' ? 'unit' : 'review';
-		$post_ids = $this->get_related_post_ids( $property_id, $field_name, $field_key );
+		$post_ids = $this->normalize_post_ids( sl_esf_field( $field_name, $property_id ) );
 
 		if ( empty( $post_ids ) ) {
 			$this->render_notice( $no_results_message );
@@ -273,20 +272,6 @@ class SL_ESF_Related_Widget extends Widget_Base {
 			$post = $old_post;
 			setup_postdata( $post );
 		}
-	}
-
-	private function get_related_post_ids( $property_id, $field_name, $field_key ) {
-		$value = get_post_meta( $property_id, $field_name, true );
-
-		if ( empty( $value ) && function_exists( 'get_field' ) ) {
-			$value = get_field( $field_name, $property_id, false );
-		}
-
-		if ( empty( $value ) && function_exists( 'get_field' ) ) {
-			$value = get_field( $field_key, $property_id, false );
-		}
-
-		return $this->normalize_post_ids( $value );
 	}
 
 	private function normalize_post_ids( $value ) {

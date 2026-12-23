@@ -363,18 +363,12 @@ final class SL_ESF_Property_Map {
 	}
 
 	/**
-	 * The first Google Maps link saved anywhere on the property.
+	 * The property's Google Maps link (the google_map_link field), when it is one.
 	 */
 	private static function get_google_link( $post_id ) {
-		foreach ( get_post_meta( $post_id ) as $key => $values ) {
-			if ( strpos( $key, '_' ) === 0 ) {
-				continue;
-			}
-			foreach ( $values as $value ) {
-				if ( is_string( $value ) && preg_match( '#^https?://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.[a-z.]+/maps)\S*$#i', trim( $value ) ) ) {
-					return trim( $value );
-				}
-			}
+		$value = trim( sl_esf_field( 'google_map_link', $post_id ) );
+		if ( preg_match( '#^https?://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.[a-z.]+/maps)\S*$#i', $value ) ) {
+			return $value;
 		}
 
 		return '';

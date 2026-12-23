@@ -61,13 +61,7 @@ final class SL_ESF_Favourites {
 	}
 
 	public static function get_user_favourites( $user_id ) {
-		$favourites = function_exists( 'get_field' ) ? get_field( self::FIELD, 'user_' . $user_id ) : get_user_meta( $user_id, self::FIELD, true );
-
-		if ( ! is_array( $favourites ) ) {
-			return [];
-		}
-
-		return array_values( array_filter( array_map( 'intval', $favourites ) ) );
+		return sl_esf_field( self::FIELD, $user_id, 'user' );
 	}
 
 	public static function is_favourited( $user_id, $post_id ) {
@@ -99,11 +93,8 @@ final class SL_ESF_Favourites {
 			$is_favourited = true;
 		}
 
-		if ( function_exists( 'update_field' ) ) {
-			update_field( self::FIELD, $favourites, 'user_' . $user_id );
-		} else {
-			update_user_meta( $user_id, self::FIELD, $favourites );
-		}
+		// Saved as a list of ID strings, the way ACF kept it.
+		update_user_meta( $user_id, self::FIELD, $favourites );
 
 		wp_send_json_success( [ 'is_favourited' => $is_favourited ] );
 	}
