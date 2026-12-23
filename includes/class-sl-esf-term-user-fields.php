@@ -30,6 +30,10 @@ final class SL_ESF_Term_User_Fields {
 	);
 
 	public function __construct() {
+		// While ACF is on it shows and saves these fields itself; two copies would overwrite each other.
+		if ( SL_ESF_Content_Types::acf_active() ) {
+			return;
+		}
 		foreach ( array_keys( SL_ESF_Fields::MAP['term'] ) as $taxonomy ) {
 			add_action( $taxonomy . '_add_form_fields', array( $this, 'add_term_fields' ) );
 			add_action( $taxonomy . '_edit_form_fields', array( $this, 'edit_term_fields' ), 10, 2 );
@@ -95,6 +99,18 @@ document.addEventListener('click', function (event) {
 	});
 	frame.open();
 });
+// A category added without a reload keeps its form, so the picture chosen for it must not carry over to the next.
+if (window.jQuery) {
+	window.jQuery(document).ajaxSuccess(function (event, xhr, settings) {
+		if (!settings || typeof settings.data !== 'string' || settings.data.indexOf('action=add-tag') === -1) return;
+		if ((xhr.responseText || '').indexOf('<wp_error') !== -1) return;
+		document.querySelectorAll('#addtag [data-sl-esf-media]').forEach(function (box) {
+			box.querySelector('input[type="hidden"]').value = '';
+			box.querySelector('[data-sl-esf-preview]').textContent = '';
+			box.querySelector('[data-sl-esf-clear]').style.display = 'none';
+		});
+	});
+}
 JS;
 	}
 

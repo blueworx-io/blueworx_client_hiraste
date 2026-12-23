@@ -44,6 +44,10 @@ final class SL_ESF_Editors {
 	private $defs = array();
 
 	public function __construct() {
+		// While ACF is on, staff keep the screens and Edit links they have: this editor is not reachable.
+		if ( SL_ESF_Content_Types::acf_active() ) {
+			return;
+		}
 		add_action( 'admin_menu', array( $this, 'register_for_admin' ), 5 );
 		add_action( 'rest_api_init', array( $this, 'register_for_rest' ), 5 );
 		add_filter( 'rest_dispatch_request', array( $this, 'guard' ), 10, 2 );
@@ -284,6 +288,10 @@ final class SL_ESF_Editors {
 			}
 			if ( ! $this->store( $type, $id, $name, $value ) ) {
 				return false;
+			}
+			if ( 'property' === $type && 'google_map_link' === $name ) {
+				// A new map link is looked up now, as on WordPress's own save, rather than on a visitor's page.
+				SL_ESF_Property_Map::look_up_after_save( $id, get_post( $id ) );
 			}
 		}
 		return true;

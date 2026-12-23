@@ -82,8 +82,39 @@ final class SL_ESF_Content_Types {
 	 */
 	private static $registered = array();
 
+	/**
+	 * Slugs to save, once the addresses have been refreshed; null when nothing needs refreshing.
+	 *
+	 * @var string[]|null
+	 */
+	private static $pending = null;
+
 	public function __construct() {
 		add_action( 'init', array( $this, 'register' ), 99 );
+		add_action( 'wp_loaded', array( $this, 'refresh_addresses' ) );
+		add_action( 'add_meta_boxes', array( $this, 'remove_custom_fields_box' ), 10, 1 );
+	}
+
+	/**
+	 * Whether ACF is running. The one check every part of the ACF takeover uses to stand aside, so staff see and
+	 * save exactly what they did before while ACF is on. Only meaningful once plugins have loaded.
+	 *
+	 * @return bool
+	 */
+	public static function acf_active() {
+		return class_exists( 'ACF' ) || function_exists( 'acf' );
+	}
+
+	/**
+	 * WordPress's Custom Fields box lets staff type raw values into keys the editors manage, so it is not offered on
+	 * these types. ACF hid it while it was on, so nothing changes until ACF is off.
+	 *
+	 * @param string $post_type Post type of the screen being opened.
+	 */
+	public function remove_custom_fields_box( $post_type ) {
+		if ( ! self::acf_active() && isset( self::POST_TYPES[ $post_type ] ) ) {
+			remove_meta_box( 'postcustom', $post_type, 'normal' );
+		}
 	}
 
 	/**
@@ -117,11 +148,22 @@ final class SL_ESF_Content_Types {
 			self::$registered[] = $slug;
 		}
 
-		$last = get_option( self::OPTION, array() );
-		if ( ! is_array( $last ) || $last !== self::$registered ) {
-			update_option( self::OPTION, self::$registered, true );
-			flush_rewrite_rules( false );
+		$last          = get_option( self::OPTION, array() );
+		self::$pending = ( ! is_array( $last ) || $last !== self::$registered ) ? self::$registered : null;
+	}
+
+	/**
+	 * Refreshes the addresses once everything has had its say in init, then remembers what was registered. The
+	 * remembering comes last, so a refresh that fails is tried again on the next load.
+	 */
+	public function refresh_addresses() {
+		if ( null === self::$pending ) {
+			return;
 		}
+		$slugs         = self::$pending;
+		self::$pending = null;
+		flush_rewrite_rules( false );
+		update_option( self::OPTION, $slugs, true );
 	}
 
 	/**
