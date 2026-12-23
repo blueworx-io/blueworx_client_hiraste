@@ -75,6 +75,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-performance.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-divider.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-content-types.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
 		new SL_ESF_Unit_Popup();
@@ -89,6 +90,7 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Analytics_Limit();
 		new SL_ESF_Performance();
 		new SL_ESF_Divider();
+		new SL_ESF_Content_Types();
 
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );
