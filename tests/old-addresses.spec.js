@@ -22,7 +22,7 @@ add_action( 'init', function () {
 		foreach ( get_posts( [ 'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_oa_fixture', 'meta_value' => '1' ] ) as $old ) {
 			wp_delete_post( $old->ID, true );
 		}
-		$id = wp_insert_post( [ 'post_type' => 'page', 'post_status' => $status, 'post_title' => 'Sign up', 'post_name' => 'portal-register', 'meta_input' => [ '_sl_esf_oa_fixture' => '1' ] ] );
+		$id = wp_insert_post( [ 'post_type' => 'page', 'post_status' => $status, 'post_title' => 'Sign up', 'post_name' => 'sign-up', 'meta_input' => [ '_sl_esf_oa_fixture' => '1' ] ] );
 		wp_send_json( [ 'link' => get_permalink( $id ) ] );
 	}
 	if ( isset( $_GET['sl_esf_oa_target'] ) ) {

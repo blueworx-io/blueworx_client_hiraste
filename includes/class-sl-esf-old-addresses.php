@@ -4,7 +4,7 @@
  * /portal/favourites/ to the Favourites tab of the dashboard. Each one is sent on only when nothing else answers it
  * (the page would be "not found"), so while SureDash is still on it keeps its own pages.
  *
- * The sign-up page keeps SureDash's address, /portal-register/, as a normal page holding the sign-up form. WordPress's
+ * /portal-register/ goes to the sign-up page, /sign-up/, a normal page holding the sign-up form. WordPress's
  * own "Register" links point at it once it exists.
  *
  * @package BlueWorx_Hiraste
@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class SL_ESF_Old_Addresses {
 
-	const SIGN_UP_SLUG = 'portal-register';
+	const SIGN_UP_SLUG = 'sign-up';
 
 	public function __construct() {
 		add_action( 'template_redirect', array( $this, 'redirect' ), 1 );
