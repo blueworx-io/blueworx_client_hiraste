@@ -28,7 +28,7 @@ final class SL_ESF_Old_Addresses {
 
 		$target = self::target_for( self::request_path() );
 		if ( '' !== $target ) {
-			wp_safe_redirect( $target, 301 );
+			wp_safe_redirect( $target, 302 );
 			exit;
 		}
 	}

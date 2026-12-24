@@ -51,10 +51,10 @@ add_action( 'init', function () {
 		add_filter( 'pre_option_sl_esf_listing_header_image', function () use ( $value ) { return $value; } );
 	}
 
-	if ( 'v1' === get_option( 'sl_esf_lh_set_up_done' ) ) {
+	if ( 'v2' === get_option( 'sl_esf_lh_set_up_done' ) ) {
 		return;
 	}
-	update_option( 'sl_esf_lh_set_up_done', 'v1' );
+	update_option( 'sl_esf_lh_set_up_done', 'v2' );
 
 	$picture = function ( $slug, $file ) {
 		$id = wp_insert_attachment( [ 'post_title' => $slug, 'post_name' => $slug, 'post_mime_type' => 'image/png', 'post_status' => 'inherit', 'guid' => home_url( '/' . $file ) ] );
@@ -66,7 +66,7 @@ add_action( 'init', function () {
 	$picture( 'lh-default-pic', 'lh-default.png' );
 
 	$property = wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Lhvilla', 'post_name' => 'lh-villa', 'meta_input' => [ '_sl_esf_lh_fixture' => '1' ] ] );
-	foreach ( [ [ 'destinations', 'lh-with', true ], [ 'collections', 'lh-without', false ] ] as $row ) {
+	foreach ( [ [ 'destinations', 'lh-with', true ], [ 'collections', 'lh-without', false ], [ 'amenities', 'lh-icon', true ] ] as $row ) {
 		$made = wp_insert_term( $row[1], $row[0], [ 'slug' => $row[1] ] );
 		if ( ! is_wp_error( $made ) ) {
 			add_term_meta( $made['term_id'], '_sl_esf_lh_fixture', '1', true );
@@ -149,6 +149,11 @@ test.describe.serial('Listing page header picture', () => {
     await expect(header(page)).toHaveClass(/sl-esf-page__header--picture/);
     await expect(header(page).locator('> img.sl-esf-page__header-image')).toHaveAttribute('src', /lh-default\.png/);
     expect(await page.content()).not.toMatch(PHP_ERROR);
+  });
+
+  test('an amenity page uses the default picture, not its icon', async ({ page }) => {
+    await page.goto('/?amenities=lh-icon&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
+    await expect(header(page).locator('> img.sl-esf-page__header-image')).toHaveAttribute('src', /lh-default\.png/);
   });
 
   test('the property list and search results use the default picture', async ({ page }) => {

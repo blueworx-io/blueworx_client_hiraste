@@ -85,10 +85,11 @@ final class SL_ESF_Property_Templates {
 
 	/**
 	 * The picture to show behind the heading of the listing or search page being drawn: the term's own featured picture
-	 * on a destination, collection or amenity page, else the default picture from Settings > Property templates, else 0.
+	 * on a destination or collection page (an amenity's picture is its small icon, so amenity pages use the default), else
+	 * the default picture from Settings > Property templates, else 0.
 	 */
 	public static function header_image_id(): int {
-		if ( is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+		if ( is_tax( array( 'collections', 'destinations' ) ) ) {
 			$term = get_queried_object();
 			if ( $term instanceof WP_Term ) {
 				$own = (int) sl_esf_field( 'featured_image', $term->term_id, 'term' );
