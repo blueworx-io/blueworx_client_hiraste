@@ -25,10 +25,10 @@ Undo: upload the previous plugin zip.
 
 ## 3. Design screen
 
-Set BlueWorx > Design as listed in design.md (Merriweather headings, Nunito Sans body and labels).
+Set BlueWorx > Design as listed in design.md (Merriweather headings, Nunito Sans body and labels). The three Hiraste fonts appear in the list only once their files ship in the plugin (assets/fonts/hiraste/). If they are not there yet, pick "Classic serif" for headings and "Device font" for body, and come back to this step when a plugin release adds the files.
 If the Design screen only appears once the Enhance theme is active, do this step straight after step 9 instead.
 Visitors see: no change.
-Check: the fonts list has Merriweather, Nunito Sans and Square Peg, and the reference page shows teal, orange, mint, near-black and cream with square corners.
+Check: the fonts list has Merriweather, Nunito Sans and Square Peg (if the plugin ships them), and the reference page shows teal, orange, mint, near-black and cream with square corners.
 Undo: put back the previous values (note them before changing).
 
 ## 4. Sign-up form and page

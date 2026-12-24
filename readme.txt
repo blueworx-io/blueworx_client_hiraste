@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.19.0
+Stable tag: 0.20.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,13 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.20.0 =
+* Added: Unit and review pages, which had nothing on them, now take visitors to their property.
+* Added: Listing and search pages show a picture behind the heading, as the site does today.
+* Added: The old portal sign-in, sign-up and favourites addresses keep working once the portal is switched off.
+* Added: Hiraste's fonts can be picked in the theme's Design screen once their files are added.
+* Changed: Result cards and "People Also Like" cards show what the site shows today.
 
 = 0.19.0 =
 * Added: New blocks for the search form, amenities, units and reviews, so those sections no longer need Elementor.
