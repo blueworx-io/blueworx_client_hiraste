@@ -280,6 +280,9 @@
 			{ title: __( 'Settings', D ), initialOpen: true, key: 'settings' },
 			fields.map( function ( f ) {
 				var props = { key: f.key, __nextHasNoMarginBottom: true, label: f.label, onChange: function ( v ) { var n = {}; n[ f.key ] = f.number ? Number( v ) : v; set( n ); } };
+				if ( f.toggle ) {
+					return el( c.ToggleControl, { key: f.key, __nextHasNoMarginBottom: true, label: f.label, checked: !! a[ f.key ], onChange: function ( v ) { var n = {}; n[ f.key ] = !! v; set( n ); } } );
+				}
 				if ( f.options ) {
 					return el( c.SelectControl, Object.assign( props, { value: String( a[ f.key ] ), options: f.options } ) );
 				}
@@ -345,5 +348,19 @@
 				] ),
 			];
 		} );
+	} );
+	// The destinations or collections that have properties, as a grid or a carousel.
+	serverBlock( 'hiraste/term-grid', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'taxonomy', label: __( 'Show', D ), options: [ { value: 'destinations', label: __( 'Destinations', D ) }, { value: 'collections', label: __( 'Collections', D ) } ] },
+				{ key: 'layout', label: __( 'Layout', D ), options: [ { value: 'grid', label: __( 'Grid', D ) }, { value: 'carousel', label: __( 'Carousel', D ) } ] },
+				{ key: 'count', label: __( 'How many (a grid shows this many before Load More)', D ), number: true, min: 1, max: 50 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 5 },
+				{ key: 'autoplay', label: __( 'Carousel scrolls by itself every (seconds, 0 for never)', D ), number: true, min: 0, max: 60 },
+				{ key: 'showDescription', label: __( 'Show the short description', D ), toggle: true },
+				{ key: 'buttonLabel', label: __( 'Button words', D ) },
+			] ),
+		];
 	} );
 }() );

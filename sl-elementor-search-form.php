@@ -76,6 +76,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-results-query.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-search-form.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-sections.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-grid.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-dialog.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-templates.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-templates-settings.php';

@@ -355,6 +355,11 @@
 		let maxIndex = 0;
 		let slideStep = 0;
 		let autoplayTimer = null;
+		// Opt-in (data-sl-esf-carousel-autoplay = seconds, 0 = off): also stops while hovered or focused and for
+		// visitors who prefer reduced motion. Carousels without it keep their usual four-second timing.
+		const autoplayAttr = root.getAttribute('data-sl-esf-carousel-autoplay');
+		const optedIn = autoplayAttr !== null;
+		let paused = false;
 		let isMoving = false;
 		let loopDirection = '';
 
@@ -484,8 +489,17 @@
 
 		function startAutoplay(){
 			if (autoplayTimer) window.clearInterval(autoplayTimer);
+			autoplayTimer = null;
 			if (maxIndex < 1) return;
-			autoplayTimer = window.setInterval(goNext, 4000);
+			let delay = 4000;
+			if (optedIn) {
+				delay = Math.round((parseFloat(autoplayAttr) || 0) * 1000);
+				if (delay <= 0) return;
+				if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			}
+			autoplayTimer = window.setInterval(function(){
+				if (!paused) goNext();
+			}, delay);
 		}
 
 		function refresh(){
@@ -533,6 +547,15 @@
 			resetLoopTrack();
 		});
 
+		if (optedIn) {
+			root.addEventListener('mouseenter', function(){ paused = true; });
+			root.addEventListener('mouseleave', function(){ paused = false; });
+			root.addEventListener('focusin', function(){ paused = true; });
+			root.addEventListener('focusout', function(e){
+				if (!root.contains(e.relatedTarget)) paused = false;
+			});
+		}
+
 		window.addEventListener('resize', refresh);
 		refresh();
 	}
@@ -541,9 +564,24 @@
 		(root || document).querySelectorAll('[data-sl-esf-carousel]').forEach(initCarousel);
 	}
 
+	// "Load More" on a category grid: every card is already in the page, the later ones just have the hidden attribute.
+	function initLoadMore(root){
+		(root || document).querySelectorAll('[data-sl-esf-load-more]').forEach(function(button){
+			if (button.getAttribute('data-sl-esf-load-more-ready') === '1') return;
+			button.setAttribute('data-sl-esf-load-more-ready', '1');
+			button.addEventListener('click', function(){
+				const grid = button.closest('.sl-esf-term-grid');
+				if (grid) grid.querySelectorAll('[hidden]').forEach(function(card){ card.hidden = false; });
+				const wrap = button.parentNode;
+				if (wrap && wrap.classList.contains('sl-esf-term-grid__more')) wrap.remove(); else button.remove();
+			});
+		});
+	}
+
 	document.addEventListener('DOMContentLoaded', function(){
 		document.querySelectorAll('.sl-esf').forEach(initOne);
 		initCarousels(document);
+		initLoadMore(document);
 	});
 
 	if (window.elementorFrontend && window.elementorFrontend.hooks) {

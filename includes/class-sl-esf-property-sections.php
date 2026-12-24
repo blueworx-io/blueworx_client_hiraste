@@ -153,6 +153,7 @@ final class SL_ESF_Property_Sections {
 	 *
 	 * @param string[] $slides Each slide's inner HTML (already escaped).
 	 * @param array    $args   columns (desktop, tablet, mobile), loop, arrows, dots, slide_tag, slide_class,
+	 *                         autoplay (seconds, 0 = off; leave out to keep the usual timing),
 	 *                         elementor (adds Elementor's own arrow and dot classes and icons, for the widget only).
 	 * @return string The HTML.
 	 */
@@ -167,6 +168,7 @@ final class SL_ESF_Property_Sections {
 				'slide_tag'   => 'div',
 				'slide_class' => '',
 				'elementor'   => false,
+				'autoplay'    => null,
 			)
 		);
 
@@ -174,8 +176,12 @@ final class SL_ESF_Property_Sections {
 		$tag     = 'article' === $args['slide_tag'] ? 'article' : 'div';
 		$class   = trim( (string) $args['slide_class'] . ' sl-esf-related-carousel__slide' );
 
+		// Opt-in: seconds between slides (0 = off). The carousel then also stops while hovered or focused, and for
+		// visitors who prefer reduced motion. Without it the carousel behaves as it always has.
+		$autoplay = null === $args['autoplay'] ? '' : ' data-sl-esf-carousel-autoplay="' . esc_attr( (string) max( 0, (float) $args['autoplay'] ) ) . '"';
+
 		$html = sprintf(
-			'<div class="sl-esf-related-carousel" data-sl-esf-carousel data-sl-esf-carousel-loop="%d" data-sl-esf-carousel-columns-desktop="%d" data-sl-esf-carousel-columns-tablet="%d" data-sl-esf-carousel-columns-mobile="%d"><div class="sl-esf-related-carousel__viewport"><div class="sl-esf-related-carousel__track" data-sl-esf-carousel-track>',
+			'<div class="sl-esf-related-carousel" data-sl-esf-carousel' . $autoplay . ' data-sl-esf-carousel-loop="%d" data-sl-esf-carousel-columns-desktop="%d" data-sl-esf-carousel-columns-tablet="%d" data-sl-esf-carousel-columns-mobile="%d"><div class="sl-esf-related-carousel__viewport"><div class="sl-esf-related-carousel__track" data-sl-esf-carousel-track>',
 			$args['loop'] ? 1 : 0,
 			absint( $columns[0] ),
 			absint( $columns[1] ),
