@@ -1,10 +1,10 @@
 <?php
 /**
- * The property search results, listing and related-properties templates, built in code.
+ * The property search results, listing, related-properties and property page templates, built in code.
  *
- * These replace three Elementor templates that were slow to build: the search results page, the
- * listing (archive) loop and the related-properties loop item on a property page. Nothing here
- * needs Elementor: the cards, the grid and the page are plain server-rendered HTML, and the
+ * These replace four Elementor templates: the search results page, the listing (archive) loop, the
+ * related-properties loop item on a property page, and the property page itself. Nothing here
+ * needs Elementor: the cards, the grid and the pages are plain server-rendered HTML, and the
  * properties come from the same query the Elementor results widget uses (SL_ESF_Results_Query).
  *
  * Each can be switched on by itself (Settings > Property templates), so the live site moves over one
@@ -19,7 +19,10 @@ final class SL_ESF_Property_Templates {
 
 	const OPTION   = 'sl_esf_builtin_templates';
 	const BLOCKS   = [ 'property-results', 'related-properties', 'search-form', 'property-amenities', 'property-units', 'property-reviews' ];
-	const SWITCHES = [ 'search', 'archive', 'related' ];
+	const SWITCHES = [ 'search', 'archive', 'related', 'single' ];
+
+	/** The size the property page draws its gallery pictures at (the first is preloaded at this size too). */
+	const GALLERY_SIZE = 'large';
 
 	/**
 	 * How many properties the built-in results page shows. WordPress is told the same number for the page's own list, so
@@ -102,6 +105,8 @@ final class SL_ESF_Property_Templates {
 	 */
 	public function register(): void {
 		wp_register_style( 'sl-esf-property-cards', SL_ESF_PLUGIN_URL . 'assets/sl-esf-property-cards.css', [], SL_ESF_VERSION );
+		// The named colours, fonts and measures come from the section blocks' tokens (registered by SL_ESF_Blocks on init).
+		wp_register_style( 'sl-esf-property-page', SL_ESF_PLUGIN_URL . 'assets/sl-esf-property-page.css', [ 'sl-esf-block-tokens', 'sl-esf-property-cards' ], SL_ESF_VERSION );
 
 		foreach ( self::BLOCKS as $name ) {
 			$dir = SL_ESF_PLUGIN_DIR . 'blocks/' . $name;
@@ -114,7 +119,7 @@ final class SL_ESF_Property_Templates {
 	/**
 	 * Whether a switch is on.
 	 *
-	 * @param string $key search, archive or related.
+	 * @param string $key search, archive, related or single.
 	 */
 	public static function is_on( string $key ): bool {
 		$saved = get_option( self::OPTION, [] );
@@ -125,7 +130,7 @@ final class SL_ESF_Property_Templates {
 
 	/**
 	 * What the page being asked for is: 'search' (property search results), 'archive' (the property listing, or a
-	 * destination, collection or amenity), or '' for anything else.
+	 * destination, collection or amenity), 'single' (one property's own page), or '' for anything else.
 	 */
 	public static function request_kind(): string {
 		if ( null !== self::$kind && did_action( 'wp' ) ) {
@@ -139,6 +144,8 @@ final class SL_ESF_Property_Templates {
 				$kind = 'search';
 			} elseif ( is_post_type_archive( 'property' ) || is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
 				$kind = 'archive';
+			} elseif ( is_singular( 'property' ) ) {
+				$kind = 'single';
 			}
 		}
 
@@ -150,8 +157,8 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Whether the built-in page and cards should be used for this request: the page is a search or a listing, its
-	 * switch is on, and nobody is editing it in Elementor.
+	 * Whether the built-in page should be used for this request: the page is a search, a listing or a property page,
+	 * its switch is on, and nobody is editing it in Elementor.
 	 */
 	public static function built_in_page_wanted(): bool {
 		$kind = self::request_kind();
@@ -160,9 +167,9 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Whether a kind of page (search or archive) uses the built-in page: its switch is on and nobody is editing it in Elementor.
+	 * Whether a kind of page (search, archive or single) uses the built-in page: its switch is on and nobody is editing it in Elementor.
 	 *
-	 * @param string $kind search or archive.
+	 * @param string $kind search, archive or single.
 	 */
 	private static function kind_is_built_in( string $kind ): bool {
 		if ( ! self::is_on( $kind ) ) {
@@ -171,6 +178,13 @@ final class SL_ESF_Property_Templates {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only tells an Elementor editor view apart.
 		return ! isset( $_GET['elementor-preview'] );
+	}
+
+	/**
+	 * Whether the built-in results page (a search or a listing, not a property page) is used for this request.
+	 */
+	private static function results_page_wanted(): bool {
+		return in_array( self::request_kind(), [ 'search', 'archive' ], true ) && self::built_in_page_wanted();
 	}
 
 	/**
@@ -217,7 +231,7 @@ final class SL_ESF_Property_Templates {
 	 * past the grid's last page. Ask the grid's question here instead, for those requests only.
 	 */
 	public function answer_head_request(): void {
-		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'HEAD' !== $_SERVER['REQUEST_METHOD'] || ! self::built_in_page_wanted() || SL_ESF_Results_Query::current_page() < 2 ) {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'HEAD' !== $_SERVER['REQUEST_METHOD'] || ! self::results_page_wanted() || SL_ESF_Results_Query::current_page() < 2 ) {
 			return;
 		}
 
@@ -272,11 +286,17 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
-	 * Loads the card styles in the head of the pages that use them.
+	 * Loads the card styles in the head of the pages that use them, and the property page's own styles and script on it.
 	 */
 	public function enqueue_for_page(): void {
 		if ( self::built_in_page_wanted() || ( is_singular( 'property' ) && self::is_on( 'related' ) ) ) {
 			wp_enqueue_style( 'sl-esf-property-cards' );
+		}
+		if ( 'single' === self::request_kind() && self::built_in_page_wanted() ) {
+			// The amenities, unit and review cards and the carousel are styled and driven by the plugin's front-end files.
+			wp_enqueue_style( 'sl-esf-frontend' );
+			wp_enqueue_script( 'sl-esf-frontend' );
+			wp_enqueue_style( 'sl-esf-property-page' );
 		}
 	}
 
@@ -290,7 +310,7 @@ final class SL_ESF_Property_Templates {
 			return $template;
 		}
 
-		$file = SL_ESF_PLUGIN_DIR . 'templates/property-results.php';
+		$file = SL_ESF_PLUGIN_DIR . ( 'single' === self::request_kind() ? 'templates/property-single.php' : 'templates/property-results.php' );
 
 		return is_readable( $file ) ? $file : $template;
 	}
@@ -494,6 +514,9 @@ final class SL_ESF_Property_Templates {
 	public function add_body_class( $classes ) {
 		if ( self::built_in_page_wanted() ) {
 			$classes[] = 'sl-esf-built-in-page';
+			if ( 'single' === self::request_kind() ) {
+				$classes[] = 'sl-esf-built-in-property';
+			}
 		}
 
 		return $classes;
@@ -750,7 +773,7 @@ final class SL_ESF_Property_Templates {
 		$html  = self::open_wrapper( $columns, 'results' );
 
 		if ( ! $query->have_posts() ) {
-			self::$past_last_page = SL_ESF_Results_Query::current_page() > 1 && '' !== self::request_kind();
+			self::$past_last_page = SL_ESF_Results_Query::current_page() > 1 && in_array( self::request_kind(), [ 'search', 'archive' ], true );
 
 			return $html . '<p class="sl-esf-results__notice">' . esc_html( $empty ) . '</p></div>';
 		}
@@ -816,14 +839,14 @@ final class SL_ESF_Property_Templates {
 	 * @return array{orderby?: mixed, order?: mixed}
 	 */
 	private static function requested_sort(): array {
-		return '' === self::request_kind() ? [] : self::$requested_sort;
+		return in_array( self::request_kind(), [ 'search', 'archive' ], true ) ? self::$requested_sort : [];
 	}
 
 	/**
 	 * Properties like the one being looked at: the same destination or collection, never the property itself.
 	 *
 	 * @param int   $property_id The property, or 0 for the page's own.
-	 * @param array $attributes  count (1 to 12), columns (1 to 4) and heading.
+	 * @param array $attributes  count (1 to 12), columns (1 to 4), heading, and id (the list's own id on the page).
 	 */
 	public static function render_related( int $property_id = 0, array $attributes = [] ): string {
 		if ( ! $property_id ) {
@@ -854,7 +877,8 @@ final class SL_ESF_Property_Templates {
 			$heading = __( 'You may also like', 'blueworx-hiraste-enhancements' );
 		}
 
-		$html  = '<section class="sl-esf-related">';
+		$id    = sanitize_html_class( (string) ( $attributes['id'] ?? '' ) );
+		$html  = '<section class="sl-esf-related"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
 		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
 		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3 ), 'related' );
 		$html .= '<div class="sl-esf-results__grid">';
@@ -871,6 +895,23 @@ final class SL_ESF_Property_Templates {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * The pictures a property page's gallery shows, in the order they were saved: the gallery's own, or the featured image
+	 * alone when the gallery has none (or none that is a picture). Empty when there is neither.
+	 *
+	 * @param int $property_id The property.
+	 * @return int[] Attachment ids.
+	 */
+	public static function gallery_ids( int $property_id ): array {
+		$ids = array_values( array_filter( (array) sl_esf_field( 'image_gallery', $property_id ), 'wp_attachment_is_image' ) );
+		if ( ! $ids ) {
+			$featured = (int) get_post_thumbnail_id( $property_id );
+			$ids      = $featured && wp_attachment_is_image( $featured ) ? [ $featured ] : [];
+		}
+
+		return array_values( array_unique( array_map( 'absint', $ids ) ) );
 	}
 
 	/**

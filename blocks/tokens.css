@@ -1,9 +1,9 @@
 /*
- * Spacing, widths and other measures for the section blocks. Scoped to the blocks themselves (and
- * :where keeps specificity at zero) so nothing reaches the rest of the site. The named colours,
+ * Spacing, widths and other measures for the section blocks. Scoped to the blocks themselves and the
+ * built-in property page (and :where keeps specificity at zero) so nothing reaches the rest of the site. The named colours,
  * fonts and text sizes are in assets/sl-esf-theme-names.css, not here.
  */
-:where([class*="wp-block-hiraste-section-"]) {
+:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 	--space-1: 8px;
 	--space-2: 16px;
 	--space-3: 24px;
@@ -75,7 +75,7 @@
 }
 
 @media (width <= 899px) {
-	:where([class*="wp-block-hiraste-section-"]) {
+	:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 		--gutter: 40px;
 		--hero-height: 360px;
 		--hero-title-top: 217px;
@@ -111,7 +111,7 @@
 }
 
 @media (width <= 599px) {
-	:where([class*="wp-block-hiraste-section-"]) {
+	:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 		--gutter: 20px;
 		--hero-height: 280px;
 		--hero-title-top: 169px;

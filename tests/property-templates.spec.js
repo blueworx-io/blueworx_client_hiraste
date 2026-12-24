@@ -336,13 +336,13 @@ test.describe.serial('Built-in property templates', () => {
     }
   });
 
-  test('the settings page holds the three switches in the admin design, all off to begin with', async () => {
+  test('the settings page holds the four switches in the admin design, all off to begin with', async () => {
     await admin.page.goto(SETTINGS);
     await expect(admin.page.locator('h1.bw-pagehead__h1')).toHaveText('Property templates');
     for (const key of ['search', 'archive', 'related']) {
       await expect(admin.page.locator(`input[name="templates[${key}]"]`)).not.toBeChecked();
     }
-    await expect(admin.page.locator('.bw-switch')).toHaveCount(3);
+    await expect(admin.page.locator('.bw-switch')).toHaveCount(4);
   });
 
   test('saving needs the page\'s own form: a post with no nonce changes nothing', async () => {

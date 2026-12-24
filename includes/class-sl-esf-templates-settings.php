@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Property templates: three switches, one for each template that is now built in code.
+ * Settings > Property templates: four switches, one for each template that is now built in code.
  *
  * @package BlueWorx_Hiraste
  */
@@ -42,7 +42,7 @@ final class SL_ESF_Templates_Settings {
 	}
 
 	/**
-	 * The three templates: the switch's key, its name and what it does.
+	 * The four templates: the switch's key, its name and what it does.
 	 *
 	 * @return array<string, array{title: string, body: string}>
 	 */
@@ -59,6 +59,10 @@ final class SL_ESF_Templates_Settings {
 			'related' => [
 				'title' => __( 'Related properties', 'blueworx-hiraste-enhancements' ),
 				'body'  => __( 'Replaces the Elementor template single-property-related-loop-item. Each property page ends with other properties from the same destination or collection. The Elementor related list on the property page is replaced by this one, in the same place, while this is on.', 'blueworx-hiraste-enhancements' ),
+			],
+			'single'  => [
+				'title' => __( 'Property pages', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Replaces the Elementor single-property template. Each property page is drawn by the plugin: its overview, photos, rooms, amenities, units, team, reviews, how to get there and properties like it. Its addresses stay the same.', 'blueworx-hiraste-enhancements' ),
 			],
 		];
 	}

@@ -1,14 +1,15 @@
 <?php
 /**
  * Front-end speed: block styles only where blocks are used, trimmed Google Fonts, the icon font
- * shown with a fallback while it loads, and the homepage hero image fetched first.
+ * shown with a fallback while it loads, and the homepage hero image (or, on a built-in property page, the first
+ * gallery picture) fetched first.
  *
  * Each part can be switched off with its own filter (return false):
  *
  *   sl_esf_load_block_styles_on_demand  block styles only for blocks on the page
  *   sl_esf_trim_google_fonts            one Google Fonts request, only the weights used, display=swap
  *   sl_esf_icon_font_display_swap       font-display: swap on the Themify icon font
- *   sl_esf_preload_hero_image           the homepage hero image preloaded and never lazy-loaded
+ *   sl_esf_preload_hero_image           the hero image preloaded and never lazy-loaded
  *
  * All of it is front end only: nothing here runs in the admin, the editors or their previews.
  *
@@ -39,6 +40,12 @@ final class SL_ESF_Performance {
 
 	/** The hero image addresses for this request, or null before they are looked up. */
 	private $hero = null;
+
+	/** The hero picture's other sizes (srcset and sizes), when it is a picture from the media library. */
+	private $hero_srcset = array(
+		'srcset' => '',
+		'sizes'  => '',
+	);
 
 	public function __construct() {
 		// Late, so they have the last word over a theme or plugin that sets them too.
@@ -547,7 +554,8 @@ final class SL_ESF_Performance {
 	 * ------------------------------------------------------------------------------------------ */
 
 	/**
-	 * The hero image addresses on the front page: array( 'desktop' => url, 'mobile' => url ), either may be "".
+	 * The hero image addresses on the front page, or on a property page the plugin draws: array( 'desktop' => url,
+	 * 'mobile' => url ), either may be "".
 	 */
 	private function get_hero_images() {
 		$none = array(
@@ -563,11 +571,16 @@ final class SL_ESF_Performance {
 		}
 		$this->hero = $none;
 
-		if ( ! $this->is_front_view() || ! is_front_page() ) {
+		if ( ! $this->is_front_view() ) {
+			return $this->hero;
+		}
+		$property = $this->built_in_property_page();
+		if ( ! $property && ! is_front_page() ) {
 			return $this->hero;
 		}
 		/**
-		 * Whether the front page's hero image is preloaded with high priority and kept out of lazy loading.
+		 * Whether the hero image (the front page's, or a built-in property page's first gallery picture) is preloaded with
+		 * high priority and kept out of lazy loading.
 		 *
 		 * @param bool $preload True by default.
 		 */
@@ -575,14 +588,20 @@ final class SL_ESF_Performance {
 			return $this->hero;
 		}
 
-		$post_id = is_singular() ? (int) get_queried_object_id() : (int) get_option( 'page_on_front' );
-		$images  = $post_id ? $this->find_hero_images( $post_id ) : $this->hero;
+		if ( $property ) {
+			$post_id = $property;
+			$images  = $this->find_property_hero( $property );
+		} else {
+			$post_id = is_singular() ? (int) get_queried_object_id() : (int) get_option( 'page_on_front' );
+			$images  = $post_id ? $this->find_hero_images( $post_id ) : $this->hero;
+		}
+		$found = $images;
 
 		/**
-		 * The hero image addresses of the front page, to set or correct by hand.
+		 * The hero image addresses of the front page or property page, to set or correct by hand.
 		 *
 		 * @param array $images  array( 'desktop' => url, 'mobile' => url ), as found.
-		 * @param int   $post_id The front page's ID, or 0.
+		 * @param int   $post_id The front page's or property's ID, or 0.
 		 */
 		$images = apply_filters( 'sl_esf_hero_images', $images, $post_id );
 		if ( is_array( $images ) ) {
@@ -590,7 +609,48 @@ final class SL_ESF_Performance {
 				$this->hero[ $key ] = isset( $images[ $key ] ) && is_string( $images[ $key ] ) ? esc_url_raw( $images[ $key ] ) : '';
 			}
 		}
+		// Other sizes of a picture the filter replaced are not that picture's.
+		if ( $images !== $found ) {
+			$this->hero_srcset = array(
+				'srcset' => '',
+				'sizes'  => '',
+			);
+		}
 		return $this->hero;
+	}
+
+	/**
+	 * The property whose page the plugin draws for this request (its "Property pages" switch is on), or 0.
+	 */
+	private function built_in_property_page() {
+		if ( ! class_exists( 'SL_ESF_Property_Templates' ) || 'single' !== SL_ESF_Property_Templates::request_kind() || ! SL_ESF_Property_Templates::built_in_page_wanted() ) {
+			return 0;
+		}
+		return (int) get_queried_object_id();
+	}
+
+	/** The hero of a built-in property page: the first picture its gallery shows, at the size the page draws it. */
+	private function find_property_hero( $property_id ) {
+		$found = array(
+			'desktop' => '',
+			'mobile'  => '',
+		);
+		$ids   = SL_ESF_Property_Templates::gallery_ids( $property_id );
+		$size  = SL_ESF_Property_Templates::GALLERY_SIZE;
+		$image = $ids ? wp_get_attachment_image_src( $ids[0], $size ) : false;
+		if ( ! $image ) {
+			return $found;
+		}
+
+		$found['desktop'] = esc_url_raw( $image[0] );
+		$srcset           = (string) wp_get_attachment_image_srcset( $ids[0], $size );
+		if ( '' !== $srcset ) {
+			$this->hero_srcset = array(
+				'srcset' => $srcset,
+				'sizes'  => (string) wp_get_attachment_image_sizes( $ids[0], $size ),
+			);
+		}
+		return $found;
 	}
 
 	/** Find the hero image of a page: the first photo of its first block (our hero) or first Elementor section. */
@@ -692,10 +752,20 @@ final class SL_ESF_Performance {
 			);
 		}
 
+		// A picture with other sizes: the browser picks the same one for the preload as for the picture itself.
+		$srcset = '';
+		if ( ! $has_mobile && '' !== $this->hero_srcset['srcset'] ) {
+			$srcset = ' imagesrcset="' . esc_attr( $this->hero_srcset['srcset'] ) . '"';
+			if ( '' !== $this->hero_srcset['sizes'] ) {
+				$srcset .= ' imagesizes="' . esc_attr( $this->hero_srcset['sizes'] ) . '"';
+			}
+		}
+
 		foreach ( $links as $link ) {
 			printf(
-				"<link rel=\"preload\" as=\"image\" href=\"%s\" fetchpriority=\"high\"%s>\n",
+				"<link rel=\"preload\" as=\"image\" href=\"%s\" fetchpriority=\"high\"%s%s>\n",
 				esc_url( $link['href'] ),
+				$srcset, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 				'' === $link['media'] ? '' : ' media="' . esc_attr( $link['media'] ) . '"'
 			);
 		}

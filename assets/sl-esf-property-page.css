@@ -1,0 +1,222 @@
+/*
+ * The built-in property page (templates/property-single.php). Loaded on that page only.
+ * Colours, fonts, sizes and spacing are the named ones in blocks/tokens.css and assets/sl-esf-theme-names.css,
+ * which are scoped to .sl-esf-property-page as well as to the section blocks. No typed-in colours here.
+ * Kept plain and readable: the design pass happens on staging.
+ */
+.sl-esf-property-page {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	max-width: var(--shell);
+	margin: 0 auto;
+	padding: var(--space-5) var(--gutter) var(--space-6);
+	background: var(--color-background);
+	color: var(--color-text);
+	font-family: var(--font-body);
+	font-size: var(--text-body);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.sl-esf-property-page *,
+.sl-esf-property-page *::before,
+.sl-esf-property-page *::after {
+	box-sizing: border-box;
+}
+
+.sl-esf-property-page img {
+	max-width: 100%;
+	height: auto;
+}
+
+.sl-esf-property-page__section,
+.sl-esf-property-page .sl-esf-related {
+	margin: 0 0 var(--space-6);
+	scroll-margin-top: var(--space-4);
+}
+
+.sl-esf-property-page__title,
+.sl-esf-property-page__heading,
+.sl-esf-property-page .sl-esf-related__heading {
+	margin: 0 0 var(--space-3);
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: var(--letter-spacing-point);
+}
+
+.sl-esf-property-page__title {
+	font-size: var(--text-eyebrow);
+	letter-spacing: var(--letter-spacing-title);
+}
+
+.sl-esf-property-page__heading,
+.sl-esf-property-page .sl-esf-related__heading {
+	font-size: var(--text-subheading);
+}
+
+.sl-esf-property-page__subheading {
+	margin: 0 0 var(--space-2);
+	color: var(--color-text);
+	font-family: var(--font-heading);
+	font-size: var(--text-point-title);
+	font-weight: 400;
+	line-height: 1.25;
+}
+
+.sl-esf-property-page__subtitle {
+	margin: calc(var(--space-2) * -1) 0 var(--space-4);
+	color: var(--color-heading);
+	font-family: var(--font-script);
+	font-size: var(--text-point-title);
+	line-height: 1.2;
+}
+
+.sl-esf-property-page p {
+	margin: 0 0 var(--space-2);
+}
+
+.sl-esf-property-page__text > :last-child,
+.sl-esf-property-page__part > :last-child {
+	margin-bottom: 0;
+}
+
+/* Overview */
+.sl-esf-property-page__price {
+	font-size: var(--text-lead);
+	font-weight: 700;
+}
+
+.sl-esf-property-page__facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	margin: 0 0 var(--space-3);
+	padding: 0;
+	list-style: none;
+}
+
+.sl-esf-property-page__fact-label {
+	font-weight: 700;
+}
+
+.sl-esf-property-page__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin: 0 0 var(--space-4);
+}
+
+.sl-esf-property-page__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--button-height);
+	padding: 0 var(--space-3);
+	border: var(--line-width) solid var(--color-text);
+	background: var(--color-text);
+	color: var(--color-on-image);
+	font-size: var(--text-button);
+	font-weight: 700;
+	letter-spacing: var(--letter-spacing-button);
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.sl-esf-property-page__button:hover,
+.sl-esf-property-page__button:focus-visible {
+	background: var(--color-background);
+	color: var(--color-text);
+}
+
+.sl-esf-property-page__link {
+	color: var(--color-text);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.sl-esf-property-page a:focus-visible,
+.sl-esf-property-page button:focus-visible {
+	outline: var(--line-width) solid var(--color-text);
+	outline-offset: 3px;
+}
+
+/* Gallery */
+.sl-esf-property-page__gallery-slide {
+	padding: 0 var(--space-1);
+}
+
+.sl-esf-property-page__gallery-image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 3 / 2;
+	object-fit: cover;
+}
+
+/* About, Plan Your Stay, Team, Getting here */
+.sl-esf-property-page__lead {
+	font-size: var(--text-lead);
+}
+
+.sl-esf-property-page__text {
+	max-width: var(--measure);
+}
+
+.sl-esf-property-page__parts {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--column-gap);
+	margin-top: var(--space-4);
+}
+
+.sl-esf-property-page__picture {
+	margin: 0 0 var(--space-2);
+}
+
+.sl-esf-property-page__image {
+	display: block;
+	width: 100%;
+	object-fit: cover;
+}
+
+.sl-esf-property-page__team {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--column-gap);
+	align-items: start;
+}
+
+.sl-esf-property-page__section--getting-here .sl-esf-map {
+	margin-bottom: var(--space-4);
+}
+
+/* Lists of cards drawn by the shared sections */
+.sl-esf-property-page .sl-esf-amenities {
+	margin: 0 0 var(--space-3);
+}
+
+.sl-esf-property-page .sl-esf-review-card {
+	padding: var(--space-3);
+	background: var(--color-surface);
+}
+
+@media (width <= 899px) {
+	.sl-esf-property-page__parts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (width <= 599px) {
+	.sl-esf-property-page__parts,
+	.sl-esf-property-page__team {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sl-esf-property-page__gallery-slide {
+		padding: 0;
+	}
+}
