@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.18.0
+Stable tag: 0.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,14 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.19.0 =
+* Added: New blocks for the search form, amenities, units and reviews, so those sections no longer need Elementor.
+* Added: New blocks for collections and destinations, and for favourites.
+* Added: Property pages can now be drawn by the plugin. Switch this on in Settings > Property templates.
+* Added: Unit details open in a pop-up on the property page.
+* Added: Visitors who are signed out and press the heart are sent to sign in.
+* Added: Saved properties now show in a Favourites tab in the account dashboard.
 
 = 0.18.0 =
 * Changed: Properties, units, reviews and their details now come from the Hiraste plugin, so ACF PRO can be removed.
