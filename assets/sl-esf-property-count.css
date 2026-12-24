@@ -3,7 +3,7 @@
 }
 
 .archive_count_h3 {
-	color: var(--e-global-color-uicore_primary) !important;
+	color: var(--sl-esf-count-color, var(--e-global-color-uicore_primary)) !important;
 	font-family: var(--uicore-typography--h3-f, "Inter");
 	font-weight: var(--uicore-typography--h3-w, "600");
 	line-height: var(--uicore-typography--h3-h, "1.2");

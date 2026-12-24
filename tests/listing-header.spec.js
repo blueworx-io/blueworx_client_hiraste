@@ -158,6 +158,38 @@ test.describe.serial('Listing page header picture', () => {
     await expect(header(page).locator('img')).toHaveCount(0);
   });
 
+  test('the count heading is white over the picture and keeps its colour without it', async ({ page }) => {
+    const colour = () => page.locator('.archive_count_h3').first().evaluate((el) => getComputedStyle(el).color);
+    await page.goto('/?destinations=lh-with&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
+    expect(await colour()).toBe('rgb(255, 255, 255)');
+    await page.goto('/?collections=lh-without&sl_esf_lh_on=1');
+    await expect(header(page)).not.toHaveClass(/sl-esf-page__header--picture/);
+    expect(await colour()).not.toBe('rgb(255, 255, 255)');
+  });
+
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
+    test(`the search form keeps its full width and own colours over the picture at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const url = '/?s=Lhvilla&post_type=property&sl_esf_lh_on=1';
+      const widths = async () => ({
+        form: (await page.locator('.sl-esf-page__search').boundingBox()).width,
+        header: (await header(page).boundingBox()).width,
+      });
+      await page.goto(url);
+      const plain = await widths();
+      await page.goto(url + '&sl_esf_lh_default=' + ids['lh-default-pic']);
+      await expect(header(page)).toHaveClass(/sl-esf-page__header--picture/);
+      const withPicture = await widths();
+      // Same width as without the picture, less the picture header's own side padding.
+      expect(withPicture.form).toBeGreaterThanOrEqual(withPicture.header - 2 * 24 - 1);
+      expect(withPicture.form).toBeGreaterThanOrEqual(plain.form - 2 * 24 - 1);
+      const field = page.locator('.sl-esf-page__search .sl-esf__input, .sl-esf-page__search .sl-esf__select').first();
+      if (await field.count()) {
+        expect(await field.evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(255, 255, 255)');
+      }
+    });
+  }
+
   test('the settings screen saves the default picture and shows a preview', async () => {
     const page = admin.page;
     await page.goto(SETTINGS);

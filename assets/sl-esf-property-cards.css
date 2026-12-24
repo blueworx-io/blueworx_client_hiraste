@@ -69,6 +69,34 @@
 	color: #fff;
 }
 
+/* The count heading's colour is set by a variable, so it can be white over the picture. */
+.sl-esf-page__header--picture {
+	--sl-esf-count-color: #fff;
+}
+
+/* The header is a centred column: the search form still takes the full width, and keeps its own colours. */
+.sl-esf-page__header--picture > .sl-esf-page__search {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+}
+
+.sl-esf-page__header--picture .sl-esf__label {
+	color: #fff;
+	opacity: 1;
+}
+
+.sl-esf-page__header--picture .sl-esf__input,
+.sl-esf-page__header--picture .sl-esf__select {
+	background: #fff;
+	color: var(--sl-card-text);
+}
+
+.sl-esf-page__header--picture .sl-esf__suggest {
+	background: #f7f2ec;
+	color: var(--sl-card-text);
+}
+
 .sl-esf-page__title {
 	margin: 0;
 	color: var(--sl-card-text);
