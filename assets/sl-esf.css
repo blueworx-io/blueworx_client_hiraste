@@ -319,3 +319,36 @@
 		align-items: center !important;
 	}
 }
+
+/* Amenities block: a picture and a name in each cell. */
+.sl-esf-amenities__list {
+	display: grid;
+	grid-template-columns: repeat(var(--sl-esf-amenities-columns, 3), minmax(0, 1fr));
+	gap: 20px 40px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.sl-esf-amenities__item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.sl-esf-amenities__image {
+	width: 50px;
+	height: 50px;
+	flex: 0 0 auto;
+	object-fit: contain;
+}
+
+.sl-esf-amenities__more {
+	margin: 16px 0 0;
+}
+
+@media (max-width: 767px) {
+	.sl-esf-amenities__list {
+		grid-template-columns: 1fr;
+	}
+}

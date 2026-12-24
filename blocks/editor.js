@@ -324,4 +324,15 @@
 			] ),
 		];
 	} );
+	// The amenities of the property being shown, with their pictures.
+	serverBlock( 'hiraste/property-amenities', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'limit', label: __( 'Most to show (0 shows all)', D ), number: true, min: 0, max: 100 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 6 },
+				{ key: 'moreLink', label: __( 'Link for the rest (an anchor such as #amenities)', D ) },
+				{ key: 'moreLabel', label: __( 'Words for that link', D ) },
+			] ),
+		];
+	} );
 }() );
