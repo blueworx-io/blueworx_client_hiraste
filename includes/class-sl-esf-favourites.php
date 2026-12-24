@@ -148,9 +148,16 @@ final class SL_ESF_Favourites {
 	}
 
 	/**
-	 * Whether SureDash is running. The names are a best guess, so the filter above has the last word.
+	 * Whether SureDash is running. The plugin file is read from the active plugins list; the constants and classes are extra signals. The filter above has the last word.
 	 */
 	private static function suredash_active(): bool {
+		$file = 'suredash/suredash.php';
+		if ( in_array( $file, (array) get_option( 'active_plugins', array() ), true ) ) {
+			return true;
+		}
+		if ( is_multisite() && isset( ( (array) get_site_option( 'active_sitewide_plugins', array() ) )[ $file ] ) ) {
+			return true;
+		}
 		return defined( 'SUREDASHBOARD_VER' ) || defined( 'SUREDASHBOARD_FILE' ) || defined( 'SUREDASH_VER' )
 			|| class_exists( 'SureDashboard\Loader' ) || class_exists( 'SureDashboard\Core\Loader' );
 	}

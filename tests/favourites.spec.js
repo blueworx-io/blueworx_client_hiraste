@@ -23,6 +23,11 @@ if ( ! function_exists( 'blueworx_store_views' ) ) {
 		] );
 	}
 }
+if ( isset( $_GET['sl_esf_fav_suredash'] ) ) {
+	add_filter( 'option_active_plugins', function ( $plugins ) {
+		return array_merge( (array) $plugins, [ 'suredash/suredash.php' ] );
+	} );
+}
 if ( isset( $_GET['sl_esf_fav_alert'] ) ) {
 	add_filter( 'sl_esf_favourites_send_to_sign_in', '__return_false' );
 }
@@ -157,6 +162,16 @@ test.describe.serial('Favourites', () => {
     await page.locator('.sl-favourite-btn').click();
     await expect.poll(() => dialogs.length).toBe(1);
     expect(dialogs[0]).toBe('Please log in to save favourites.');
+    expect(page.url()).toBe(here);
+  });
+
+  test('signed out, with SureDash in the active plugins: the old notice shows', async ({ page }) => {
+    const dialogs = [];
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    await page.goto('/?pagename=sl-fav-heart&sl_esf_fav_suredash=1');
+    const here = page.url();
+    await page.locator('.sl-favourite-btn').click();
+    await expect.poll(() => dialogs.length).toBe(1);
     expect(page.url()).toBe(here);
   });
 
