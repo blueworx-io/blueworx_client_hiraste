@@ -757,7 +757,7 @@ final class SL_ESF_Property_Templates {
 		$atts = shortcode_atts(
 			[
 				'per_page' => 12,
-				'columns'  => 3,
+				'columns'  => 1,
 				'order'    => 'shuffle',
 				'empty'    => '',
 			],
@@ -784,7 +784,7 @@ final class SL_ESF_Property_Templates {
 		wp_enqueue_style( 'sl-esf-property-cards' );
 
 		$per_page = max( 1, min( absint( $attributes['perPage'] ?? self::per_page() ), 48 ) );
-		$columns  = self::columns( $attributes['columns'] ?? 3 );
+		$columns  = self::columns( $attributes['columns'] ?? 1, 1 );
 		$empty    = trim( (string) ( $attributes['emptyMessage'] ?? '' ) );
 		if ( '' === $empty ) {
 			$empty = __( 'No properties found.', 'blueworx-hiraste-enhancements' );
@@ -918,7 +918,7 @@ final class SL_ESF_Property_Templates {
 		$id    = sanitize_html_class( (string) ( $attributes['id'] ?? '' ) );
 		$html  = '<section class="sl-esf-related"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
 		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
-		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3 ), 'related' );
+		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3, 3 ), 'related' );
 		$html .= '<div class="sl-esf-results__grid">';
 		foreach ( $ids as $id ) {
 			$html .= '<div class="sl-esf-results__item">' . self::render_card( $id ) . '</div>';
@@ -1015,6 +1015,43 @@ final class SL_ESF_Property_Templates {
 		if ( $unit_ids ) {
 			update_meta_cache( 'post', array_values( array_unique( $unit_ids ) ) );
 		}
+
+		self::prime_amenity_icons( $property_ids );
+	}
+
+	/**
+	 * Loads the amenity terms' picture settings and the pictures themselves for all the cards at once, so each card does not ask for its own.
+	 *
+	 * @param int[] $property_ids The properties on show.
+	 */
+	public static function prime_amenity_icons( array $property_ids ): void {
+		$property_ids = array_values( array_filter( array_map( 'absint', $property_ids ) ) );
+		if ( ! $property_ids ) {
+			return;
+		}
+
+		update_object_term_cache( $property_ids, 'property' );
+		$term_ids = [];
+		foreach ( $property_ids as $property_id ) {
+			$terms = get_the_terms( $property_id, 'amenities' );
+			if ( is_array( $terms ) ) {
+				$term_ids = array_merge( $term_ids, wp_list_pluck( $terms, 'term_id' ) );
+			}
+		}
+		$term_ids = array_values( array_unique( array_map( 'absint', $term_ids ) ) );
+		if ( ! $term_ids ) {
+			return;
+		}
+
+		update_termmeta_cache( $term_ids );
+		$icon_ids = [];
+		foreach ( $term_ids as $term_id ) {
+			$icon_ids[] = absint( get_term_meta( $term_id, 'featured_image', true ) );
+		}
+		$icon_ids = array_values( array_filter( array_unique( $icon_ids ) ) );
+		if ( $icon_ids ) {
+			_prime_post_caches( $icon_ids, false, true );
+		}
 	}
 
 	/**
@@ -1061,7 +1098,7 @@ final class SL_ESF_Property_Templates {
 			}
 		}
 
-		$favourite = shortcode_exists( 'favourite_button' ) ? do_shortcode( '[favourite_button post_id="' . absint( $property_id ) . '"]' ) : '';
+		$favourite = shortcode_exists( 'favourite_button' ) ? do_shortcode( '[favourite_button post_id="' . absint( $property_id ) . '" label="' . str_replace( [ '"', '[', ']' ], '', wp_strip_all_tags( $title ) ) . '"]' ) : '';
 
 		ob_start();
 		?>
@@ -1069,7 +1106,10 @@ final class SL_ESF_Property_Templates {
 			<div class="sl-esf-card__media">
 				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
 					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
-				</a>
+					</a>
+				<?php if ( '' !== $favourite ) : ?>
+					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
+				<?php endif; ?>
 			</div>
 			<div class="sl-esf-card__body">
 				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
@@ -1091,9 +1131,6 @@ final class SL_ESF_Property_Templates {
 				<?php endif; ?>
 				<div class="sl-esf-card__actions">
 					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
-					<?php if ( '' !== $favourite ) : ?>
-						<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
-					<?php endif; ?>
 				</div>
 			</div>
 		</article>
@@ -1151,9 +1188,9 @@ final class SL_ESF_Property_Templates {
 		);
 	}
 
-	private static function columns( $value ): int {
+	private static function columns( $value, int $fallback = 1 ): int {
 		$value = absint( $value );
 
-		return $value >= 1 && $value <= 4 ? $value : 3;
+		return $value >= 1 && $value <= 4 ? $value : $fallback;
 	}
 }

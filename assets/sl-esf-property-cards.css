@@ -16,18 +16,29 @@
 	--sl-card-font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
+/* The page runs edge to edge so the header picture can; the header text and the results sit in the 1440px content width. */
 .sl-esf-page {
 	box-sizing: border-box;
-	max-width: 1440px;
-	margin: 0 auto;
-	padding: 48px 24px 80px;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
 	color: var(--sl-card-text);
 	font-family: var(--sl-card-font-body);
 }
 
 .sl-esf-page__header {
+	box-sizing: border-box;
 	margin-bottom: 40px;
+	padding: 48px max(24px, calc((100% - 1392px) / 2)) 0;
 	text-align: center;
+}
+
+.sl-esf-page__results {
+	box-sizing: border-box;
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0 24px 80px;
 }
 
 /* With a picture: it fills the header behind the white heading, under a 30% black overlay. */
@@ -38,7 +49,8 @@
 	align-items: center;
 	justify-content: center;
 	min-height: 500px;
-	padding: 48px 24px;
+	padding-top: 48px;
+	padding-bottom: 48px;
 	overflow: hidden;
 	color: #fff;
 }
@@ -129,11 +141,11 @@
 }
 
 @media (min-width: 700px) {
-	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-tablet, 2), minmax(0, 1fr)); }
+	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-tablet, 1), minmax(0, 1fr)); }
 }
 
 @media (min-width: 1025px) {
-	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 3), minmax(0, 1fr)); }
+	.sl-esf-results--built-in .sl-esf-results__grid { grid-template-columns: repeat(var(--sl-esf-results-columns-desktop, 1), minmax(0, 1fr)); }
 }
 
 .sl-esf-results--built-in .sl-esf-results__item {
@@ -323,7 +335,14 @@
 .sl-esf-card__map:hover,
 .sl-esf-card__map:focus-visible { color: var(--sl-card-accent-text); }
 
-.sl-esf-card__favourite { display: inline-flex; }
+/* The heart is drawn once, inside the photo box. On phones it sits on the photo; wider, it sits at the end of the actions row. */
+.sl-esf-card__favourite {
+	position: absolute;
+	right: 20px;
+	bottom: 24px;
+	z-index: 2;
+	display: inline-flex;
+}
 
 @media (min-width: 1025px) {
 	.sl-esf-card { flex-direction: row; }
@@ -334,18 +353,26 @@
 		min-height: 260px;
 	}
 
-	.sl-esf-card__media-link,
-	.sl-esf-card__image { position: absolute; inset: 0; }
+	.sl-esf-card__media-link {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		width: 45%;
+	}
 }
 
-/* On a phone the heart sits on the photo, top right. */
-@media (max-width: 767px) {
-	.sl-esf-card__title { font-family: var(--sl-card-font-heading); font-size: 22px; }
+/* From 768px the photo box is not the heart's containing block: the heart sits in the card's actions row. */
+@media (min-width: 768px) {
+	.sl-esf-card__media { position: static; }
+}
 
+/* On a phone the photo box is the containing block and the heart sits on the photo, top right. */
+@media (max-width: 767px) {
 	.sl-esf-card__favourite {
-		position: absolute;
 		top: 12px;
 		right: 12px;
+		bottom: auto;
 		z-index: 2;
 		align-items: center;
 		justify-content: center;

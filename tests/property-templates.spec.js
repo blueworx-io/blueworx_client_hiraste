@@ -728,15 +728,15 @@ test.describe.serial('Built-in property templates', () => {
     expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('queries:1,1,1#untouched,untouched#nothing|kept|kept|kept');
   });
 
-  test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
+  test('results are one card per row by default, at any width, with no sideways scroll', async ({ browser }) => {
     await setSwitches(['search', 'archive', 'related']);
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     const page = await context.newPage();
     await page.goto('/?s=Villa&post_type=property&shuffle=5');
     const columns = async () => page.locator('.sl-esf-results__grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(await columns()).toBe(3);
+    expect(await columns()).toBe(1);
     await page.setViewportSize({ width: 800, height: 900 });
-    expect(await columns()).toBe(2);
+    expect(await columns()).toBe(1);
     await page.setViewportSize({ width: 390, height: 800 });
     expect(await columns()).toBe(1);
     // No sideways scroll on a phone.

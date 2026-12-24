@@ -94,7 +94,9 @@ final class SL_ESF_Favourites {
 		}
 
 		$cards = '';
-		foreach ( array_reverse( self::get_user_favourites( get_current_user_id() ) ) as $post_id ) {
+		$saved = array_reverse( self::get_user_favourites( get_current_user_id() ) );
+		SL_ESF_Property_Templates::prime_amenity_icons( array_map( 'absint', $saved ) );
+		foreach ( $saved as $post_id ) {
 			if ( 'property' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
 				continue;
 			}
@@ -208,6 +210,7 @@ final class SL_ESF_Favourites {
 		$atts = shortcode_atts( [
 			'post_id' => get_the_ID(),
 			'icon'    => self::DEFAULT_ICON,
+			'label'   => '',
 		], $atts, 'favourite_button' );
 
 		$post_id = absint( $atts['post_id'] );
@@ -226,7 +229,10 @@ final class SL_ESF_Favourites {
 			esc_attr( $post_id ),
 			esc_attr( wp_create_nonce( self::NONCE_ACTION ) ),
 			$is_favourited ? 'true' : 'false',
-			esc_attr__( 'Toggle favourite', 'blueworx-hiraste-enhancements' ),
+			'' === trim( (string) $atts['label'] )
+				? esc_attr__( 'Toggle favourite', 'blueworx-hiraste-enhancements' )
+				/* translators: %s is a property name. */
+				: esc_attr( sprintf( __( 'Toggle favourite: %s', 'blueworx-hiraste-enhancements' ), $atts['label'] ) ),
 			esc_url( $atts['icon'] )
 		);
 	}

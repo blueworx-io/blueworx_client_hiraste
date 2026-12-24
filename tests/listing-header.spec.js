@@ -128,6 +128,22 @@ test.describe.serial('Listing page header picture', () => {
     expect(await page.content()).not.toMatch(PHP_ERROR);
   });
 
+  for (const width of [1920, 1280, 390]) {
+    test(`the picture runs edge to edge at ${width}px with no sideways scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/?s=Lhvilla&post_type=property&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
+      await expect(header(page)).toHaveClass(/sl-esf-page__header--picture/);
+      const box = await header(page).boundingBox();
+      const view = await page.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
+      expect(box.x).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(box.width - view.client)).toBeLessThan(1);
+      expect(view.scroll).toBeLessThanOrEqual(view.client);
+      // The heading stays in the content width.
+      const title = await header(page).locator('h1').boundingBox();
+      expect(title.width).toBeLessThanOrEqual(1392);
+    });
+  }
+
   test('a term with no picture shows the default picture', async ({ page }) => {
     await page.goto('/?collections=lh-without&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
     await expect(header(page)).toHaveClass(/sl-esf-page__header--picture/);

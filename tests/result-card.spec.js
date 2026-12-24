@@ -107,7 +107,6 @@ test.describe.serial('Result card', () => {
       at('sl-esf-card__rule'),
       at('sl-esf-card__map'),
       at('sl-esf-card__view'),
-      at('sl-esf-card__favourite'),
     ];
     expect(order.every((n) => n > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -151,6 +150,11 @@ test.describe.serial('Result card', () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(SEARCH, { timeout: 90_000 });
     const full = card(page, 'Rcx Full');
+    // Drawn once, inside the photo box, and that box is what it is placed against.
+    await expect(full.locator('.sl-esf-card__media .sl-esf-card__favourite')).toHaveCount(1);
+    await expect(full.locator('.sl-esf-card__favourite')).toHaveCount(1);
+    expect(await full.locator('.sl-esf-card__favourite').evaluate((el) => getComputedStyle(el.closest('.sl-esf-card__media')).position)).toBe('relative');
+    await expect(full.locator('.sl-esf-card__favourite button')).toHaveAttribute('aria-label', 'Toggle favourite: Rcx Full');
     const media = await full.locator('.sl-esf-card__media').boundingBox();
     const heart = await full.locator('.sl-esf-card__favourite').boundingBox();
     expect(heart.x).toBeGreaterThanOrEqual(media.x);
@@ -160,6 +164,17 @@ test.describe.serial('Result card', () => {
     const body = await full.locator('.sl-esf-card__body').boundingBox();
     expect(body.y).toBeGreaterThanOrEqual(media.y + media.height - 1);
   });
+
+  for (const width of [1440, 900, 390]) {
+    test(`results come one card per row at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SEARCH, { timeout: 90_000 });
+      const a = await card(page, 'Rcx Full').boundingBox();
+      const b = await card(page, 'Rcx Many').boundingBox();
+      expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+      expect(Math.abs(a.y - b.y)).toBeGreaterThan(50);
+    });
+  }
 
   test('on a wide screen the photo is beside the details and the heart is in the actions row', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
