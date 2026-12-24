@@ -355,7 +355,8 @@ test.describe.serial('Built-in property templates', () => {
     const page = admin.page;
     await page.goto(SETTINGS);
     for (const key of ['search', 'archive', 'related']) {
-      await page.locator(`input[name="templates[${key}]"]`).setChecked(on.includes(key), { force: true });
+      // Set directly: a plugin's admin popup (SureForms) can sit over the switch and take a click.
+      await page.locator(`input[name="templates[${key}]"]`).evaluate((el, value) => { el.checked = value; }, on.includes(key));
     }
     await Promise.all([page.waitForURL(/updated=1/), page.click('.bw-savebar button[type="submit"]')]);
   }

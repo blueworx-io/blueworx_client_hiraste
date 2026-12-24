@@ -316,6 +316,21 @@ final class SL_ESF_Property_Templates {
 	}
 
 	/**
+	 * Draws a classic theme's header and says whether the page must open its own main element. A theme's header may open
+	 * it already (the Enhance theme's does): the page then goes inside it, so there is one main element.
+	 *
+	 * @return bool True when the page opens its own main element.
+	 */
+	public static function open_classic_header(): bool {
+		ob_start();
+		get_header();
+		$header = (string) ob_get_clean();
+		echo $header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The theme's own header.
+
+		return preg_match_all( '/<main[\s>]/i', $header ) <= preg_match_all( '#</main\s*>#i', $header );
+	}
+
+	/**
 	 * What stands where the results go in the markup of a block theme's page (see block_theme_markup()).
 	 */
 	const MAIN_TOKEN = '<!--sl-esf-main-->';

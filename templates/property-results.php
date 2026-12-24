@@ -75,11 +75,7 @@ if ( $sl_block_theme ) {
 } else {
 	// A classic theme's header may open the page's main element itself (the Enhance theme's does): the page then goes
 	// inside it, so there is one main element.
-	ob_start();
-	get_header();
-	$sl_header = (string) ob_get_clean();
-	echo $sl_header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The theme's own header.
-	$sl_main = preg_match_all( '/<main[\s>]/i', $sl_header ) <= preg_match_all( '#</main\s*>#i', $sl_header );
+	$sl_main = SL_ESF_Property_Templates::open_classic_header();
 }
 
 $sl_tag = $sl_main ? 'main' : 'div';
@@ -87,14 +83,14 @@ printf( '<%1$s id="sl-esf-main" class="sl-esf-page sl-esf-page--%2$s">', $sl_tag
 ?>
 	<header class="sl-esf-page__header">
 		<h1 class="sl-esf-page__title"><?php echo esc_html( $sl_title ); ?></h1>
-		<?php if ( '' !== trim( wp_strip_all_tags( $sl_intro ) ) ) : ?>
-			<div class="sl-esf-page__intro"><?php echo wp_kses_post( $sl_intro ); ?></div>
-		<?php endif; ?>
 		<?php if ( '' !== $sl_short ) : ?>
 			<p class="sl-esf-page__short"><?php echo nl2br( esc_html( $sl_short ) ); ?></p>
 		<?php endif; ?>
 		<?php if ( '' !== $sl_secondary ) : ?>
 			<p class="sl-esf-page__secondary"><?php echo nl2br( esc_html( $sl_secondary ) ); ?></p>
+		<?php endif; ?>
+		<?php if ( '' !== trim( wp_strip_all_tags( $sl_intro ) ) ) : ?>
+			<div class="sl-esf-page__intro"><?php echo wp_kses_post( $sl_intro ); ?></div>
 		<?php endif; ?>
 		<?php if ( '' !== $sl_form ) : ?>
 			<div class="sl-esf-page__search"><?php echo $sl_form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></div>
