@@ -26,6 +26,89 @@ final class SL_ESF_Favourites {
 		add_action( 'wp_ajax_' . self::AJAX_ACTION, [ $this, 'toggle_favourite' ] );
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_ACTION, [ $this, 'toggle_favourite' ] );
 		add_shortcode( 'favourite_button', [ $this, 'render_button' ] );
+		add_shortcode( 'hiraste_favourites', [ __CLASS__, 'render_list' ] );
+		// The theme defines its dashboard views after plugins load, so look for it once everything has.
+		add_action( 'init', [ $this, 'maybe_add_dashboard_view' ], 1 );
+	}
+
+	/**
+	 * Adds a Favourites tab to the theme's customer dashboard, straight after the Dashboard one.
+	 */
+	public function maybe_add_dashboard_view() {
+		if ( function_exists( 'blueworx_store_views' ) ) {
+			add_filter( 'blueworx_store_views', [ $this, 'add_dashboard_view' ] );
+		}
+	}
+
+	public function add_dashboard_view( $views ) {
+		$views = is_array( $views ) ? $views : [];
+		$view  = [
+			'key'       => 'favourites',
+			'label'     => __( 'Favourites', 'blueworx-hiraste-enhancements' ),
+			'title'     => __( 'Your favourites', 'blueworx-hiraste-enhancements' ),
+			'lede'      => __( 'The properties you have saved.', 'blueworx-hiraste-enhancements' ),
+			'icon'      => 'heart',
+			'where'     => 'both',
+			'blocks'    => [],
+			'shortcode' => 'hiraste_favourites',
+		];
+
+		$out      = [];
+		$inserted = false;
+		foreach ( $views as $existing ) {
+			if ( is_array( $existing ) && isset( $existing['key'] ) && 'favourites' === $existing['key'] ) {
+				continue;
+			}
+			$out[] = $existing;
+			if ( ! $inserted && is_array( $existing ) && isset( $existing['key'] ) && 'dashboard' === $existing['key'] ) {
+				$out[]    = $view;
+				$inserted = true;
+			}
+		}
+		if ( ! $inserted ) {
+			array_unshift( $out, $view );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The signed-in visitor's saved properties as cards, newest saved first. Used by the shortcode, the block and the
+	 * dashboard tab. Each card's heart removes it from the list (see the script).
+	 */
+	public static function render_list( $atts = [], $content = '' ): string {
+		wp_enqueue_style( 'sl-esf-property-cards' );
+		wp_enqueue_style( 'sl-esf-favourites' );
+		wp_enqueue_script( 'sl-esf-favourites' );
+
+		if ( ! is_user_logged_in() ) {
+			return '<div class="sl-esf-favourites"><p class="sl-esf-favourites__signin">'
+				. esc_html__( 'Sign in to see your saved properties.', 'blueworx-hiraste-enhancements' )
+				. ' <a href="' . esc_url( wp_login_url() ) . '">'
+				. esc_html__( 'Sign in', 'blueworx-hiraste-enhancements' ) . '</a></p></div>';
+		}
+
+		// This list is personal: ask page caches not to store the page it is on.
+		if ( function_exists( 'sl_esf_keep_page_out_of_cache' ) ) {
+			sl_esf_keep_page_out_of_cache();
+		}
+
+		$cards = '';
+		foreach ( array_reverse( self::get_user_favourites( get_current_user_id() ) ) as $post_id ) {
+			if ( 'property' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+				continue;
+			}
+			$cards .= '<div class="sl-esf-results__item">' . SL_ESF_Property_Templates::render_card( (int) $post_id ) . '</div>';
+		}
+
+		$empty = '<p class="sl-esf-favourites__empty"' . ( '' === $cards ? '' : ' hidden' ) . '>'
+			. esc_html__( 'Nothing saved yet. Press the heart on any property to save it.', 'blueworx-hiraste-enhancements' )
+			. ' <a href="' . esc_url( home_url( '/properties/' ) ) . '">' . esc_html__( 'Find a property', 'blueworx-hiraste-enhancements' ) . '</a></p>';
+
+		// The results class gives the cards the same grid as the built-in results page.
+		return '<div class="sl-esf-favourites sl-esf-results--built-in" data-sl-favourites>'
+			. ( '' === $cards ? '' : '<div class="sl-esf-results__grid">' . $cards . '</div>' )
+			. $empty . '</div>';
 	}
 
 	public function render_snippet_conflict_notice() {
@@ -55,6 +138,8 @@ final class SL_ESF_Favourites {
 			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
 			'action'      => self::AJAX_ACTION,
 			'loggedIn'    => is_user_logged_in(),
+			// The page that was pressed on is added by the script, so cached pages send people back to themselves.
+			'loginUrl'    => wp_login_url(),
 			'loginNotice' => __( 'Please log in to save favourites.', 'blueworx-hiraste-enhancements' ),
 			'errorNotice' => __( 'Something went wrong.', 'blueworx-hiraste-enhancements' ),
 		] );

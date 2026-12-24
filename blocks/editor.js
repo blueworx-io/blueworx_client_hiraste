@@ -349,6 +349,8 @@
 			];
 		} );
 	} );
+	// The visitor's saved properties. No settings: it is drawn by the server.
+	serverBlock( 'hiraste/favourites', function () { return []; } );
 	// The destinations or collections that have properties, as a grid or a carousel.
 	serverBlock( 'hiraste/term-grid', function ( a, set ) {
 		return [
