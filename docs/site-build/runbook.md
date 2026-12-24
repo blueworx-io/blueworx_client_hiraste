@@ -6,9 +6,9 @@ The idea: everything new goes in while Elementor and UiCore are still on, so vis
 
 ## 1. Snapshot
 
-Take a full staging backup (files and database) and note its name. Also run Tools > Export > All content and keep the file: it holds every page, header, pattern and form as they are now.
+Take a full staging backup (files and database) and note its name. Do not use Tools > Export: it hangs on this staging site. Each page keeps its own revisions, which are the per-page undo below.
 Visitors see: no change.
-Check: the backup shows in the host's backup list and the export file opens.
+Check: the backup shows in the host's backup list with today's time.
 Undo for the whole job: restore this backup.
 
 ## 2. Install the plugin and theme
