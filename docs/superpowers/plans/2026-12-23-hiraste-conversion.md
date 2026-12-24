@@ -55,7 +55,9 @@ Types, categories and fields registered by the plugin with ACF's exact settings;
 ### Phase 2: Theme gaps (blueworx_labs_wordpress_theme)
 
 - Port "Browser security headers" (added to the plugin on 22 Dec) so the theme's feature-sync check passes.
-- Blog look, generic for every site: post cards with picture, category, title and date; page numbers; a reading progress bar on single posts. The theme already draws the blog list, posts, categories and search.
+- Done 24 Dec on theme branch feature/security-headers (2.51.0, not pushed): security headers ported.
+- Blog look, generic for every site: post cards with picture, category, title, excerpt, author and read time (live shows category, title, excerpt, author, read time, 12 to a page); page numbers; a reading progress bar on single posts. The theme already draws the blog list (picture, date, title, excerpt), posts, categories and search.
+- 404 already exists in the theme. Pages no longer print their title (theme 2.50.0), so each rebuilt page carries its own H1 in its blocks.
 - Confirm the sign-in page works as the replacement for SureDash's "Portal Login" (remember me, forgotten password, link to the sign-up page).
 
 ### Phase 3: Replace the Elementor features (this repo)
@@ -75,11 +77,12 @@ Types, categories and fields registered by the plugin with ACF's exact settings;
 1. Snapshot staging (Cloudways backup).
 2. Install the Phase 1 and 3 plugin releases.
 3. Switch off BlueWorx Labs | WordPress Enhancements, switch on the Enhance theme, turn on Site styles, check the settings carried across.
-4. Design: map UiCore's colours and the Inter/Sora fonts to the theme's named styles (the plugin already hosts the fonts).
-5. Header in Spectra Pro (logo, menus, account and search actions) and the shared footer.
+4. Design: map the colours and fonts to the theme's named styles (the plugin already hosts the fonts). Fonts: Merriweather (headings), Nunito Sans (body), Square Peg (accent script). Colours: teal #255A6B, orange #E7A349, mint #A4C7C4, dark #1E2328, cream #FAF5EB, band #FAECDC. Buttons have square corners. Figma (file OWDHiiWviwy7Bx4MsV6kLz) is desktop only and names teal "primary"; live UiCore names orange "primary": follow the theme's role names.
+5. Header in Spectra Pro: sticky, shrinks on scroll, transparent over the hero, mobile drawer, Register, Login and Search (desktop and mobile sets). Figma draws a left hamburger with an off-canvas menu on desktop too; live has a normal menu. Shared footer: menus, five social icons (links to come from Luke), copyright without the uicore.co link, the Destinations and Collections picture cards on About Us, Property Requirements and Social Responsibility only.
 6. Rebuild the 11 Elementor pages from blocks, in build order, then lock each: Home, About Us, Advanced Search, Collections, Destinations, Contact Us, Data/Privacy enquiry, General Feedback, Press and media, Property Requirements, Forge (check it is only the Forge shortcode).
 7. Check the 12 block pages inside the new theme: List with us, Social Responsibility, Saved Items, Terms, Privacy, Shop, Checkout, Dashboard, Thank you, Blog (theme's blog from Phase 2).
-8. Sign-up page with the SureForms registration form; point `/portal-login/`, `/portal-register/` and `/portal/favourites/` at their replacements.
+Also from the audit: the decorative connector lines between sections (an `hr-` separator), Home's "why us?" three icon boxes and the quote picture, the "Hide Property" wording on About Us and Home (no such feature: change the words), Additional CSS cleanup (keep the advanced search rules, drop the Elementor and SureDash ones).
+8. Sign-up page with the SureForms registration form (first name, last name, username, email, password, "I accept the Terms and Conditions"); point `/portal-login/`, `/portal-register/` and `/portal/favourites/` at their replacements.
 9. Switch off SureDash, Elementor Pro, Elementor, Element Pack Pro, UiCore Animate, UiCore Elements, UiCore Framework (ACF PRO is already off from Phase 1). Delete them, and the UiCore Pro theme, only after Phase 5 passes.
 
 ### Phase 5: Check staging
