@@ -921,23 +921,34 @@ final class SL_ESF_Property_Templates {
 			$heading = __( 'You may also like', 'blueworx-hiraste-enhancements' );
 		}
 
+		$columns  = self::columns( $attributes['columns'] ?? 3, 3 );
+		$carousel = 'carousel' === ( $attributes['layout'] ?? '' ) && class_exists( 'SL_ESF_Property_Sections' );
+		$slides   = [];
+		foreach ( $ids as $card_id ) {
+			$card = self::render_related_card( $card_id );
+			if ( '' !== $card ) {
+				$slides[] = $card;
+			}
+		}
+		if ( ! $slides ) {
+			return '';
+		}
+
 		$id    = sanitize_html_class( (string) ( $attributes['id'] ?? '' ) );
 		$html  = '<section class="sl-esf-related"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
 		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
-		$columns = self::columns( $attributes['columns'] ?? 3, 3 );
-		$html   .= self::open_wrapper( $columns, 'related' );
-		if ( 'carousel' === ( $attributes['layout'] ?? '' ) && class_exists( 'SL_ESF_Property_Sections' ) ) {
-			$slides = [];
-			foreach ( $ids as $card_id ) {
-				$slides[] = self::render_related_card( $card_id );
-			}
+		$html .= self::open_wrapper( $columns, 'related' );
+		if ( $carousel ) {
+			// The carousel's own styles and script, wherever the list is drawn (not only on the built-in property page).
+			wp_enqueue_style( 'sl-esf-frontend' );
+			wp_enqueue_script( 'sl-esf-frontend' );
 			// No autoplay: the visitor moves it with the arrows.
-			$html .= SL_ESF_Property_Sections::carousel( array_values( array_filter( $slides ) ), [ 'columns' => [ $columns, min( 2, $columns ), 1 ], 'autoplay' => 0 ] );
+			$html .= SL_ESF_Property_Sections::carousel( $slides, [ 'columns' => [ $columns, min( 2, $columns ), 1 ], 'autoplay' => 0 ] );
 			$html .= '</div></section>';
 		} else {
 			$html .= '<div class="sl-esf-results__grid">';
-			foreach ( $ids as $card_id ) {
-				$html .= '<div class="sl-esf-results__item">' . self::render_related_card( $card_id ) . '</div>';
+			foreach ( $slides as $slide ) {
+				$html .= '<div class="sl-esf-results__item">' . $slide . '</div>';
 			}
 			$html .= '</div></div></section>';
 		}

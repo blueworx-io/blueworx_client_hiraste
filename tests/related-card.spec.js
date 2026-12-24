@@ -119,6 +119,22 @@ test.describe.serial('People Also Like card', () => {
     expect(await page.locator('.sl-esf-related-card__title a', { hasText: 'Rlc Main' }).count()).toBe(0);
   });
 
+  test('the carousel is styled and slides, with the single page switch off', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(PAGE, { timeout: 90_000 });
+    await expect(page.locator('.sl-esf-related [data-sl-esf-carousel]')).toHaveAttribute('data-sl-esf-carousel-ready', '1');
+    const slides = page.locator('.sl-esf-related .sl-esf-related-carousel__slide');
+    const a = await slides.nth(0).boundingBox();
+    const b = await slides.nth(1).boundingBox();
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+    expect(b.x).toBeGreaterThan(a.x + 50);
+    const track = page.locator('.sl-esf-related .sl-esf-related-carousel__track');
+    const before = await slides.nth(0).boundingBox();
+    await page.locator('.sl-esf-related .sl-esf-related-carousel__arrow--next').click();
+    await expect.poll(async () => (await slides.nth(0).boundingBox()).x, { timeout: 5000 }).toBeLessThan(before.x - 50);
+    expect(await track.evaluate((el) => getComputedStyle(el).display)).toBe('flex');
+  });
+
   test('the shortcode keeps its count and draws the same card in a grid', async ({ page }) => {
     await page.goto(PAGE + '?sl_esf_rl_shortcode=1', { timeout: 90_000 });
     expect(await page.content()).not.toMatch(PHP_ERROR);
