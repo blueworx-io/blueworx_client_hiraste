@@ -165,19 +165,6 @@
 			cb.addEventListener('change', updateMeta);
 		});
 
-		// Preserve Elementor search props if present in current URL
-		(function preserveElementorProps(){
-			const params = new URLSearchParams(window.location.search || '');
-			const v = params.get('e_search_props');
-			if (!v) return;
-			if (form.querySelector('input[name="e_search_props"]')) return;
-			const h = document.createElement('input');
-			h.type = 'hidden';
-			h.name = 'e_search_props';
-			h.value = v;
-			form.appendChild(h);
-		})();
-
 		// Clear
 		const clearBtn = qs(root, '[data-sl-esf-clear]');
 		if (clearBtn) {

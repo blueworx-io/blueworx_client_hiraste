@@ -1,0 +1,26 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/search-form",
+	"title": "Property search form",
+	"category": "widgets",
+	"icon": "search",
+	"description": "The property search form: where, guests, units and the advanced filters. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"placeholder": { "type": "string", "default": "Where would you like to go?" },
+		"buttonLabel": { "type": "string", "default": "SEARCH" },
+		"maxUnits": { "type": "number", "default": 10 },
+		"defaultUnits": { "type": "number", "default": 0 },
+		"defaultGuests": { "type": "number", "default": 0 },
+		"advancedLabel": { "type": "string", "default": "Advanced Search" },
+		"action": { "type": "string", "default": "/" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-frontend",
+	"render": "file:./render.php"
+}

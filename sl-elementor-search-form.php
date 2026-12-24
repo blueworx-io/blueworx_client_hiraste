@@ -74,6 +74,7 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-site-search.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-results-query.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-search-form.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-templates.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-templates-settings.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
@@ -106,6 +107,8 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Editors();
 		new SL_ESF_Term_User_Fields();
 
+		// The search form's script and style are registered here as well as on Elementor's hook, so the block works without Elementor.
+		add_action( 'init', [ $this, 'register_assets' ] );
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_loop_grid_term_filtering' ] );

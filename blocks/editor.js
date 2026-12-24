@@ -310,4 +310,18 @@
 			] ),
 		];
 	} );
+	// The property search form: its words and limits. The form itself is drawn by the server.
+	serverBlock( 'hiraste/search-form', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'placeholder', label: __( 'Words in the Where box', D ) },
+				{ key: 'buttonLabel', label: __( 'Search button', D ) },
+				{ key: 'maxUnits', label: __( 'Most units to choose from', D ), number: true, min: 1, max: 20 },
+				{ key: 'defaultUnits', label: __( 'Units chosen to begin with', D ), number: true, min: 0, max: 10 },
+				{ key: 'defaultGuests', label: __( 'Guests chosen to begin with', D ), number: true, min: 0, max: 50 },
+				{ key: 'advancedLabel', label: __( 'Advanced search button', D ) },
+				{ key: 'action', label: __( 'Page the search goes to', D ) },
+			] ),
+		];
+	} );
 }() );
