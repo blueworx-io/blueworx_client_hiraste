@@ -10,6 +10,9 @@ defined( 'ABSPATH' ) || exit;
 
 final class SL_ESF_Property_Sections {
 
+	/** True once a unit card has been drawn on this page, so the details dialog is printed. */
+	public static bool $unit_cards_drawn = false;
+
 	/**
 	 * A property's amenities: each one's picture (50px, no alt text) and name, sorted by name.
 	 *
@@ -223,18 +226,7 @@ final class SL_ESF_Property_Sections {
 				)
 			) : '';
 
-			$formats = array(
-				'total_guests'    => __( 'Sleeps %s', 'blueworx-hiraste-enhancements' ),
-				'total_bedrooms'  => __( '%s Bedrooms', 'blueworx-hiraste-enhancements' ),
-				'total_bathrooms' => __( '%s Bathrooms', 'blueworx-hiraste-enhancements' ),
-			);
-			$facts   = '';
-			foreach ( $formats as $field => $format ) {
-				$value = trim( (string) sl_esf_field( $field, $id ) );
-				if ( '' !== $value ) {
-					$facts .= '<li class="sl-esf-unit-card__fact">' . esc_html( sprintf( $format, $value ) ) . '</li>';
-				}
-			}
+			$facts = self::unit_facts( $id );
 
 			$card  = '<article class="sl-esf-unit-card">';
 			$card .= '<button type="button" class="sl-esf-unit-card__open" data-sl-esf-unit="' . esc_attr( (string) $id ) . '">';
@@ -245,7 +237,101 @@ final class SL_ESF_Property_Sections {
 			$cards[] = $card . '</article>';
 		}
 
+		if ( $cards ) {
+			self::$unit_cards_drawn = true;
+		}
+
 		return $cards ? self::layout( $cards, $args, 'units' ) : '';
+	}
+
+	/**
+	 * A unit's Sleeps, Bedrooms and Bathrooms as list items.
+	 *
+	 * @param int $unit_id The unit.
+	 * @return string The list items, or an empty string when none are filled in.
+	 */
+	private static function unit_facts( int $unit_id ): string {
+		$formats = array(
+			'total_guests'    => __( 'Sleeps %s', 'blueworx-hiraste-enhancements' ),
+			'total_bedrooms'  => __( '%s Bedrooms', 'blueworx-hiraste-enhancements' ),
+			'total_bathrooms' => __( '%s Bathrooms', 'blueworx-hiraste-enhancements' ),
+		);
+		$facts   = '';
+		foreach ( $formats as $field => $format ) {
+			$value = trim( (string) sl_esf_field( $field, $unit_id ) );
+			if ( '' !== $value ) {
+				$facts .= '<li class="sl-esf-unit-card__fact">' . esc_html( sprintf( $format, $value ) ) . '</li>';
+			}
+		}
+		return $facts;
+	}
+
+	/**
+	 * Rich text drawn the way ACF drew a wysiwyg field.
+	 *
+	 * @param string $html The stored text.
+	 * @return string The formatted HTML.
+	 */
+	public static function rich_text( string $html ): string {
+		if ( isset( $GLOBALS['wp_embed'] ) && is_object( $GLOBALS['wp_embed'] ) ) {
+			$html = $GLOBALS['wp_embed']->autoembed( $html );
+		}
+		$html = wptexturize( $html );
+		$html = convert_smilies( $html );
+		$html = wpautop( $html );
+		$html = shortcode_unautop( $html );
+		return do_shortcode( $html );
+	}
+
+	/**
+	 * What the unit dialog shows for one unit.
+	 *
+	 * @param int $unit_id The unit.
+	 * @return string The HTML.
+	 */
+	public static function unit_details( int $unit_id ): string {
+		$html  = '<article class="sl-esf-unit-details">';
+		$html .= '<h2 class="sl-esf-unit-details__title" id="sl-esf-unit-dialog-title">' . esc_html( get_the_title( $unit_id ) ) . '</h2>';
+
+		$facts = self::unit_facts( $unit_id );
+		if ( '' !== $facts ) {
+			$html .= '<ul class="sl-esf-unit-card__facts sl-esf-unit-details__facts">' . $facts . '</ul>';
+		}
+
+		$terms = get_the_terms( $unit_id, 'amenities' );
+		if ( is_array( $terms ) && $terms ) {
+			usort(
+				$terms,
+				static function ( $a, $b ) {
+					return strcasecmp( $a->name, $b->name );
+				}
+			);
+			$html .= '<h3 class="sl-esf-unit-details__heading">' . esc_html__( 'Amenities', 'blueworx-hiraste-enhancements' ) . '</h3><ul class="sl-esf-unit-details__amenities">';
+			foreach ( $terms as $term ) {
+				$html .= '<li>' . esc_html( $term->name ) . '</li>';
+			}
+			$html .= '</ul>';
+		}
+
+		$gallery  = maybe_unserialize( sl_esf_field( 'unit_gallery', $unit_id ) );
+		$pictures = '';
+		foreach ( is_array( $gallery ) ? $gallery : array() as $attachment_id ) {
+			$picture = is_numeric( $attachment_id ) ? wp_get_attachment_image( absint( $attachment_id ), 'large', false, array( 'loading' => 'lazy' ) ) : '';
+			if ( '' !== $picture ) {
+				$pictures .= '<li class="sl-esf-unit-details__picture">' . $picture . '</li>';
+			}
+		}
+		if ( '' !== $pictures ) {
+			$html .= '<ul class="sl-esf-unit-details__gallery">' . $pictures . '</ul>';
+		}
+
+		$description = trim( (string) sl_esf_field( 'unit_description', $unit_id ) );
+		if ( '' !== $description ) {
+			$html .= '<h3 class="sl-esf-unit-details__heading">' . esc_html__( 'Description', 'blueworx-hiraste-enhancements' ) . '</h3>';
+			$html .= '<div class="sl-esf-unit-details__description">' . self::rich_text( $description ) . '</div>';
+		}
+
+		return $html . '</article>';
 	}
 
 	/**
