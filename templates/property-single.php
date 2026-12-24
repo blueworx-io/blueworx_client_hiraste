@@ -141,6 +141,7 @@ if ( $sl_slides ) {
 		[
 			'columns'     => [ 2, 2, 1 ],
 			'slide_class' => 'sl-esf-property-page__gallery-slide',
+			'autoplay'    => 0,
 		]
 	);
 }

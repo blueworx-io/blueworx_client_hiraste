@@ -214,6 +214,18 @@ test.describe.serial('Property section blocks', () => {
     await expect.poll(() => track.evaluate((t) => t.style.transform)).toBe(before);
   });
 
+  test('a units carousel carries the autoplay attribute and stops under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/?property=sl-ps-carousel');
+    const root = page.locator('[data-sl-esf-carousel]');
+    await expect(root).toHaveAttribute('data-sl-esf-carousel-autoplay', '4');
+    await expect(root).toHaveAttribute('data-sl-esf-carousel-ready', '1');
+    const track = root.locator('[data-sl-esf-carousel-track]');
+    const before = await track.evaluate((t) => t.style.transform);
+    await page.waitForTimeout(4800);
+    expect(await track.evaluate((t) => t.style.transform)).toBe(before);
+  });
+
   test('a review with HTML in its words shows it as text', async ({ page }) => {
     await page.goto('/?property=sl-ps-units');
     const card = page.locator('.sl-esf-review-card', { hasText: 'Secreviewer Two' });

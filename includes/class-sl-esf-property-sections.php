@@ -153,7 +153,7 @@ final class SL_ESF_Property_Sections {
 	 *
 	 * @param string[] $slides Each slide's inner HTML (already escaped).
 	 * @param array    $args   columns (desktop, tablet, mobile), loop, arrows, dots, slide_tag, slide_class,
-	 *                         autoplay (seconds, 0 = off; leave out to keep the usual timing),
+	 *                         autoplay (seconds, 0 = off; default 4, or the old timing for the Elementor widget),
 	 *                         elementor (adds Elementor's own arrow and dot classes and icons, for the widget only).
 	 * @return string The HTML.
 	 */
@@ -171,6 +171,12 @@ final class SL_ESF_Property_Sections {
 				'autoplay'    => null,
 			)
 		);
+
+		// Plugin carousels default to four seconds, with the hover, focus and reduced-motion stops. The Elementor
+		// widget keeps its old timing (no attribute).
+		if ( null === $args['autoplay'] && ! $args['elementor'] ) {
+			$args['autoplay'] = 4;
+		}
 
 		$columns = array_values( (array) $args['columns'] ) + array( 3, 2, 1 );
 		$tag     = 'article' === $args['slide_tag'] ? 'article' : 'div';
