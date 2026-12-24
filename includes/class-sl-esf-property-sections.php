@@ -136,22 +136,70 @@ final class SL_ESF_Property_Sections {
 			return $html . '</div></div>';
 		}
 
-		$html = sprintf(
-			'<div class="%s"><div class="sl-esf-related-carousel" data-sl-esf-carousel data-sl-esf-carousel-loop="0" data-sl-esf-carousel-columns-desktop="%d" data-sl-esf-carousel-columns-tablet="%d" data-sl-esf-carousel-columns-mobile="1"><div class="sl-esf-related-carousel__viewport"><div class="sl-esf-related-carousel__track" data-sl-esf-carousel-track>',
-			esc_attr( $class ),
-			$columns,
-			min( 2, $columns )
+		return '<div class="' . esc_attr( $class ) . '">' . self::carousel(
+			$cards,
+			array(
+				'columns' => array( $columns, min( 2, $columns ), 1 ),
+			)
+		) . '</div>';
+	}
+
+	/**
+	 * The one carousel markup the carousel script drives (assets/sl-esf.js), shared by the blocks and the
+	 * Elementor list widget.
+	 *
+	 * @param string[] $slides Each slide's inner HTML (already escaped).
+	 * @param array    $args   columns (desktop, tablet, mobile), loop, arrows, dots, slide_tag, slide_class,
+	 *                         elementor (adds Elementor's own arrow and dot classes and icons, for the widget only).
+	 * @return string The HTML.
+	 */
+	public static function carousel( array $slides, array $args = array() ): string {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'columns'     => array( 3, 2, 1 ),
+				'loop'        => false,
+				'arrows'      => true,
+				'dots'        => false,
+				'slide_tag'   => 'div',
+				'slide_class' => '',
+				'elementor'   => false,
+			)
 		);
-		foreach ( $cards as $card ) {
-			$html .= '<div class="sl-esf-related-carousel__slide" data-sl-esf-carousel-slide>' . $card . '</div>';
+
+		$columns = array_values( (array) $args['columns'] ) + array( 3, 2, 1 );
+		$tag     = 'article' === $args['slide_tag'] ? 'article' : 'div';
+		$class   = trim( (string) $args['slide_class'] . ' sl-esf-related-carousel__slide' );
+
+		$html = sprintf(
+			'<div class="sl-esf-related-carousel" data-sl-esf-carousel data-sl-esf-carousel-loop="%d" data-sl-esf-carousel-columns-desktop="%d" data-sl-esf-carousel-columns-tablet="%d" data-sl-esf-carousel-columns-mobile="%d"><div class="sl-esf-related-carousel__viewport"><div class="sl-esf-related-carousel__track" data-sl-esf-carousel-track>',
+			$args['loop'] ? 1 : 0,
+			absint( $columns[0] ),
+			absint( $columns[1] ),
+			absint( $columns[2] )
+		);
+		foreach ( $slides as $slide ) {
+			$html .= '<' . $tag . ' class="' . esc_attr( $class ) . '" data-sl-esf-carousel-slide>' . $slide . '</' . $tag . '>';
 		}
 		$html .= '</div></div>';
 
-		$arrow = '<svg class="sl-esf-related-carousel__icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="%s" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-		$html .= '<button class="sl-esf-related-carousel__arrow sl-esf-related-carousel__arrow--prev" type="button" aria-label="' . esc_attr__( 'Previous', 'blueworx-hiraste-enhancements' ) . '" data-sl-esf-carousel-prev>' . sprintf( $arrow, 'M15 5l-7 7 7 7' ) . '</button>';
-		$html .= '<button class="sl-esf-related-carousel__arrow sl-esf-related-carousel__arrow--next" type="button" aria-label="' . esc_attr__( 'Next', 'blueworx-hiraste-enhancements' ) . '" data-sl-esf-carousel-next>' . sprintf( $arrow, 'M9 5l7 7-7 7' ) . '</button>';
+		if ( $args['arrows'] ) {
+			$svg = '<svg class="sl-esf-related-carousel__icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="%s" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+			foreach ( array( 'prev', 'next' ) as $direction ) {
+				$extra = $args['elementor'] ? ' elementor-swiper-button elementor-swiper-button-' . $direction : '';
+				$icon  = $args['elementor']
+					? '<span class="eicon-chevron-' . ( 'prev' === $direction ? 'left' : 'right' ) . '" aria-hidden="true"></span>'
+					: sprintf( $svg, 'prev' === $direction ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7' );
+				$label = 'prev' === $direction ? __( 'Previous', 'blueworx-hiraste-enhancements' ) : __( 'Next', 'blueworx-hiraste-enhancements' );
+				$html .= '<button class="sl-esf-related-carousel__arrow sl-esf-related-carousel__arrow--' . $direction . $extra . '" type="button" aria-label="' . esc_attr( $label ) . '" data-sl-esf-carousel-' . $direction . '>' . $icon . '</button>';
+			}
+		}
 
-		return $html . '</div></div>';
+		if ( $args['dots'] ) {
+			$html .= '<div class="sl-esf-related-carousel__dots' . ( $args['elementor'] ? ' swiper-pagination' : '' ) . '" data-sl-esf-carousel-dots></div>';
+		}
+
+		return $html . '</div>';
 	}
 
 	/**
