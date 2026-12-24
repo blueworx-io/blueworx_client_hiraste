@@ -114,6 +114,25 @@ final class SL_ESF_Templates_Settings {
 								</div>
 							</div>
 						</section>
+						<?php $header_image = absint( get_option( SL_ESF_Property_Templates::HEADER_IMAGE_OPTION, 0 ) ); ?>
+						<section class="bw-card">
+							<div class="bw-card__head">
+								<div class="bw-card__titles">
+									<p class="bw-card__eyebrow"><?php esc_html_e( 'Listing pages', 'blueworx-hiraste-enhancements' ); ?></p>
+									<h2 class="bw-card__title"><?php esc_html_e( 'Default header picture', 'blueworx-hiraste-enhancements' ); ?></h2>
+								</div>
+							</div>
+							<div class="bw-card__body">
+								<label for="sl-esf-listing-header-image"><?php esc_html_e( 'Picture ID (from the Media Library)', 'blueworx-hiraste-enhancements' ); ?></label>
+								<input type="number" min="0" step="1" id="sl-esf-listing-header-image" name="listing_header_image" value="<?php echo $header_image ? esc_attr( (string) $header_image ) : ''; ?>" />
+								<p><?php esc_html_e( 'Shown behind the heading on the properties list, search results, and any category with no picture of its own.', 'blueworx-hiraste-enhancements' ); ?></p>
+								<?php if ( $header_image && 'attachment' === get_post_type( $header_image ) ) : ?>
+									<div class="sl-esf-header-image-preview">
+										<?php echo wp_get_attachment_image( $header_image, [ 160, 100 ], false, [ 'alt' => '' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by WordPress. ?>
+									</div>
+								<?php endif; ?>
+							</div>
+						</section>
 					</div>
 					<div class="bw-savebar">
 						<p class="bw-savebar__hint"><?php esc_html_e( 'Pages change as soon as you save.', 'blueworx-hiraste-enhancements' ); ?></p>
@@ -140,6 +159,9 @@ final class SL_ESF_Templates_Settings {
 			$options[ $key ] = ! empty( $posted[ $key ] ) ? 1 : 0;
 		}
 		update_option( SL_ESF_Property_Templates::OPTION, $options );
+
+		$picture = isset( $_POST['listing_header_image'] ) ? absint( wp_unslash( $_POST['listing_header_image'] ) ) : 0;
+		update_option( SL_ESF_Property_Templates::HEADER_IMAGE_OPTION, $picture );
 
 		wp_safe_redirect( add_query_arg( [ 'page' => self::PAGE, 'updated' => '1' ], admin_url( 'options-general.php' ) ) );
 		exit;

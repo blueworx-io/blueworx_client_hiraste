@@ -81,7 +81,16 @@ if ( $sl_block_theme ) {
 $sl_tag = $sl_main ? 'main' : 'div';
 printf( '<%1$s id="sl-esf-main" class="sl-esf-page sl-esf-page--%2$s">', $sl_tag, esc_attr( $sl_kind ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- One of two fixed tags.
 ?>
-	<header class="sl-esf-page__header">
+	<?php
+	$sl_header_image = SL_ESF_Property_Templates::header_image_id();
+	$sl_header_class = 'sl-esf-page__header' . ( $sl_header_image ? ' sl-esf-page__header--picture' : '' );
+	?>
+	<header class="<?php echo esc_attr( $sl_header_class ); ?>">
+		<?php
+		if ( $sl_header_image ) {
+			echo wp_get_attachment_image( $sl_header_image, 'full', false, [ 'class' => 'sl-esf-page__header-image', 'alt' => '', 'fetchpriority' => 'high' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by WordPress.
+		}
+		?>
 		<h1 class="sl-esf-page__title"><?php echo esc_html( $sl_title ); ?></h1>
 		<?php if ( '' !== $sl_short ) : ?>
 			<p class="sl-esf-page__short"><?php echo nl2br( esc_html( $sl_short ) ); ?></p>

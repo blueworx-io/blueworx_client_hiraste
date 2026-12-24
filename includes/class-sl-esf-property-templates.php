@@ -24,6 +24,9 @@ final class SL_ESF_Property_Templates {
 	/** The size the property page draws its gallery pictures at (the first is preloaded at this size too). */
 	const GALLERY_SIZE = 'large';
 
+	/** The option that holds the default picture behind the heading on listing and search pages (an attachment ID). */
+	const HEADER_IMAGE_OPTION = 'sl_esf_listing_header_image';
+
 	/**
 	 * How many properties the built-in results page shows. WordPress is told the same number for the page's own list, so
 	 * it never finds fewer pages than the grid links to (a page past the end of its own list is a 404).
@@ -72,6 +75,26 @@ final class SL_ESF_Property_Templates {
 	 */
 	public static function past_last_page(): bool {
 		return self::$past_last_page;
+	}
+
+	/**
+	 * The picture to show behind the heading of the listing or search page being drawn: the term's own featured picture
+	 * on a destination, collection or amenity page, else the default picture from Settings > Property templates, else 0.
+	 */
+	public static function header_image_id(): int {
+		if ( is_tax( SL_ESF_Results_Query::TAXONOMIES ) ) {
+			$term = get_queried_object();
+			if ( $term instanceof WP_Term ) {
+				$own = (int) sl_esf_field( 'featured_image', $term->term_id, 'term' );
+				if ( $own > 0 && 'attachment' === get_post_type( $own ) ) {
+					return $own;
+				}
+			}
+		}
+
+		$default = absint( get_option( self::HEADER_IMAGE_OPTION, 0 ) );
+
+		return ( $default > 0 && 'attachment' === get_post_type( $default ) ) ? $default : 0;
 	}
 
 	/**
