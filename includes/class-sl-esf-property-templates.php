@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 final class SL_ESF_Property_Templates {
 
 	const OPTION   = 'sl_esf_builtin_templates';
-	const BLOCKS   = [ 'property-results', 'related-properties', 'search-form', 'property-amenities' ];
+	const BLOCKS   = [ 'property-results', 'related-properties', 'search-form', 'property-amenities', 'property-units', 'property-reviews' ];
 	const SWITCHES = [ 'search', 'archive', 'related' ];
 
 	/**

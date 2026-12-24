@@ -335,4 +335,15 @@
 			] ),
 		];
 	} );
+	// The units and reviews linked to the property being shown, as a grid or a carousel.
+	[ 'property-units', 'property-reviews' ].forEach( function ( name ) {
+		serverBlock( 'hiraste/' + name, function ( a, set ) {
+			return [
+				settingsPanel( a, set, [
+					{ key: 'layout', label: __( 'Layout', D ), options: [ { value: 'grid', label: __( 'Grid', D ) }, { value: 'carousel', label: __( 'Carousel', D ) } ] },
+					{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 4 },
+				] ),
+			];
+		} );
+	} );
 }() );
