@@ -39,11 +39,17 @@
 	line-height: 1.2;
 }
 
-.sl-esf-page__intro {
+.sl-esf-page__intro,
+.sl-esf-page__short,
+.sl-esf-page__secondary {
 	max-width: 760px;
 	margin: 16px auto 0;
 	font-size: 16px;
 	line-height: 1.6;
+}
+
+.sl-esf-page__search {
+	margin: 24px auto 0;
 }
 
 .sl-esf-results--built-in * { box-sizing: border-box; }

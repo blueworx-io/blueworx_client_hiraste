@@ -64,7 +64,7 @@ final class SL_ESF_Property_Count {
 		wp_enqueue_style( 'sl-esf-property-count' );
 
 		$html  = '<div class="archive_count_wrap">';
-		$html .= '<h3 class="archive_count_h3 elementor-heading-title elementor-size-default">' . esc_html( $count . ' ' . $count_text ) . '</h3>';
+		$html .= '<h3 class="archive_count_h3">' . esc_html( $count . ' ' . $count_text ) . '</h3>';
 		if ( $extra_text ) {
 			$html .= '<p class="archive_count_text"><strong>' . esc_html( $extra_text ) . '</strong></p>';
 		}

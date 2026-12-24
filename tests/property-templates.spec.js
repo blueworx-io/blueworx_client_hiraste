@@ -12,11 +12,18 @@ const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'admin';
 const PHP_ERROR = /(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/;
 const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
 const MU_FILE = path.join(MU_DIR, 'sl-esf-test-templates-set-up.php');
+const THEME_DIR = path.join(MU_DIR, '..', 'themes', 'sl-esf-tpl-classic');
 const SETTINGS = '/wp-admin/options-general.php?page=sl-esf-property-templates';
 
 // Villas 1 to 14 sleep (number + 1) people in (number mod 3 + 1) bedrooms; villas 1 to 6 are in Templeshire, the
 // rest in Otherland; every third one is in the Seaside collection. The last one has a title that must be escaped.
 const SET_UP = `<?php
+// A classic theme whose header opens the main element (like Enhance), for the requests that ask for it.
+if ( isset( $_GET['sl_esf_classic'] ) ) {
+	$sl_esf_theme = function () { return 'sl-esf-tpl-classic'; };
+	add_filter( 'stylesheet', $sl_esf_theme );
+	add_filter( 'template', $sl_esf_theme );
+}
 add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_post_type( 'unit', [ 'public' => true, 'label' => 'Units' ] );
@@ -250,10 +257,10 @@ add_action( 'init', function () {
 		} );
 	}
 
-	if ( 'v2' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
+	if ( 'v3' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
 		return;
 	}
-	update_option( 'sl_esf_tpl_set_up_done', 'v2' );
+	update_option( 'sl_esf_tpl_set_up_done', 'v3' );
 	flush_rewrite_rules();
 	foreach ( [ 'Templeshire', 'Otherland' ] as $name ) {
 		if ( ! term_exists( $name, 'destinations' ) ) {
@@ -263,6 +270,10 @@ add_action( 'init', function () {
 	if ( ! term_exists( 'Seaside', 'collections' ) ) {
 		wp_insert_term( 'Seaside', 'collections' );
 	}
+	// Templeshire has both descriptions; Otherland and Seaside have none.
+	$templeshire = get_term_by( 'name', 'Templeshire', 'destinations' );
+	update_term_meta( $templeshire->term_id, 'short_description', "Templeshire short first line\nTempleshire short second line <b>raw</b>" );
+	update_term_meta( $templeshire->term_id, 'secondary_description', 'Templeshire secondary words' );
 	$mark = [ '_sl_esf_tpl_fixture' => '1' ];
 	wp_insert_post( [ 'post_type' => 'elementor_library', 'post_status' => 'publish', 'post_title' => 'single-property-related-loop-item', 'post_name' => 'single-property-related-loop-item', 'meta_input' => $mark ] );
 	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Shortcode Results', 'post_name' => 'shortcode-results', 'post_content' => '[hiraste_property_results per_page="3" columns="2" order="newest"]', 'meta_input' => $mark ] );
@@ -277,6 +288,25 @@ add_action( 'init', function () {
 	wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Template Villa Escape <i>x</i> & "Co"', 'meta_input' => $mark, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - 99 * 86400 ) ] );
 } );
 `;
+
+const THEME = {
+  'style.css': '/*\\nTheme Name: SL ESF Tpl Classic\\nDescription: A test theme whose header opens the main element, like Enhance.\\n*/\\n',
+  'index.php': "<?php get_header(); echo '<p>Classic index</p>'; get_footer();\\n",
+  'header.php': `<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head><meta charset="<?php bloginfo( 'charset' ); ?>" /><meta name="viewport" content="width=device-width, initial-scale=1" /><?php wp_head(); ?></head>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+<header class="sl-esf-classic-header">Classic header</header>
+<?php if ( empty( $_GET['sl_esf_nomain'] ) ) : ?><main id="content" class="blueworx-main"><?php endif; ?>
+`,
+  'footer.php': `<?php if ( empty( $_GET['sl_esf_nomain'] ) ) : ?></main><?php endif; ?>
+<footer class="sl-esf-classic-footer">Classic footer</footer>
+<?php wp_footer(); ?>
+</body>
+</html>
+`,
+};
 
 async function signIn(browser) {
   const context = await browser.newContext();
@@ -304,6 +334,10 @@ test.describe.serial('Built-in property templates', () => {
 
   test.beforeAll(async ({ browser, request }) => {
     fs.mkdirSync(MU_DIR, { recursive: true });
+    fs.mkdirSync(THEME_DIR, { recursive: true });
+    for (const [name, content] of Object.entries(THEME)) {
+      fs.writeFileSync(path.join(THEME_DIR, name), content);
+    }
     fs.writeFileSync(MU_FILE, SET_UP);
     // The first request makes the properties.
     await request.get('/', { timeout: 90_000 });
@@ -314,6 +348,7 @@ test.describe.serial('Built-in property templates', () => {
     await request.get('/?sl_esf_tpl_cleanup=1', { timeout: 60_000 });
     await admin?.context.close();
     fs.rmSync(MU_FILE, { force: true });
+    fs.rmSync(THEME_DIR, { recursive: true, force: true });
   });
 
   async function setSwitches(on) {
@@ -474,6 +509,68 @@ test.describe.serial('Built-in property templates', () => {
     expect(page.names).toHaveLength(12);
     const link = page.body.match(/href="([^"]*\/page\/2\/[^"]*)"/);
     expect(link).toBeTruthy();
+  });
+
+  test('search results page shows the search form, filled with the search', async ({ request }) => {
+    const page = await cards(request, '/?s=Villa&post_type=property&shuffle=5');
+    const title = page.body.indexOf('sl-esf-page__title');
+    const form = page.body.indexOf('class="sl-esf__form"');
+    const results = page.body.indexOf('sl-esf-page__results');
+    expect(form).toBeGreaterThan(title);
+    expect(results).toBeGreaterThan(form);
+    expect(page.body).toMatch(/<input[^>]*value="Villa"/);
+  });
+
+  test('search results page shows the property count', async ({ request }) => {
+    const page = await cards(request, '/?s=Villa&post_type=property&shuffle=5');
+    expect(page.body).toMatch(/<h3 class="archive_count_h3">15 Positively perfect places curated by us<\/h3>/);
+    expect(page.body).not.toContain('elementor-heading-title');
+    expect(page.body.indexOf('archive_count_wrap')).toBeGreaterThan(page.body.indexOf('class="sl-esf__form"'));
+    expect(page.body.indexOf('archive_count_wrap')).toBeLessThan(page.body.indexOf('sl-esf-page__results'));
+  });
+
+  test('category page shows both descriptions and the count', async ({ request }) => {
+    const page = await cards(request, '/destinations/templeshire/?shuffle=5');
+    const first = page.body.indexOf('Templeshire short first line<br />');
+    expect(first).toBeGreaterThan(page.body.indexOf('sl-esf-page__title'));
+    expect(page.body).toContain('Templeshire short second line &lt;b&gt;raw&lt;/b&gt;');
+    const second = page.body.indexOf('Templeshire secondary words');
+    const count = page.body.indexOf('archive_count_wrap');
+    expect(second).toBeGreaterThan(first);
+    expect(count).toBeGreaterThan(second);
+    expect(page.body.indexOf('sl-esf-page__results')).toBeGreaterThan(count);
+    expect(page.body).toMatch(/<h3 class="archive_count_h3">6 Positively perfect places curated by us<\/h3>/);
+  });
+
+  test('a category with no descriptions shows no empty paragraphs', async ({ request }) => {
+    const page = await cards(request, '/destinations/otherland/?shuffle=5');
+    expect(page.body).toMatch(/<h1 class="sl-esf-page__title">Otherland<\/h1>/);
+    const header = page.body.slice(page.body.indexOf('<main id="sl-esf-main"'), page.body.indexOf('sl-esf-page__results'));
+    expect(header).not.toMatch(/<p[^>]*>\s*<\/p>/);
+    expect(header).not.toMatch(/<div class="sl-esf-page__[a-z-]+">\s*<\/div>/);
+    expect(header).not.toContain('sl-esf-page__short');
+    expect(header).not.toContain('sl-esf-page__secondary');
+    expect(header).toContain('archive_count_wrap');
+  });
+
+  test('classic theme: one main element', async ({ request }) => {
+    for (const url of ['/?s=Villa&post_type=property&shuffle=5', '/destinations/templeshire/?shuffle=5']) {
+      const classic = await cards(request, url + '&sl_esf_classic=1');
+      expect(classic.body).toContain('Classic header');
+      expect((classic.body.match(/<main[\s>]/g) || []).length, url).toBe(1);
+      expect(classic.body.indexOf('<main id="content" class="blueworx-main">')).toBeLessThan(classic.body.indexOf('sl-esf-page__title'));
+      expect(classic.body.indexOf('sl-esf-page__results')).toBeLessThan(classic.body.indexOf('</main>'));
+      expect(classic.names.length).toBeGreaterThan(0);
+
+      const own = await cards(request, url + '&sl_esf_classic=1&sl_esf_nomain=1');
+      expect((own.body.match(/<main[\s>]/g) || []).length, url).toBe(1);
+      expect((own.body.match(/<\/main>/g) || []).length, url).toBe(1);
+    }
+  });
+
+  test('settings screen no longer mentions Elementor', async () => {
+    await admin.page.goto(SETTINGS);
+    expect(await admin.page.locator('body').innerText()).not.toMatch(/elementor/i);
   });
 
   test('a property page ends with related properties from its destination, never itself', async ({ request }) => {

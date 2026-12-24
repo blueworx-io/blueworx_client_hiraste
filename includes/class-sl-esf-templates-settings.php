@@ -50,19 +50,19 @@ final class SL_ESF_Templates_Settings {
 		return [
 			'search'  => [
 				'title' => __( 'Search results', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Replaces the Elementor template hiraste-search-results-archive. Searches for properties show the built-in page and cards.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Searches for properties show a page drawn by the plugin: the search form, the number of properties found and the property cards.', 'blueworx-hiraste-enhancements' ),
 			],
 			'archive' => [
 				'title' => __( 'Property listings', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Replaces the Elementor template hiraste-archive-loop-template. The property list and each destination, collection and amenity page show the built-in page and cards.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'The property list and each destination, collection and amenity page are drawn by the plugin: the name, its descriptions, the number of properties and the property cards.', 'blueworx-hiraste-enhancements' ),
 			],
 			'related' => [
 				'title' => __( 'Related properties', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Replaces the Elementor template single-property-related-loop-item. Each property page ends with other properties from the same destination or collection. The Elementor related list on the property page is replaced by this one, in the same place, while this is on.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Each property page ends with other properties from the same destination or collection. If the page already shows a related list of its own, this one takes its place.', 'blueworx-hiraste-enhancements' ),
 			],
 			'single'  => [
 				'title' => __( 'Property pages', 'blueworx-hiraste-enhancements' ),
-				'body'  => __( 'Replaces the Elementor single-property template. Each property page is drawn by the plugin: its overview, photos, rooms, amenities, units, team, reviews, how to get there and properties like it. Its addresses stay the same.', 'blueworx-hiraste-enhancements' ),
+				'body'  => __( 'Each property page is drawn by the plugin: its overview, photos, rooms, amenities, units, team, reviews, how to get there and properties like it. Its addresses stay the same.', 'blueworx-hiraste-enhancements' ),
 			],
 		];
 	}
@@ -82,7 +82,7 @@ final class SL_ESF_Templates_Settings {
 				<div class="bw-pagehead__titles">
 					<p class="bw-pagehead__eyebrow"><?php esc_html_e( 'Hiraste Travel', 'blueworx-hiraste-enhancements' ); ?></p>
 					<h1 class="bw-pagehead__h1"><?php esc_html_e( 'Property templates', 'blueworx-hiraste-enhancements' ); ?></h1>
-					<p class="bw-pagehead__lede"><?php esc_html_e( 'Switch each page over from its Elementor template to the faster built-in one. Switch it off again to go back at once.', 'blueworx-hiraste-enhancements' ); ?></p>
+					<p class="bw-pagehead__lede"><?php esc_html_e( 'Switch each page over to the faster built-in one. Switch it off again to go back at once.', 'blueworx-hiraste-enhancements' ); ?></p>
 				</div>
 			</header>
 			<div class="bw-page__body">
