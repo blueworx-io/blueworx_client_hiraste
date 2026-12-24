@@ -581,8 +581,8 @@ test.describe.serial('Built-in property templates', () => {
     expect(body).not.toMatch(PHP_ERROR);
     const related = body.slice(body.indexOf('sl-esf-related'));
     expect(body).toContain('You may also like');
-    const names = [...related.matchAll(/<h3 class="sl-esf-card__title"><a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
-    expect(names).toHaveLength(3);
+    const names = [...related.matchAll(/<h3 class="sl-esf-related-card__title"><a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    expect(names).toHaveLength(5);
     expect(names).not.toContain('Template Villa 1');
     for (const name of names) {
       expect(['Template Villa 2', 'Template Villa 3', 'Template Villa 4', 'Template Villa 5', 'Template Villa 6']).toContain(name);
@@ -691,7 +691,7 @@ test.describe.serial('Built-in property templates', () => {
     expect(body).not.toMatch(PHP_ERROR);
     expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
     const related = body.slice(body.indexOf('sl-esf-related'));
-    expect([...related.matchAll(/class="sl-esf-card__title"/g)]).toHaveLength(2);
+    expect([...related.matchAll(/class="sl-esf-related-card__title"/g)]).toHaveLength(2);
   });
 
   test('drawing results in the middle of a page leaves the current post alone, and the blocks keep their alignment', async ({ request }) => {

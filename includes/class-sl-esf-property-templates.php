@@ -21,6 +21,12 @@ final class SL_ESF_Property_Templates {
 	const BLOCKS   = [ 'property-results', 'related-properties', 'search-form', 'property-amenities', 'property-units', 'property-reviews', 'term-grid', 'favourites' ];
 	const SWITCHES = [ 'search', 'archive', 'related', 'single' ];
 
+	/** What the property page's own related list asks for: a carousel of up to six. */
+	const PAGE_LIST = [
+		'layout' => 'carousel',
+		'count'  => 6,
+	];
+
 	/** The size the property page draws its gallery pictures at (the first is preloaded at this size too). */
 	const GALLERY_SIZE = 'large';
 
@@ -583,7 +589,7 @@ final class SL_ESF_Property_Templates {
 
 		// A list the page already drew (the block, the shortcode, or the Elementor list's place) is marked as drawn by
 		// render_related(), so it is not drawn twice.
-		return $content . self::render_related( get_the_ID() );
+		return $content . self::render_related( get_the_ID(), self::PAGE_LIST );
 	}
 
 	/**
@@ -690,7 +696,7 @@ final class SL_ESF_Property_Templates {
 
 		// The widget's own lists are emptied while it draws; the built-in list needs its real ones.
 		remove_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
-		$html = self::render_related( absint( get_queried_object_id() ), [ 'in_widget' => true ] );
+		$html = self::render_related( absint( get_queried_object_id() ), [ 'in_widget' => true ] + self::PAGE_LIST );
 		add_action( 'pre_get_posts', [ $this, 'empty_query' ], 1 );
 
 		if ( '' === $html ) {
@@ -725,7 +731,7 @@ final class SL_ESF_Property_Templates {
 			return;
 		}
 
-		echo self::render_related( absint( get_queried_object_id() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
+		echo self::render_related( absint( get_queried_object_id() ), self::PAGE_LIST ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building.
 	}
 
 	/**
@@ -918,12 +924,23 @@ final class SL_ESF_Property_Templates {
 		$id    = sanitize_html_class( (string) ( $attributes['id'] ?? '' ) );
 		$html  = '<section class="sl-esf-related"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>';
 		$html .= '<h2 class="sl-esf-related__heading">' . esc_html( $heading ) . '</h2>';
-		$html .= self::open_wrapper( self::columns( $attributes['columns'] ?? 3, 3 ), 'related' );
-		$html .= '<div class="sl-esf-results__grid">';
-		foreach ( $ids as $id ) {
-			$html .= '<div class="sl-esf-results__item">' . self::render_card( $id ) . '</div>';
+		$columns = self::columns( $attributes['columns'] ?? 3, 3 );
+		$html   .= self::open_wrapper( $columns, 'related' );
+		if ( 'carousel' === ( $attributes['layout'] ?? '' ) && class_exists( 'SL_ESF_Property_Sections' ) ) {
+			$slides = [];
+			foreach ( $ids as $card_id ) {
+				$slides[] = self::render_related_card( $card_id );
+			}
+			// No autoplay: the visitor moves it with the arrows.
+			$html .= SL_ESF_Property_Sections::carousel( array_values( array_filter( $slides ) ), [ 'columns' => [ $columns, min( 2, $columns ), 1 ], 'autoplay' => 0 ] );
+			$html .= '</div></section>';
+		} else {
+			$html .= '<div class="sl-esf-results__grid">';
+			foreach ( $ids as $card_id ) {
+				$html .= '<div class="sl-esf-results__item">' . self::render_related_card( $card_id ) . '</div>';
+			}
+			$html .= '</div></div></section>';
 		}
-		$html .= '</div></div></section>';
 
 		if ( $is_page_own ) {
 			if ( ! self::$related_drawn ) {
@@ -1132,6 +1149,62 @@ final class SL_ESF_Property_Templates {
 				<div class="sl-esf-card__actions">
 					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
 				</div>
+			</div>
+		</article>
+		<?php
+
+		return trim( (string) ob_get_clean() );
+	}
+
+	/**
+	 * One property's card in the related list ("People Also Like"): photo, then a panel over its lower part with the name,
+	 * tagline, units, guests and bedrooms, and More info. No price, map link or heart.
+	 *
+	 * @param int $property_id The property.
+	 */
+	public static function render_related_card( int $property_id ): string {
+		$title = get_the_title( $property_id );
+		$link  = get_permalink( $property_id );
+		if ( '' === $title || ! $link ) {
+			return '';
+		}
+
+		$image   = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-related-card__image', 'loading' => 'lazy', 'alt' => '' ] );
+		$tagline = trim( (string) sl_esf_field( 'tagline', $property_id ) );
+
+		$icons = [
+			'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), '<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/>' ],
+			'total_guests'   => [ __( 'Guests', 'blueworx-hiraste-enhancements' ), '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' ],
+			'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>' ],
+		];
+		$facts = '';
+		foreach ( $icons as $field => $fact ) {
+			$value = trim( (string) sl_esf_field( $field, $property_id ) );
+			if ( '' === $value ) {
+				continue;
+			}
+			$facts .= '<li class="sl-esf-related-card__fact">'
+				. '<svg class="sl-esf-related-card__fact-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $fact[1] . '</svg>'
+				. '<span class="sl-esf-related-card__fact-value">' . esc_html( $value ) . '</span>'
+				. '<span class="sl-esf-related-card__fact-label">' . esc_html( $fact[0] ) . '</span>'
+				. '</li>';
+		}
+
+		ob_start();
+		?>
+		<article class="sl-esf-related-card">
+			<a class="sl-esf-related-card__media" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
+				<?php echo '' !== $image ? $image : '<span class="sl-esf-related-card__image sl-esf-related-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself. ?>
+			</a>
+			<div class="sl-esf-related-card__panel">
+				<h3 class="sl-esf-related-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
+				<?php if ( '' !== $tagline ) : ?>
+					<p class="sl-esf-related-card__tagline"><?php echo esc_html( $tagline ); ?></p>
+				<?php endif; ?>
+				<?php if ( '' !== $facts ) : ?>
+					<ul class="sl-esf-related-card__facts"><?php echo $facts; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></ul>
+				<?php endif; ?>
+				<a class="sl-esf-related-card__more" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'More info', 'blueworx-hiraste-enhancements' ); ?></a>
 			</div>
 		</article>
 		<?php

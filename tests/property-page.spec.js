@@ -284,7 +284,7 @@ test.describe.serial('Built-in property page', () => {
     }
 
     await expect(root.locator('#related h2')).toHaveText('People Also Like');
-    await expect(root.locator('#related .sl-esf-card__title')).toHaveText(['Ppvilla Other']);
+    await expect(root.locator('#related .sl-esf-related-card__title')).toHaveText(['Ppvilla Other']);
 
     // Its own styles, and the unit dialog for the unit card.
     await expect(page.locator('link#sl-esf-property-page-css')).toHaveCount(1);

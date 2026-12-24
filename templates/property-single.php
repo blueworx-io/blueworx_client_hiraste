@@ -222,8 +222,9 @@ $sl_related = SL_ESF_Property_Templates::render_related(
 	$sl_id,
 	[
 		'heading' => __( 'People Also Like', 'blueworx-hiraste-enhancements' ),
-		'count'   => 3,
+		'count'   => 6,
 		'columns' => 3,
+		'layout'  => 'carousel',
 		'id'      => 'related',
 	]
 );
