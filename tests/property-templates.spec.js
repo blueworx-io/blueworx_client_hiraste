@@ -478,12 +478,12 @@ test.describe.serial('Built-in property templates', () => {
     expect(none.body).toContain('No properties found.');
   });
 
-  test('a card shows the place, the name, sleeps and bedrooms, and links to the property', async ({ request }) => {
+  test('a card shows the place and the name, and links to the property (no sleeps line, as live)', async ({ request }) => {
     const page = await cards(request, '/?s=Template+Villa+3&post_type=property&shuffle=5');
     expect(page.names).toContain('Template Villa 3');
     expect(page.body).toMatch(/<p class="sl-esf-card__place">Templeshire<\/p>/);
-    // Villa 3 sleeps 4 in 1 bedroom (3 mod 3 + 1).
-    expect(page.body).toContain('Sleeps 4 · 1 bedroom');
+    expect(page.body).not.toContain('sl-esf-card__facts');
+    expect(page.body).not.toContain('Sleeps 4');
     expect(page.body).toMatch(/<a class="sl-esf-card__view" href="[^"]*\/property\/template-villa-3\/?"/);
   });
 

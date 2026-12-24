@@ -1035,32 +1035,26 @@ final class SL_ESF_Property_Templates {
 			$place = implode( ', ', wp_list_pluck( $terms, 'name' ) );
 		}
 
-		$sleeps   = 0;
-		$bedrooms = 0;
-		foreach ( sl_esf_get_property_unit_ids( $property_id ) as $unit_id ) {
-			$sleeps   += absint( get_post_meta( $unit_id, 'total_guests', true ) );
-			$bedrooms += absint( get_post_meta( $unit_id, 'total_bedrooms', true ) );
+		// Live shows the location field; the destination names stand in when it is empty.
+		$location = trim( (string) sl_esf_field( 'location', $property_id ) );
+		if ( '' !== $location ) {
+			$place = $location;
 		}
-		$facts = [];
-		if ( $sleeps ) {
-			/* translators: %d is how many guests a property sleeps. */
-			$facts[] = sprintf( _n( 'Sleeps %d', 'Sleeps %d', $sleeps, 'blueworx-hiraste-enhancements' ), $sleeps );
-		}
-		if ( $bedrooms ) {
-			/* translators: %d is a number of bedrooms. */
-			$facts[] = sprintf( _n( '%d bedroom', '%d bedrooms', $bedrooms, 'blueworx-hiraste-enhancements' ), $bedrooms );
-		}
+		$price = trim( (string) sl_esf_field( 'pricing_overview', $property_id ) );
+
+		$amenities = class_exists( 'SL_ESF_Property_Sections' ) ? SL_ESF_Property_Sections::amenities( $property_id, [ 'limit' => 8, 'columns' => 2 ] ) : '';
 
 		$image = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-card__image', 'loading' => 'lazy', 'alt' => '' ] );
 
-		$map_link = '';
-		if ( class_exists( 'SL_ESF_Property_Map' ) ) {
-			$location = SL_ESF_Property_Map::get_location( $property_id );
-			if ( $location ) {
+		// The property's own Google Maps link first; else directions to its saved position; else no link.
+		$map_link = esc_url_raw( trim( (string) sl_esf_field( 'google_map_link', $property_id ) ) );
+		if ( '' === $map_link && class_exists( 'SL_ESF_Property_Map' ) ) {
+			$point = SL_ESF_Property_Map::get_location( $property_id );
+			if ( $point ) {
 				$map_link = add_query_arg(
 					[
 						'api'         => 1,
-						'destination' => $location['lat'] . ',' . $location['lng'],
+						'destination' => $point['lat'] . ',' . $point['lng'],
 					],
 					'https://www.google.com/maps/dir/'
 				);
@@ -1076,24 +1070,31 @@ final class SL_ESF_Property_Templates {
 				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
 					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
 				</a>
-				<?php if ( '' !== $favourite ) : ?>
-					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
-				<?php endif; ?>
 			</div>
 			<div class="sl-esf-card__body">
+				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
+				<?php if ( '' !== $price ) : ?>
+					<p class="sl-esf-card__price"><?php echo esc_html( $price ); ?></p>
+				<?php endif; ?>
 				<?php if ( '' !== $place ) : ?>
 					<p class="sl-esf-card__place"><?php echo esc_html( $place ); ?></p>
 				<?php endif; ?>
-				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
-				<?php if ( $facts ) : ?>
-					<p class="sl-esf-card__facts"><?php echo esc_html( implode( ' · ', $facts ) ); ?></p>
+				<?php if ( '' !== $amenities ) : ?>
+					<div class="sl-esf-card__amenities"><?php echo $amenities; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></div>
 				<?php endif; ?>
-				<p class="sl-esf-card__links">
+				<?php if ( '' !== $map_link ) : ?>
+					<hr class="sl-esf-card__rule" />
+					<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener">
+						<svg class="sl-esf-card__map-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+						<span><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></span>
+					</a>
+				<?php endif; ?>
+				<div class="sl-esf-card__actions">
 					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
-					<?php if ( '' !== $map_link ) : ?>
-						<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php if ( '' !== $favourite ) : ?>
+						<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
 					<?php endif; ?>
-				</p>
+				</div>
 			</div>
 		</article>
 		<?php

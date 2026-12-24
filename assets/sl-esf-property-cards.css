@@ -159,14 +159,14 @@
 	color: #fff;
 }
 
-/* A card */
+/* A card: the photo on the left (about 45%), the details on the right; stacked below 1025px. */
 .sl-esf-card {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	border-radius: var(--sl-card-radius);
-	background: #fff;
-	box-shadow: 0 1px 3px rgba(37, 90, 107, .12);
+	border: 1px solid var(--sl-card-text);
+	background: var(--sl-card-background);
 	color: var(--sl-card-text);
 	font-family: var(--sl-card-font-body);
 }
@@ -186,31 +186,14 @@
 
 .sl-esf-card__image { object-fit: cover; }
 
-.sl-esf-card__favourite {
-	position: absolute;
-	top: 12px;
-	right: 12px;
-	display: inline-flex;
-	padding: 6px;
-	border-radius: 50%;
-	background: rgba(255, 255, 255, .85);
-}
-
 .sl-esf-card__body {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
-	gap: 6px;
-	padding: 20px 20px 22px;
-}
-
-.sl-esf-card__place {
-	margin: 0;
-	color: var(--sl-card-accent-text);
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 1.2px;
-	text-transform: uppercase;
+	align-items: center;
+	gap: 10px;
+	padding: 24px 20px;
+	text-align: center;
 }
 
 .sl-esf-card__title {
@@ -225,21 +208,125 @@
 .sl-esf-card__title a:hover,
 .sl-esf-card__title a:focus-visible { text-decoration: underline; }
 
-.sl-esf-card__facts { margin: 0; font-size: 15px; }
+.sl-esf-card__price,
+.sl-esf-card__place { margin: 0; font-size: 16px; line-height: 1.4; }
 
-.sl-esf-card__links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 20px;
-	margin: auto 0 0;
-	padding-top: 12px;
-	font-size: 14px;
-	font-weight: 700;
+.sl-esf-card__amenities { width: 100%; text-align: left; }
+
+.sl-esf-card__amenities .sl-esf-amenities__list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
-.sl-esf-card__links a { color: var(--sl-card-text); }
-.sl-esf-card__links a:hover,
-.sl-esf-card__links a:focus-visible { color: var(--sl-card-accent-text); }
+.sl-esf-card__amenities .sl-esf-amenities__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+	line-height: 1.3;
+}
+
+.sl-esf-card__amenities .sl-esf-amenities__image {
+	flex: 0 0 auto;
+	width: 50px;
+	height: 50px;
+	object-fit: contain;
+}
+
+.sl-esf-card__rule {
+	width: 80%;
+	height: 0;
+	margin: 6px 0;
+	border: 0;
+	border-top: 2px solid var(--sl-card-text);
+}
+
+.sl-esf-card__map {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--sl-card-text);
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 1.2px;
+	text-transform: uppercase;
+}
+
+.sl-esf-card__map span { text-decoration: underline; text-underline-offset: 3px; }
+
+.sl-esf-card__map-icon { flex: 0 0 auto; }
+
+.sl-esf-card__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	margin-top: auto;
+	padding-top: 8px;
+}
+
+.sl-esf-card__view {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 24px;
+	border: 1px solid var(--sl-card-text);
+	background: var(--sl-card-text);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 1.2px;
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.sl-esf-card__view:hover,
+.sl-esf-card__view:focus-visible {
+	background: var(--sl-card-background);
+	color: var(--sl-card-text);
+}
+
+.sl-esf-card__map:hover,
+.sl-esf-card__map:focus-visible { color: var(--sl-card-accent-text); }
+
+.sl-esf-card__favourite { display: inline-flex; }
+
+@media (min-width: 1025px) {
+	.sl-esf-card { flex-direction: row; }
+
+	.sl-esf-card__media {
+		flex: 0 0 45%;
+		aspect-ratio: auto;
+		min-height: 260px;
+	}
+
+	.sl-esf-card__media-link,
+	.sl-esf-card__image { position: absolute; inset: 0; }
+}
+
+/* On a phone the heart sits on the photo, top right. */
+@media (max-width: 767px) {
+	.sl-esf-card__title { font-family: var(--sl-card-font-heading); font-size: 22px; }
+
+	.sl-esf-card__favourite {
+		position: absolute;
+		top: 12px;
+		right: 12px;
+		z-index: 2;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, .9);
+	}
+}
 
 /* Related properties on a property page */
 .sl-esf-related { margin: 56px 0 0; }
