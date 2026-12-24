@@ -431,6 +431,11 @@
 			track.style.gap = gap + 'px';
 			track.style.transform = loopEnabled ? 'translate3d(0,0,0)' : 'translate3d(-' + (slideStep * current) + 'px,0,0)';
 			root.classList.toggle('sl-esf-related-carousel--locked', maxIndex < 1);
+			// Opted-in carousels have nothing to press when there is nothing to scroll.
+			if (optedIn) {
+				if (prev) prev.hidden = maxIndex < 1;
+				if (next) next.hidden = maxIndex < 1;
+			}
 			updateDots();
 
 			if (animate === false) {

@@ -23,6 +23,9 @@ if ( ! function_exists( 'blueworx_store_views' ) ) {
 		] );
 	}
 }
+if ( isset( $_GET['sl_esf_fav_alert'] ) ) {
+	add_filter( 'sl_esf_favourites_send_to_sign_in', '__return_false' );
+}
 add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 
@@ -144,6 +147,17 @@ test.describe.serial('Favourites', () => {
     await page.click('#wp-submit');
     await page.waitForURL(/sl-fav-heart/, { timeout: 60_000 });
     await expect(page.locator('.sl-favourite-btn')).toHaveCount(1);
+  });
+
+  test('signed out, with the sign-in switched off: the old notice shows and the page stays', async ({ page }) => {
+    const dialogs = [];
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    await page.goto('/?pagename=sl-fav-heart&sl_esf_fav_alert=1');
+    const here = page.url();
+    await page.locator('.sl-favourite-btn').click();
+    await expect.poll(() => dialogs.length).toBe(1);
+    expect(dialogs[0]).toBe('Please log in to save favourites.');
+    expect(page.url()).toBe(here);
   });
 
   test('signed in: pressing the heart saves and the list shows it', async () => {

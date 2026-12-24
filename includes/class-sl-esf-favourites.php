@@ -139,10 +139,20 @@ final class SL_ESF_Favourites {
 			'action'      => self::AJAX_ACTION,
 			'loggedIn'    => is_user_logged_in(),
 			// The page that was pressed on is added by the script, so cached pages send people back to themselves.
-			'loginUrl'    => wp_login_url(),
+			'loginUrl'    => apply_filters( 'sl_esf_favourites_login_url', wp_login_url() ),
+			// While SureDash's portal is active, keep the old "please log in" notice. Filterable.
+			'sendToSignIn' => (bool) apply_filters( 'sl_esf_favourites_send_to_sign_in', ! self::suredash_active() ),
 			'loginNotice' => __( 'Please log in to save favourites.', 'blueworx-hiraste-enhancements' ),
 			'errorNotice' => __( 'Something went wrong.', 'blueworx-hiraste-enhancements' ),
 		] );
+	}
+
+	/**
+	 * Whether SureDash is running. The names are a best guess, so the filter above has the last word.
+	 */
+	private static function suredash_active(): bool {
+		return defined( 'SUREDASHBOARD_VER' ) || defined( 'SUREDASHBOARD_FILE' ) || defined( 'SUREDASH_VER' )
+			|| class_exists( 'SureDashboard\Loader' ) || class_exists( 'SureDashboard\Core\Loader' );
 	}
 
 	public static function get_user_favourites( $user_id ) {

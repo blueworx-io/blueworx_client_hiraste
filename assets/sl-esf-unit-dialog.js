@@ -62,7 +62,10 @@
 	});
 
 	dialog.addEventListener('click', function (e) {
-		if (e.target === dialog || e.target.closest('[data-sl-esf-unit-close]')) dialog.close();
+		if (e.target === dialog || e.target.closest('[data-sl-esf-unit-close]')) {
+			setUnitInUrl(null);
+			dialog.close();
+		}
 	});
 
 	document.addEventListener('click', function (e) {

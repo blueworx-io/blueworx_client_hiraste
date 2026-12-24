@@ -266,6 +266,7 @@
 	transform: translateY(-50%);
 }
 
+.sl-esf-related-carousel__arrow[hidden] { display: none; }
 .sl-esf-related-carousel__arrow--prev { left: 10px; }
 .sl-esf-related-carousel__arrow--next { right: 10px; }
 

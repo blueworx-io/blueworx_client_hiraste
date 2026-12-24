@@ -45,6 +45,7 @@ add_action( 'init', function () {
 	$picture = wp_insert_attachment( [ 'post_title' => 'Sec picture', 'post_mime_type' => 'image/png', 'post_status' => 'inherit', 'guid' => home_url( '/sec-picture.png' ) ] );
 	update_post_meta( $picture, '_wp_attached_file', 'sec-picture.png' );
 	update_post_meta( $picture, '_sl_esf_ps_fixture', '1' );
+	update_post_meta( $picture, '_wp_attachment_image_alt', 'A sunny pool' );
 
 	$ids = [];
 	foreach ( $names as $name ) {
@@ -79,7 +80,7 @@ add_action( 'init', function () {
 			$unit( 'Secunit Beta', 'publish', '6', '', '2' ),
 			$unit( 'Secunit Alpha', 'publish', '4', '2', '1' ),
 			$unit( 'Secunit Draft', 'draft', '2', '1', '1' ),
-			$unit( 'Secunit Delta', 'publish', '2', '1', '1' ),
+			$unit( 'Secunit Delta', 'publish', '0', '0', '1' ),
 			$unit( 'Secunit Echo', 'publish', '2', '1', '1' ),
 		];
 	};
@@ -175,10 +176,16 @@ test.describe.serial('Property section blocks', () => {
     // A fact with no value is left out.
     const beta = page.locator('.sl-esf-unit-card', { hasText: 'Secunit Beta' });
     expect(await beta.locator('.sl-esf-unit-card__fact').allTextContents()).toEqual(['Sleeps 6', '2 Bathrooms']);
+    // A fact of 0 is left out too.
+    const delta = page.locator('.sl-esf-unit-card', { hasText: 'Secunit Delta' });
+    expect(await delta.locator('.sl-esf-unit-card__fact').allTextContents()).toEqual(['1 Bathrooms']);
     // The picture and title sit in one button that the details dialog listens for.
     const open = alpha.locator('button.sl-esf-unit-card__open[data-sl-esf-unit]');
     await expect(open).toHaveAttribute('type', 'button');
     await expect(open.locator('img')).toHaveCount(1);
+    // The picture is decoration, so the button is named by the title alone.
+    await expect(open.locator('img')).toHaveAttribute('alt', '');
+    await expect(open).toHaveAccessibleName('Secunit Alpha');
     await expect(open.locator('.sl-esf-unit-card__title')).toHaveText('Secunit Alpha');
     expect(await page.content()).not.toMatch(PHP_ERROR);
   });

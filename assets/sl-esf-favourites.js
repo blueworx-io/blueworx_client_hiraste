@@ -5,6 +5,11 @@
 		if (button.classList.contains('is-loading')) return;
 
 		if (!config.loggedIn) {
+			// While the old portal is active, keep the old notice.
+			if (!config.sendToSignIn) { // localized booleans arrive as "1" or ""
+				alert(config.loginNotice || 'Please log in to save favourites.');
+				return;
+			}
 			// Sign in, then come back to this page. The address is added here, not in PHP, so cached pages work.
 			var base = config.loginUrl || '/wp-login.php';
 			window.location.href = base + (base.indexOf('?') === -1 ? '?' : '&') + 'redirect_to=' + encodeURIComponent(window.location.href);

@@ -234,6 +234,7 @@ final class SL_ESF_Property_Sections {
 				false,
 				array(
 					'class'   => 'sl-esf-unit-card__image',
+					'alt'     => '',
 					'loading' => 'lazy',
 				)
 			) : '';
@@ -271,7 +272,7 @@ final class SL_ESF_Property_Sections {
 		$facts   = '';
 		foreach ( $formats as $field => $format ) {
 			$value = trim( (string) sl_esf_field( $field, $unit_id ) );
-			if ( '' !== $value ) {
+			if ( '' !== $value && ! ( is_numeric( $value ) && 0.0 === (float) $value ) ) {
 				$facts .= '<li class="sl-esf-unit-card__fact">' . esc_html( sprintf( $format, $value ) ) . '</li>';
 			}
 		}

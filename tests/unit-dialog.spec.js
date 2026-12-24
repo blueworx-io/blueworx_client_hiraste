@@ -137,9 +137,11 @@ test.describe.serial('Unit details dialog', () => {
 
   test('shows Loading… then a failure message when the details do not arrive', async ({ page }) => {
     await page.goto('/?property=sl-ud-units');
-    await page.route('**/sl-esf/v1/unit/**', (route) => route.fulfill({ status: 500, body: '{}' }));
-    await page.route('**rest_route=*sl-esf*unit*', (route) => route.fulfill({ status: 500, body: '{}' }));
+    const fail = async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.fulfill({ status: 500, body: '{}' }); };
+    await page.route('**/sl-esf/v1/unit/**', fail);
+    await page.route('**rest_route=*sl-esf*unit*', fail);
     await card(page, 'Udunit Full').click();
+    await expect(page.locator('dialog.sl-esf-unit-dialog')).toContainText('Loading…');
     await expect(page.locator('dialog.sl-esf-unit-dialog')).toContainText('Sorry, this unit could not be loaded.');
   });
 
@@ -175,7 +177,7 @@ test.describe.serial('Unit details dialog', () => {
     expect(new URL(page.url()).searchParams.get('unit_id')).toBe(String(ids['ud-full']));
     expect(new URL(page.url()).searchParams.get('property')).toBe('sl-ud-units');
     await page.getByRole('button', { name: 'Close' }).click();
-    expect(new URL(page.url()).searchParams.has('unit_id')).toBe(false);
+    await expect(page).not.toHaveURL(/[?&]unit_id=/);
     expect(new URL(page.url()).searchParams.get('property')).toBe('sl-ud-units');
   });
 

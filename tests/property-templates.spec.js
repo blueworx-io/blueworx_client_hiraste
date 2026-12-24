@@ -375,7 +375,7 @@ test.describe.serial('Built-in property templates', () => {
   test('the settings page holds the four switches in the admin design, all off to begin with', async () => {
     await admin.page.goto(SETTINGS);
     await expect(admin.page.locator('h1.bw-pagehead__h1')).toHaveText('Property templates');
-    for (const key of ['search', 'archive', 'related']) {
+    for (const key of ['search', 'archive', 'related', 'single']) {
       await expect(admin.page.locator(`input[name="templates[${key}]"]`)).not.toBeChecked();
     }
     await expect(admin.page.locator('.bw-switch')).toHaveCount(4);

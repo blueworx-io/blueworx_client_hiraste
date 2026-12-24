@@ -49,8 +49,8 @@ Current enhancements include:
 * Added: New blocks for collections and destinations, and for favourites.
 * Added: Property pages can now be drawn by the plugin. Switch this on in Settings > Property templates.
 * Added: Unit details open in a pop-up on the property page.
-* Added: Visitors who are signed out and press the heart are sent to sign in.
-* Added: Saved properties now show in a Favourites tab in the account dashboard.
+* Added: Saved properties now show in a Favourites tab in the account dashboard of the Enhance theme.
+* Changed: Visitors who are signed out and press the heart are sent to sign in once the old portal is switched off. Until then they see the same message as before.
 
 = 0.18.0 =
 * Changed: Properties, units, reviews and their details now come from the Hiraste plugin, so ACF PRO can be removed.
