@@ -1,0 +1,54 @@
+<!-- Header: goes in a new Spectra Pro header "Hirasté header (new)", made the default for all pages at switch-over (runbook step 9). The current header 4623 stays as the undo.
+Desktop: MENU drawer button left, logo centre, Register / Login / Search right. Phones and tablets: drawer button, logo, Search; Register and Login move into the drawer.
+Fixed to the top, see-through over a page that opens with a photo, solid and smaller on scroll: all done by the hr-header rules in site.css (no script). Pages mark their photo with the hr-over-photo class on the block after it; keep that class.
+Login goes to the theme's sign-in screen (/customer-dashboard/ shows "Sign in" to signed-out visitors). Register goes to the new sign-up page (/sign-up/), so publish that page before this header.
+-->
+<!-- wp:group {"align":"full","className":"hr-header","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull hr-header"><!-- wp:group {"className":"hr-header__bar","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between","verticalAlignment":"center"}} -->
+<div class="wp-block-group hr-header__bar"><!-- wp:group {"className":"hr-header__left","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"left"}} -->
+<div class="wp-block-group hr-header__left"><!-- wp:navigation {"overlayMenu":"always","icon":"handle","overlayBackgroundColor":"bg","overlayTextColor":"primary","className":"hr-nav","layout":{"type":"flex","orientation":"vertical"}} -->
+<!-- wp:navigation-link {"label":"Destinations","url":"/destinations/","kind":"custom","isTopLevelLink":true} /-->
+
+<!-- wp:navigation-link {"label":"Collections","url":"/collections/","kind":"custom","isTopLevelLink":true} /-->
+
+<!-- wp:navigation-link {"label":"About Us","url":"/about-us/","kind":"custom","isTopLevelLink":true} /-->
+
+<!-- wp:navigation-link {"label":"Contact Us","url":"/contact-us/","kind":"custom","isTopLevelLink":true} /-->
+
+<!-- wp:navigation-link {"label":"Blog","url":"/blog/","kind":"custom","isTopLevelLink":true} /-->
+
+<!-- wp:navigation-link {"label":"Register","url":"/sign-up/","kind":"custom","isTopLevelLink":true,"className":"hr-drawer-button hr-drawer-only"} /-->
+
+<!-- wp:navigation-link {"label":"Login","url":"/customer-dashboard/","kind":"custom","isTopLevelLink":true,"className":"hr-drawer-button hr-drawer-only"} /-->
+
+<!-- wp:navigation-link {"label":"Advanced search","url":"/advanced-search/","kind":"custom","isTopLevelLink":true,"className":"hr-drawer-button"} /-->
+<!-- /wp:navigation --></div>
+<!-- /wp:group -->
+
+<!-- wp:group {"className":"hr-header__logo","layout":{"type":"default"}} -->
+<div class="wp-block-group hr-header__logo"><!-- wp:image {"id":4214,"sizeSlug":"full","linkDestination":"custom","className":"hr-logo-light"} -->
+<figure class="wp-block-image size-full hr-logo-light"><a href="/"><img src="https://res.cloudinary.com/dwzmujon3/images/f_auto,q_auto/v1779372705/WordPress/Hiraste_Header_Logo_Light-1/Hiraste_Header_Logo_Light-1.svg?_i=AA" alt="Hirasté home" class="wp-image-4214"/></a></figure>
+<!-- /wp:image -->
+
+<!-- wp:image {"id":4212,"sizeSlug":"full","linkDestination":"custom","className":"hr-logo-dark"} -->
+<figure class="wp-block-image size-full hr-logo-dark"><a href="/"><img src="https://res.cloudinary.com/dwzmujon3/images/f_auto,q_auto/v1779371999/WordPress/Hiraste_Header_Logo_Dark/Hiraste_Header_Logo_Dark.svg?_i=AA" alt="Hirasté home" class="wp-image-4212"/></a></figure>
+<!-- /wp:image --></div>
+<!-- /wp:group -->
+
+<!-- wp:group {"className":"hr-header__right","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"right"}} -->
+<div class="wp-block-group hr-header__right"><!-- wp:buttons {"className":"hr-header__account"} -->
+<div class="wp-block-buttons hr-header__account"><!-- wp:button {"className":"is-style-outline"} -->
+<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="/sign-up/">register</a></div>
+<!-- /wp:button -->
+
+<!-- wp:button {"className":"is-style-outline"} -->
+<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="/customer-dashboard/">login</a></div>
+<!-- /wp:button --></div>
+<!-- /wp:buttons -->
+
+<!-- wp:image {"id":250,"sizeSlug":"full","linkDestination":"custom","className":"hr-header__search"} -->
+<figure class="wp-block-image size-full hr-header__search"><a href="/advanced-search/"><img src="https://res.cloudinary.com/dwzmujon3/images/f_auto,q_auto/v1774526922/WordPress/search_icon/search_icon.svg?_i=AA" alt="Search" class="wp-image-250"/></a></figure>
+<!-- /wp:image --></div>
+<!-- /wp:group --></div>
+<!-- /wp:group --></div>
+<!-- /wp:group -->
