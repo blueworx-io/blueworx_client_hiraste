@@ -6,7 +6,7 @@ Nothing here has been loaded onto any site. Each file was checked to read as cle
 
 ## Placeholders to fill in
 
-- Footer social icons: email goes to hello@hiraste.com. Facebook, Instagram, X and Pinterest link nowhere on the live site, so they have no address yet. Each is named "FILL IN: ... link" in the editor. An icon with no address does not show to visitors, so the footer shows no icons until they are filled in.
+- Footer social icons: plain icons with no links, as on live. Email and Pinterest use WordPress's drawings, a close match to live's icon font.
 - Sign-up page: the SureForms form ID. Build the registration form first (fields are listed at the top of signup.html), then put its ID in the form block.
 - Picture descriptions (alt text): live's were file names, so every content image is left with an empty description. Add real ones for pictures that carry meaning (About Us photos, Home quote, sign-offs).
 - Fonts: none to fill. The plugin (0.20.1 on) adds Merriweather, Nunito Sans and Square Peg; pick Merriweather for headings and Nunito Sans for body on the Design screen (see design.md).
@@ -94,7 +94,7 @@ Nothing here has been loaded onto any site. Each file was checked to read as cle
 
 ## Review points left open
 
-- Footer social icons have empty addresses: placeholders until Hirasté sends the links.
+- Footer social icons link nowhere, as on live.
 - Data/Privacy says "via this form" with no form on the page: needs your decision.
 - Press and media and General Feedback have a "Booking Enquiry" heading and an "On the other hand" line with no form, as live. Reads oddly; say if it should change.
 - Sign-up form ID is 0 until the form is built; the runbook keeps the page as a draft until then.

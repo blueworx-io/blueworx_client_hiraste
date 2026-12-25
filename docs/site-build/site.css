@@ -287,8 +287,36 @@ FOOTER
 	border-color: currentColor;
 }
 
-.hr-footer .hr-footer__social .wp-social-link {
+/* Footer icons: plain icons with no links, as live. Stacked and right-aligned, in a centred row on phones. */
+.hr-footer__social {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--space-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
 	color: var(--color-accent);
+}
+
+.hr-footer__social-icon {
+	display: flex;
+}
+
+.hr-footer__social-icon:hover {
+	color: var(--color-bg);
+}
+
+.hr-footer__social-icon svg {
+	fill: currentColor;
+}
+
+@media (max-width: 767px) {
+	.hr-footer__social {
+		flex-direction: row;
+		justify-content: center;
+		gap: var(--space-4);
+	}
 }
 
 .hr-footer__bottom {
