@@ -9,7 +9,7 @@ Nothing here has been loaded onto any site. Each file was checked to read as cle
 - Footer social icons: email, Facebook, Instagram, X and Pinterest have no address yet. Each is named "FILL IN: ... link" in the editor. An icon with no address does not show to visitors, so the footer shows no icons until they are filled in.
 - Sign-up page: the SureForms form ID. Build the registration form first (fields are listed at the top of signup.html), then put its ID in the form block.
 - Picture descriptions (alt text): live's were file names, so every content image is left with an empty description. Add real ones for pictures that carry meaning (About Us photos, Home quote, sign-offs).
-- Fonts: none to fill. The plugin (0.20.0 on) adds Merriweather, Nunito Sans and Square Peg; pick Merriweather for headings and Nunito Sans for body on the Design screen (see design.md).
+- Fonts: none to fill. The plugin (0.20.1 on) adds Merriweather, Nunito Sans and Square Peg; pick Merriweather for headings and Nunito Sans for body on the Design screen (see design.md).
 - Copyright year in the footer is typed in as 2026.
 
 ## Header (header.html)

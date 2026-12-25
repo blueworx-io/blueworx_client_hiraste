@@ -29,7 +29,7 @@ Worked out by the theme, not set here:
 | Label font | Nunito Sans |
 | Heading sizes | Standard |
 
-- The Hirasté plugin (0.20.0 on) adds Merriweather, Nunito Sans and Square Peg to this font list, from font files it carries. Install the plugin first (runbook step 2), then pick Merriweather for headings and Nunito Sans for body and labels. If they are missing from the list, the plugin's font files are missing.
+- The Hirasté plugin (0.20.1 on) adds Merriweather, Nunito Sans and Square Peg to this font list, from font files it carries. Install the plugin first (runbook step 2), then pick Merriweather for headings and Nunito Sans for body and labels. If they are missing from the list, the plugin's font files are missing.
 - Square Peg (the handwriting used for "Hand Picked Properties" and the sign-off) is not a theme font slot. The plugin gives it to the whole site as `--font-script`, which the site CSS uses. Leave it out of the three font settings.
 - Figma's page title is 66px; the theme's Standard scale is smaller. Large is closer but makes every heading bigger. Standard is the safer pick; compare on staging.
 - Live buttons have extra letter spacing. The theme has no named letter spacing, so it is dropped.

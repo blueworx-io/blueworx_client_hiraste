@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.20.0
+Stable tag: 0.20.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.20.1 =
+* Added: Merriweather, Nunito Sans and Square Peg now come with the plugin, so they can be picked in the theme's Design screen. Nothing loads from Google.
 
 = 0.20.0 =
 * Added: Unit and review pages, which had nothing on them, now take visitors to their property.

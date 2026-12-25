@@ -49,6 +49,16 @@ test.describe.serial('Hiraste fonts', () => {
     expect(fonts).toEqual({ 'square-peg': '"Square Peg", cursive' });
   });
 
+  test('with the real files in place, all three fonts are offered', async ({ request }) => {
+    test.skip(!shipped() || made.length > 0, 'the real font files are not in place');
+    const fonts = await (await request.get('/?sl_esf_fonts=1')).json();
+    expect(fonts).toEqual({
+      merriweather: '"Merriweather", Georgia, "Times New Roman", serif',
+      'nunito-sans': '"Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+      'square-peg': '"Square Peg", cursive',
+    });
+  });
+
   test('Square Peg is the site-wide script font', async ({ page }) => {
     test.skip(!shipped() && made.length === 0, 'no Square Peg file');
     await page.goto('/');

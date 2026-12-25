@@ -15,20 +15,20 @@ Undo for the whole job: restore this backup.
 
 Upload and replace with these two zips:
 
-- Plugin: blueworx-client-hiraste-0.20.0.zip (Plugins > Add New > Upload, replace current).
+- Plugin: blueworx-client-hiraste-0.20.1.zip (Plugins > Add New > Upload, replace current).
 - Theme: blueworx-labs-wordpress-theme-2.52.0.zip (Appearance > Themes > Add New > Upload, replace current). Install only; do not activate yet. 2.52.0 is the oldest theme version the site CSS works with.
 
 Also confirm SureForms Pro is active: the sign-up form needs its User Registration action.
 Visitors see: no change (the theme is not active yet).
-Check: Plugins shows Hirasté 0.20.0; Themes shows Enhance 2.52.0 installed.
+Check: Plugins shows Hirasté 0.20.1; Themes shows Enhance 2.52.0 installed.
 Undo: upload the previous plugin zip.
 
 ## 3. Design screen
 
-Set BlueWorx > Design as listed in design.md (Merriweather headings, Nunito Sans body and labels). The three Hiraste fonts appear in the list only once their files ship in the plugin (assets/fonts/hiraste/). If they are not there yet, pick "Classic serif" for headings and "Device font" for body, and come back to this step when a plugin release adds the files.
+Set BlueWorx > Design as listed in design.md (Merriweather headings, Nunito Sans body and labels). The plugin (0.20.1 on) carries the three Hiraste fonts, so they appear in the list.
 If the Design screen only appears once the Enhance theme is active, do this step straight after step 9 instead.
 Visitors see: no change.
-Check: the fonts list has Merriweather, Nunito Sans and Square Peg (if the plugin ships them), and the reference page shows teal, orange, mint, near-black and cream with square corners.
+Check: the fonts list has Merriweather, Nunito Sans and Square Peg, and the reference page shows teal, orange, mint, near-black and cream with square corners.
 Undo: put back the previous values (note them before changing).
 
 ## 4. Sign-up form and page
