@@ -1184,10 +1184,11 @@ final class SL_ESF_Property_Templates {
 		$image   = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-related-card__image', 'loading' => 'lazy', 'alt' => '' ] );
 		$tagline = trim( (string) sl_esf_field( 'tagline', $property_id ) );
 
+		// The live site's own drawings (a house, three people, a bed), the same as the property page's overview.
 		$icons = [
-			'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), '<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/>' ],
-			'total_guests'   => [ __( 'Guests', 'blueworx-hiraste-enhancements' ), '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' ],
-			'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>' ],
+			'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), 'units' ],
+			'total_guests'   => [ __( 'Guests', 'blueworx-hiraste-enhancements' ), 'sleeps' ],
+			'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), 'bedrooms' ],
 		];
 		$facts = '';
 		foreach ( $icons as $field => $fact ) {
@@ -1196,7 +1197,7 @@ final class SL_ESF_Property_Templates {
 				continue;
 			}
 			$facts .= '<li class="sl-esf-related-card__fact">'
-				. '<svg class="sl-esf-related-card__fact-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $fact[1] . '</svg>'
+				. SL_ESF_Property_Sections::icon( $fact[1], 'sl-esf-related-card__fact-icon' )
 				. '<span class="sl-esf-related-card__fact-value">' . esc_html( $value ) . '</span>'
 				. '<span class="sl-esf-related-card__fact-label">' . esc_html( $fact[0] ) . '</span>'
 				. '</li>';
