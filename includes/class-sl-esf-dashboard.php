@@ -24,6 +24,32 @@ final class SL_ESF_Dashboard {
 	public function __construct() {
 		// After the theme has registered its own dashboard stylesheet (default priority).
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 20 );
+		// The dashboard has its own side menu with a way back home, so no site header or search strip above it.
+		add_filter( 'body_class', array( $this, 'body_class' ) );
+		add_filter( 'sl_esf_show_site_search', array( $this, 'hide_site_search' ) );
+	}
+
+	/**
+	 * Marks the dashboard page, so its stylesheet can hide the site header there.
+	 *
+	 * @param string[] $classes Body classes.
+	 * @return string[]
+	 */
+	public function body_class( $classes ) {
+		if ( self::is_dashboard_page() ) {
+			$classes[] = 'sl-esf-dashboard-page';
+		}
+		return $classes;
+	}
+
+	/**
+	 * No search strip on the dashboard page.
+	 *
+	 * @param bool $show Whether the strip is shown.
+	 * @return bool
+	 */
+	public function hide_site_search( $show ) {
+		return $show && ! self::is_dashboard_page();
 	}
 
 	/**

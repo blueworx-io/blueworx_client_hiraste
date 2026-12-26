@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.21.0
+Stable tag: 0.21.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.21.1 =
+* Changed: The customer dashboard page shows no site header or search strip; its own side menu has the way back home.
 
 = 0.21.0 =
 * Changed: The header, footer, search strip, headings and buttons look as they do on the live site.

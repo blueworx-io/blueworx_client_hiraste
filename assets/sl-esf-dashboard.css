@@ -5,8 +5,14 @@
  * Inter. This file is loaded on that page only. It points the design system's own colour, font, corner and shadow
  * settings at the Hirasté theme values, so everything inside the dashboard follows at once, then sets the few things
  * the settings cannot reach: Merriweather 400 headings, the teal active tab, the square outlined buttons and the
- * grid of shortcut cards. Every rule sits under .bw-admin.blueworx-store, which only the dashboard carries.
+ * grid of shortcut cards. Every rule sits under .bw-admin.blueworx-store, which only the dashboard carries, except the
+ * one that hides the site header, which sits under the page's own body class.
  */
+
+/* No site header on the dashboard page: the dashboard has its own side menu with a way back home. */
+.sl-esf-dashboard-page .spectra-header-template {
+	display: none;
+}
 
 /* Hirasté values the theme has no named style for. */
 .bw-admin.blueworx-store {
