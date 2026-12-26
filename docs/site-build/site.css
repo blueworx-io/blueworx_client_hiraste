@@ -85,8 +85,9 @@ HEADER
 The plugin's search strip comes first and scrolls away; the header under it then
 sticks to the top of the window, the same height all the way down, as live.
 The header keeps its height in the page so nothing slides under it, except on a page
-that opens with a photo (the plugin's hero section, or any first block given the class
-hr-header-over, which must leave the header's height free at its top):
+that opens with a photo (the plugin's hero section, property banner, listing picture
+header or blog banner, or any first block given the class hr-header-over, which must
+leave the header's height free at its top):
 there the header takes no room and sits over the top of the photo, see-through with a
 light blur, white words and the light logo. Once the visitor scrolls it turns cream with
 teal words and the dark logo. Browsers that can't tie styles to scrolling get the cream bar.
@@ -353,13 +354,13 @@ header:has(> .hr-header) {
 }
 
 /* A page that opens with a photo: the header takes no room, so the photo starts at the top. */
-body:has(.hiraste-sr-hero, .hr-header-over) .hr-header {
+body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker) .hr-header {
 	height: 0;
 }
 
 /* ...and the theme's space above the page content goes, so the photo meets the search strip.
    A coloured title band also starts right under the header, as on live. */
-body:has(.hiraste-sr-hero, .hr-header-over, .hr-title-band) .blueworx-main {
+body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker, .hr-title-band) .blueworx-main {
 	padding-top: 0;
 }
 
@@ -405,25 +406,25 @@ body:has(.hiraste-sr-hero, .hr-header-over, .hr-title-band) .blueworx-main {
 		}
 	}
 
-	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header__bar {
+	body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker) .hr-header__bar {
 		animation: hr-header-colours step-end both;
 		animation-timeline: scroll(root);
 		animation-range: 0 var(--space-3);
 	}
 
-	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header__bar::before {
+	body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker) .hr-header__bar::before {
 		animation: hr-header-layer linear both;
 		animation-timeline: scroll(root);
 		animation-range: 0 var(--space-3);
 	}
 
-	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header .hr-logo-light {
+	body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker) .hr-header .hr-logo-light {
 		animation: hr-logo-hide step-end both;
 		animation-timeline: scroll(root);
 		animation-range: 0 var(--space-3);
 	}
 
-	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header .hr-logo-dark {
+	body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-esf-page__header--picture, .sl-esf-blog-marker) .hr-header .hr-logo-dark {
 		animation: hr-logo-show step-end both;
 		animation-timeline: scroll(root);
 		animation-range: 0 var(--space-3);
