@@ -30,8 +30,8 @@ add_shortcode( 'sl_esf_test_dashboard', function () {
 		. '</div></div></main></div></div></div>';
 } );
 add_action( 'wp_head', function () {
-	// The theme's colour, the design system's icon box and the theme's rule for every <main>.
-	echo '<style>:root{--color-primary:#255a6b;--color-on-primary:#ffffff}.bw-icon{display:inline-flex;width:16px;height:16px}.blueworx-store__shell{display:flex}.blueworx-store__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.blueworx-store__quicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}:where(main){max-width:1280px;margin:0 auto}</style>';
+	// The theme's colour and spacing steps (its standard 4px scale), the design system's icon box and the theme's rule for every <main>.
+	echo '<style>:root{--color-primary:#255a6b;--color-on-primary:#ffffff;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px}.bw-icon{display:inline-flex;width:16px;height:16px}.blueworx-store__shell{display:flex}.blueworx-store__main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.blueworx-store__quicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}:where(main){max-width:1280px;margin:0 auto}</style>';
 } );
 // The theme serves the dashboard as a page of its own, with nothing around it; so does this copy.
 add_action( 'template_redirect', function () {
