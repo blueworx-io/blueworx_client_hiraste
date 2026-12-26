@@ -150,10 +150,10 @@ test.describe.serial('Result card', () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(SEARCH, { timeout: 90_000 });
     const full = card(page, 'Rcx Full');
-    // Drawn once, inside the photo box, and that box is what it is placed against.
-    await expect(full.locator('.sl-esf-card__media .sl-esf-card__favourite')).toHaveCount(1);
+    // Drawn once, in the actions row after View property; on a phone it is placed against the card, over the photo.
+    await expect(full.locator('.sl-esf-card__actions > .sl-esf-card__view + .sl-esf-card__favourite')).toHaveCount(1);
     await expect(full.locator('.sl-esf-card__favourite')).toHaveCount(1);
-    expect(await full.locator('.sl-esf-card__favourite').evaluate((el) => getComputedStyle(el.closest('.sl-esf-card__media')).position)).toBe('relative');
+    expect(await full.locator('.sl-esf-card__favourite').evaluate((el) => getComputedStyle(el).position)).toBe('absolute');
     await expect(full.locator('.sl-esf-card__favourite button')).toHaveAttribute('aria-label', 'Toggle favourite: Rcx Full');
     const media = await full.locator('.sl-esf-card__media').boundingBox();
     const heart = await full.locator('.sl-esf-card__favourite').boundingBox();
@@ -187,5 +187,29 @@ test.describe.serial('Result card', () => {
     const heart = await full.locator('.sl-esf-card__favourite').boundingBox();
     expect(heart.x).toBeGreaterThan(view.x);
     expect(heart.x).toBeGreaterThanOrEqual(body.x);
+    // As live: the heart sits just after the button (20px), level with it.
+    expect(Math.round(heart.x - (view.x + view.width))).toBe(20);
+    expect(Math.abs((heart.y + heart.height / 2) - (view.y + view.height / 2))).toBeLessThan(2);
+  });
+
+  test('on a wide screen the card is drawn as live: half photo, details left-aligned, orange name and button', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(SEARCH, { timeout: 90_000 });
+    const full = card(page, 'Rcx Full');
+    const box = await full.boundingBox();
+    const media = await full.locator('.sl-esf-card__media').boundingBox();
+    const body = await full.locator('.sl-esf-card__body').boundingBox();
+    // The photo takes half the card (less half the 20px gap) and is at least 600px tall.
+    expect(Math.abs(media.width - (box.width - 2 - 20) / 2)).toBeLessThan(1);
+    expect(media.height).toBeGreaterThanOrEqual(600);
+    expect(Math.round(body.x - (media.x + media.width))).toBe(20);
+    // Name, place and the button all start at the left edge of the details.
+    for (const sel of ['.sl-esf-card__title', '.sl-esf-card__place', '.sl-esf-card__view', '.sl-esf-card__map']) {
+      expect(Math.abs((await full.locator(sel).boundingBox()).x - body.x), sel).toBeLessThan(1);
+    }
+    const title = await full.locator('.sl-esf-card__title').evaluate((el) => { const c = getComputedStyle(el); return [c.textTransform, c.color, c.fontSize]; });
+    expect(title).toEqual(['uppercase', 'rgb(231, 163, 73)', '25px']);
+    const view = await full.locator('.sl-esf-card__view').evaluate((el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.color, c.paddingTop, c.paddingLeft]; });
+    expect(view).toEqual(['rgb(231, 163, 73)', 'rgb(37, 90, 107)', '16px', '32px']);
   });
 });

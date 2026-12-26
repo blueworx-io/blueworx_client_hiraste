@@ -1,0 +1,422 @@
+/*
+ * The blog, its archives and each post, in the live site's look. Loaded on those pages only (class-sl-esf-blog.php),
+ * which carry the body class sl-esf-blog. The theme draws the markup; this restyles it.
+ *
+ * Sizes the theme has no named style for are set once below as --hr-blog-* values.
+ */
+
+.sl-esf-blog {
+	--hr-blog-width: 1260px;
+	--hr-blog-edge: 20px;
+	--hr-blog-gap: 50px;
+	--hr-blog-space: 100px;
+	--hr-blog-banner-top: 175px;
+	--hr-blog-banner-bottom: 75px;
+	--hr-blog-title-size: 62px;
+	--hr-blog-overlay: rgb(0 0 0 / 40%);
+	--hr-blog-muted: #6e7a84;
+	--hr-blog-line: #e6e9ec;
+	--hr-blog-line-strong: #a3afb7;
+	--hr-blog-small: 11px;
+	--hr-blog-card-title: 24px;
+	--hr-blog-card-space: 32px;
+	--hr-blog-card-gap: 25px;
+	--hr-blog-grid-pad: 0px;
+	--hr-blog-page-box: 34px;
+	--hr-blog-page-text: 16px;
+	--hr-blog-meta-text: 16px;
+	--hr-blog-meta-cat: 16px;
+	--hr-blog-text: 18px;
+	--hr-blog-h2: 28px;
+	--hr-blog-h3: 22px;
+}
+
+@media (max-width: 767px) {
+	.sl-esf-blog {
+		--hr-blog-space: 45px;
+		--hr-blog-banner-top: 150px;
+		--hr-blog-banner-bottom: 50px;
+		--hr-blog-title-size: 42px;
+		--hr-blog-card-title: 19px;
+		--hr-blog-card-space: 28px;
+		--hr-blog-grid-pad: 25px;
+		--hr-blog-page-box: 30px;
+		--hr-blog-page-text: 14px;
+		--hr-blog-meta-text: 11.2px;
+		--hr-blog-meta-cat: 14px;
+		--hr-blog-text: 15px;
+		--hr-blog-h2: 18px;
+		--hr-blog-h3: 16px;
+	}
+}
+
+/* The page runs edge to edge: the banner is full width, the cards and the post's text sit in their own widths. */
+.sl-esf-blog .blueworx-main {
+	max-width: none;
+	margin: 0;
+	padding: 0 0 var(--hr-blog-space);
+}
+
+/* The reading bar along the top of a post: live has none. */
+.sl-esf-blog .blueworx-progress {
+	display: none;
+}
+
+
+/* ---------- The banner: a photo with a dark wash, the title in white in the middle ---------- */
+
+.sl-esf-blog .blueworx-list__head,
+.sl-esf-blog .blueworx-post__head {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	max-width: none;
+	margin: 0;
+	padding: var(--hr-blog-banner-top) max(var(--hr-blog-edge), calc((100% - var(--hr-blog-width)) / 2)) var(--hr-blog-banner-bottom);
+	color: var(--color-on-primary);
+	text-align: center;
+}
+
+/* On a list the photo is the Blog page's own picture, behind an orange ground as on live. */
+.sl-esf-blog .blueworx-list__head {
+	margin-bottom: var(--hr-blog-space);
+	background:
+		linear-gradient(var(--hr-blog-overlay), var(--hr-blog-overlay)),
+		var(--hr-blog-banner-image, none) center / cover no-repeat,
+		var(--color-accent);
+}
+
+.sl-esf-blog .blueworx-page__head .blueworx-page__title {
+	margin: 0.4em 0;
+	color: inherit;
+	font-family: var(--font-heading);
+	font-size: var(--hr-blog-title-size);
+	font-weight: 400;
+	line-height: 1.2;
+}
+
+.sl-esf-blog .blueworx-list__description {
+	color: inherit;
+}
+
+
+/* ---------- The cards: three columns of masonry, no boxes ---------- */
+
+.sl-esf-blog .blueworx-posts {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	align-items: start;
+	gap: 0 var(--hr-blog-gap);
+	width: min(var(--hr-blog-width), 100% - var(--hr-blog-edge) * 2);
+	margin: 0 auto;
+	padding-top: var(--hr-blog-grid-pad);
+}
+
+/* Masonry once sl-esf-blog.js has measured the cards: 1px rows, each card spanning its own height. */
+.sl-esf-blog .blueworx-posts.sl-esf-blog-masonry {
+	grid-auto-rows: 1px;
+}
+
+@media (max-width: 1024px) {
+	.sl-esf-blog .blueworx-posts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 767px) {
+	.sl-esf-blog .blueworx-posts {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* The space under each card is part of the card, so the masonry rows add up. */
+.sl-esf-blog .blueworx-card {
+	overflow: visible;
+	padding-bottom: calc(var(--hr-blog-card-space) + var(--hr-blog-card-gap) * 2);
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+/* The picture keeps its own shape. */
+.sl-esf-blog .blueworx-card__image {
+	aspect-ratio: auto;
+	background: none;
+}
+
+.sl-esf-blog .blueworx-card__image img {
+	height: auto;
+}
+
+.sl-esf-blog .blueworx-card__body {
+	gap: 0;
+	padding: var(--hr-blog-card-space) 0 0;
+}
+
+/* The category: small orange capitals over the title. */
+.sl-esf-blog .blueworx-card__category {
+	align-self: flex-start;
+	margin-bottom: var(--hr-blog-small);
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	color: var(--color-accent);
+	font-size: var(--hr-blog-small);
+	font-weight: 600;
+	line-height: 1.5;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.sl-esf-blog .blueworx-card__title {
+	font-family: var(--font-heading);
+	font-size: var(--hr-blog-card-title);
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: -0.04em;
+}
+
+.sl-esf-blog .blueworx-card__title a {
+	color: var(--color-primary);
+	font-weight: 400;
+}
+
+.sl-esf-blog .blueworx-card__excerpt {
+	margin-top: var(--space-4);
+	color: var(--color-primary);
+	font-size: var(--text-body);
+	line-height: 1.6;
+}
+
+/* The by-line: "HELLO HIRASTE • 4 MIN READ" in small grey capitals; no date. */
+.sl-esf-blog .blueworx-card__body .blueworx-post__meta {
+	gap: 0;
+	margin: 1.5em 0 0;
+	padding: 0;
+	color: var(--color-primary);
+	font-size: var(--hr-blog-small);
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.sl-esf-blog .blueworx-card .blueworx-post__date {
+	display: none;
+}
+
+.sl-esf-blog .blueworx-card .blueworx-post__author {
+	color: var(--hr-blog-muted);
+}
+
+.sl-esf-blog .blueworx-card .blueworx-post__author + .blueworx-post__read::before {
+	content: "\2022";
+	margin: 0 0.5em;
+	color: var(--hr-blog-muted);
+}
+
+
+/* ---------- Page numbers: small bordered squares in orange ---------- */
+
+.sl-esf-blog .blueworx-pagination {
+	margin: calc(60px - var(--hr-blog-card-gap) * 2 + var(--hr-blog-grid-pad)) 0 0;
+	padding-left: var(--space-4);
+}
+
+.sl-esf-blog .blueworx-pagination .nav-links {
+	gap: 5px;
+}
+
+.sl-esf-blog .blueworx-pagination .page-numbers {
+	box-sizing: border-box;
+	min-width: var(--hr-blog-page-box);
+	min-height: var(--hr-blog-page-box);
+	padding: 0;
+	border: 1px solid var(--hr-blog-line);
+	border-radius: 0;
+	color: var(--color-accent);
+	font-size: var(--hr-blog-page-text);
+	font-weight: 400;
+	line-height: 1;
+}
+
+.sl-esf-blog .blueworx-pagination .page-numbers.current {
+	border-color: var(--hr-blog-line-strong);
+	background: none;
+	color: var(--color-accent);
+}
+
+.sl-esf-blog .blueworx-pagination a.page-numbers:hover,
+.sl-esf-blog .blueworx-pagination a.page-numbers:focus-visible {
+	border-color: var(--hr-blog-line-strong);
+	color: var(--color-accent);
+}
+
+/* "Older" and "Newer" show as arrows, as on live; the words stay for screen readers. */
+.sl-esf-blog .blueworx-pagination .next,
+.sl-esf-blog .blueworx-pagination .prev {
+	font-size: 0;
+}
+
+.sl-esf-blog .blueworx-pagination .next::before,
+.sl-esf-blog .blueworx-pagination .prev::before {
+	font-size: var(--hr-blog-page-text);
+}
+
+.sl-esf-blog .blueworx-pagination .next::before {
+	content: "\203A";
+}
+
+.sl-esf-blog .blueworx-pagination .prev::before {
+	content: "\2039";
+}
+
+
+/* ---------- A post: its picture as the banner, title, summary and by-line over it ---------- */
+
+.sl-esf-blog .blueworx-post {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.sl-esf-blog .blueworx-post__head {
+	position: relative;
+	z-index: 1;
+	grid-area: 1 / 1;
+	background: linear-gradient(var(--hr-blog-overlay), var(--hr-blog-overlay)), var(--color-accent);
+}
+
+/* With a picture, the picture fills the banner behind the wash. */
+.sl-esf-blog .blueworx-post.has-post-thumbnail .blueworx-post__head {
+	background: linear-gradient(var(--hr-blog-overlay), var(--hr-blog-overlay));
+}
+
+.sl-esf-blog .blueworx-post__image {
+	position: relative;
+	grid-area: 1 / 1;
+	max-width: none;
+	margin: 0;
+	overflow: hidden;
+}
+
+.sl-esf-blog .blueworx-post__image img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: 0;
+	object-fit: cover;
+}
+
+/* Order in the banner: title, summary, then the by-line. */
+.sl-esf-blog .blueworx-post__head .blueworx-page__title {
+	order: 1;
+}
+
+.sl-esf-blog .blueworx-post__standfirst {
+	order: 2;
+	max-width: 32em;
+	margin: -0.6em 0 1.3em;
+	color: inherit;
+	font-size: calc(var(--hr-blog-meta-text) * 1.2);
+	line-height: 1.5;
+	opacity: 0.88;
+}
+
+/* The by-line: author, date and category in faded white, with dots between. */
+.sl-esf-blog .blueworx-post__head .blueworx-post__meta {
+	order: 3;
+	justify-content: center;
+	gap: 0;
+	margin: 0;
+	color: inherit;
+	font-size: var(--hr-blog-meta-text);
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.sl-esf-blog .blueworx-post__head .blueworx-post__meta > * {
+	opacity: 0.6;
+}
+
+.sl-esf-blog .blueworx-post__head .blueworx-post__author {
+	order: 1;
+}
+
+.sl-esf-blog .blueworx-post__head .blueworx-post__date {
+	order: 2;
+	text-transform: capitalize;
+}
+
+.sl-esf-blog .blueworx-post__head .blueworx-post__categories {
+	order: 3;
+}
+
+/* A dot goes before the date only when the author is shown first, and before the category when anything is. */
+.sl-esf-blog .blueworx-post__head .blueworx-post__meta:has(.blueworx-post__author) .blueworx-post__date::before,
+.sl-esf-blog .blueworx-post__head .blueworx-post__meta:has(.blueworx-post__author, .blueworx-post__date) .blueworx-post__categories::before {
+	content: "\2022";
+	margin: 0 0.5em;
+}
+
+.sl-esf-blog .blueworx-post__head .blueworx-post__category {
+	padding: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font-size: var(--hr-blog-meta-cat);
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+/* The post's text: 800px wide, larger type, Nunito Sans section headings in title case as on live. */
+.sl-esf-blog .blueworx-post .entry-content {
+	width: min(800px, 100% - var(--hr-blog-edge) * 2);
+	max-width: none;
+	margin: var(--hr-blog-space) auto 0;
+	font-size: var(--hr-blog-text);
+	line-height: 1.7;
+}
+
+.sl-esf-blog .blueworx-post .entry-content > * {
+	max-width: none;
+}
+
+.sl-esf-blog .blueworx-post .entry-content p {
+	margin: 0 0 1em;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.sl-esf-blog .blueworx-post .entry-content h2 {
+	margin: 1em 0 0.5em;
+	font-family: var(--font-body);
+	font-size: var(--hr-blog-h2);
+	font-weight: 700;
+	line-height: 2;
+	text-transform: capitalize;
+}
+
+.sl-esf-blog .blueworx-post .entry-content h3 {
+	margin: 1em 0 0.5em;
+	font-family: var(--font-heading);
+	font-size: var(--hr-blog-h3);
+	font-weight: 400;
+	line-height: 1.3;
+}
+
+.sl-esf-blog .blueworx-post .entry-content :is(ul, ol) {
+	margin: 1em 0;
+	padding-left: 1em;
+}
+
+.sl-esf-blog .blueworx-post .entry-content li {
+	margin: 0;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+/* Live shows no tags and no links to the posts either side. */
+.sl-esf-blog .blueworx-post__tags,
+.sl-esf-blog .blueworx-post__nav {
+	display: none;
+}

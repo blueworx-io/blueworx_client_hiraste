@@ -161,6 +161,8 @@
 
 .blueworx-legal .entry-content {
 	box-sizing: content-box;
+	font-size: var(--hr-text-body);
+	line-height: var(--hr-leading-body);
 	max-width: var(--hr-pages-legal-width);
 	margin-inline: auto;
 	padding: var(--hr-pages-legal-space) var(--hr-pages-edge);

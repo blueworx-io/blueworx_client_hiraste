@@ -3,9 +3,15 @@
  * The built-in property page. Used instead of the Elementor single-property template when the "Property pages" switch
  * is on in Settings > Property templates.
  *
- * Ten sections, in this order, each left out whole when it has nothing to show: overview, gallery, about, plan your
- * stay, amenities, units, team, reviews, getting here and related properties. A part of a section with nothing in it
- * (Rooms, say, or By rail) is left out too, heading and all.
+ * Laid out as the live site's property page: the photo banner with the name over it and the overview box under it,
+ * then the tagline and description beside the photos, Plan Your Stay on a tinted band, the amenities on a teal panel,
+ * the units, the team, and a second tinted band with the reviews, the map and how to get there, and related
+ * properties. An orange line joins the parts, as on live. Each section is left out whole when it has nothing to
+ * show, and a part of a section with nothing in it (Rooms, say, or By rail) is left out too, heading and all.
+ *
+ * The sections in the page, in order: overview, gallery, about, plan-your-stay, amenities, units, team, reviews,
+ * getting-here and related. The gallery comes before the about text in the page but sits to its right on a wide screen
+ * and under it on a phone, as on live.
  *
  * @package BlueWorx_Hiraste
  */
@@ -16,7 +22,8 @@ if ( have_posts() ) {
 	the_post();
 }
 
-$sl_id = (int) get_queried_object_id();
+$sl_id    = (int) get_queried_object_id();
+$sl_title = get_the_title( $sl_id );
 
 // A field's own text, trimmed.
 $sl_text = static function ( string $name ) use ( $sl_id ): string {
@@ -40,11 +47,9 @@ $sl_rich = static function ( string $name ) use ( $sl_text, $sl_has_content ): s
 	return $sl_has_content( $value ) ? SL_ESF_Property_Sections::rich_text( $value ) : '';
 };
 
-// A plain text field, escaped, or '' when it is empty.
-$sl_plain = static function ( string $name, string $class ) use ( $sl_text ): string {
-	$value = $sl_text( $name );
-
-	return '' === $value ? '' : '<p class="' . esc_attr( $class ) . '">' . nl2br( esc_html( $value ) ) . '</p>';
+// Words cut to their first 400 letters with a "Read more" link, as on live (the plugin's read more script does it).
+$sl_read_more = static function ( string $html, string $class = '' ): string {
+	return '' === $html ? '' : '<div class="sl-esf-property-page__text read_more_text' . ( '' !== $class ? ' ' . esc_attr( $class ) : '' ) . '">' . $html . '</div>';
 };
 
 // An image field's picture, or '' when there is none.
@@ -59,68 +64,101 @@ $sl_heading = static function ( string $section, string $text, string $tag = 'h2
 	return sprintf( '<%1$s class="sl-esf-property-page__heading" id="%2$s-heading">%3$s</%1$s>', $tag, esc_attr( $section ), esc_html( $text ) );
 };
 
-// A part of a section (Rooms, By road): its heading, picture and words; '' when it has neither picture nor words.
-$sl_part = static function ( string $title, string $picture, string $words ): string {
-	if ( '' === $picture && '' === $words ) {
-		return '';
-	}
+// A section of the page, named by its heading (or by a label when it has none).
+$sl_section = static function ( string $key, string $html, string $label = '' ): string {
+	$name = '' !== $label ? ' aria-label="' . esc_attr( $label ) . '"' : ' aria-labelledby="' . esc_attr( $key ) . '-heading"';
 
-	return '<div class="sl-esf-property-page__part"><h3 class="sl-esf-property-page__subheading">' . esc_html( $title ) . '</h3>'
-		. ( '' !== $picture ? '<div class="sl-esf-property-page__picture">' . $picture . '</div>' : '' )
-		. ( '' !== $words ? '<div class="sl-esf-property-page__text">' . $words . '</div>' : '' )
-		. '</div>';
+	return sprintf( '<section id="%1$s" class="sl-esf-property-page__section sl-esf-property-page__section--%1$s"%2$s>%3$s</section>', esc_attr( $key ), $name, $html );
 };
 
-$sl_sections = [];
+// The orange line that joins two parts of the page.
+$sl_line = '<div class="sl-esf-property-page__line" aria-hidden="true"></div>';
 
-// 1. Overview: the name, the price, where it is, its facts, the links and the first few amenities.
-$sl_overview  = '<h1 class="sl-esf-property-page__title" id="overview-heading">' . esc_html( get_the_title( $sl_id ) ) . '</h1>';
-$sl_overview .= $sl_plain( 'pricing_overview', 'sl-esf-property-page__price' );
-$sl_overview .= $sl_plain( 'location', 'sl-esf-property-page__location' );
+// The parts of the page, top to bottom, each joined to the next by the orange line (see the end).
+$sl_parts = [];
 
-$sl_facts = '';
-foreach (
+// 1. Overview: the photo banner with the name over it, then a box with the price, where it is, Book now, the
+// favourite heart and the map link on the left, and the units, guests and bedrooms and the first six amenities on the right.
+$sl_banner_id    = (int) get_post_thumbnail_id( $sl_id );
+$sl_banner_image = $sl_banner_id ? (string) wp_get_attachment_image(
+	$sl_banner_id,
+	'full',
+	false,
 	[
-		'total_units'    => __( 'Units', 'blueworx-hiraste-enhancements' ),
-		'total_guests'   => __( 'Sleeps', 'blueworx-hiraste-enhancements' ),
-		'total_bedrooms' => __( 'Bedrooms', 'blueworx-hiraste-enhancements' ),
-	] as $sl_field => $sl_label
-) {
-	$sl_value = sl_esf_field( $sl_field, $sl_id );
-	if ( is_int( $sl_value ) && $sl_value > 0 ) {
-		$sl_facts .= '<li class="sl-esf-property-page__fact"><span class="sl-esf-property-page__fact-label">' . esc_html( $sl_label ) . '</span> <span class="sl-esf-property-page__fact-value">' . esc_html( (string) $sl_value ) . '</span></li>';
-	}
-}
-if ( '' !== $sl_facts ) {
-	$sl_overview .= '<ul class="sl-esf-property-page__facts">' . $sl_facts . '</ul>';
-}
+		'class'   => 'sl-esf-property-page__banner-image',
+		'alt'     => '',
+		'loading' => 'eager',
+		'sizes'   => '100vw',
+	]
+) : '';
+// hr-over-photo tells the site's header to start see-through over the photo, as on live.
+$sl_overview = '<div class="sl-esf-property-page__banner hr-over-photo">' . $sl_banner_image
+	. '<h1 class="sl-esf-property-page__title" id="overview-heading">' . esc_html( $sl_title ) . '</h1></div>';
 
-$sl_links = '';
-$sl_book  = esc_url( $sl_text( 'booking_link' ) );
+$sl_main  = '';
+$sl_price = $sl_text( 'pricing_overview' );
+$sl_place = $sl_text( 'location' );
+$sl_head  = ( '' !== $sl_price ? '<p class="sl-esf-property-page__price">' . esc_html( $sl_price ) . '</p>' : '' )
+	. ( '' !== $sl_place ? '<p class="sl-esf-property-page__location">' . esc_html( $sl_place ) . '</p>' : '' );
+$sl_heart = shortcode_exists( 'favourite_button' ) ? do_shortcode( '[favourite_button post_id="' . $sl_id . '"]' ) : '';
+if ( '' !== $sl_head || '' !== $sl_heart ) {
+	$sl_main .= '<div class="sl-esf-property-page__overview-head">'
+		. ( '' !== $sl_head ? '<div class="sl-esf-property-page__where">' . $sl_head . '</div>' : '' )
+		. ( '' !== $sl_heart ? '<div class="sl-esf-property-page__heart">' . $sl_heart . '</div>' : '' )
+		. '</div>';
+}
+$sl_book = esc_url( $sl_text( 'booking_link' ) );
 if ( '' !== $sl_book ) {
-	$sl_links .= '<a class="sl-esf-property-page__button" href="' . $sl_book . '" target="_blank" rel="noopener">' . esc_html__( 'Book now', 'blueworx-hiraste-enhancements' ) . '</a>';
+	$sl_main .= '<a class="sl-esf-property-page__button sl-esf-property-page__button--book" href="' . $sl_book . '" target="_blank" rel="noopener">' . esc_html__( 'Book now', 'blueworx-hiraste-enhancements' ) . '</a>';
 }
 $sl_map_link = esc_url( $sl_text( 'google_map_link' ) );
 if ( '' !== $sl_map_link ) {
-	$sl_links .= '<a class="sl-esf-property-page__link" href="' . $sl_map_link . '" target="_blank" rel="noopener">' . esc_html__( 'View on map', 'blueworx-hiraste-enhancements' ) . '</a>';
-}
-if ( shortcode_exists( 'favourite_button' ) ) {
-	$sl_links .= do_shortcode( '[favourite_button post_id="' . $sl_id . '"]' );
-}
-if ( '' !== $sl_links ) {
-	$sl_overview .= '<div class="sl-esf-property-page__actions">' . $sl_links . '</div>';
+	$sl_main .= '<hr class="sl-esf-property-page__rule" />'
+		. '<a class="sl-esf-property-page__map-link" href="' . $sl_map_link . '" target="_blank" rel="noopener">'
+		. SL_ESF_Property_Sections::icon( 'map-pin', 'sl-esf-property-page__map-icon' )
+		. '<span>' . esc_html__( 'View on map', 'blueworx-hiraste-enhancements' ) . '</span></a>';
 }
 
-$sl_overview .= SL_ESF_Property_Sections::amenities(
+$sl_side  = '';
+$sl_facts = '';
+foreach (
+	[
+		'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), 'units' ],
+		'total_guests'   => [ __( 'Sleeps', 'blueworx-hiraste-enhancements' ), 'sleeps' ],
+		'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), 'bedrooms' ],
+	] as $sl_field => $sl_fact
+) {
+	$sl_value = sl_esf_field( $sl_field, $sl_id );
+	if ( is_int( $sl_value ) && $sl_value > 0 ) {
+		$sl_facts .= '<li class="sl-esf-property-page__fact">' . SL_ESF_Property_Sections::icon( $sl_fact[1], 'sl-esf-property-page__fact-icon' )
+			. '<span class="sl-esf-property-page__fact-text"><span class="sl-esf-property-page__fact-label">' . esc_html( $sl_fact[0] ) . '</span> <span class="sl-esf-property-page__fact-value">' . esc_html( (string) $sl_value ) . '</span></span></li>';
+	}
+}
+if ( '' !== $sl_facts ) {
+	$sl_side .= '<ul class="sl-esf-property-page__facts">' . $sl_facts . '</ul>';
+}
+$sl_first_amenities = SL_ESF_Property_Sections::amenities(
 	$sl_id,
 	[
-		'limit'     => 6,
-		'more_link' => '#amenities',
+		'limit'      => 6,
+		'more_link'  => '#amenities',
+		'more_label' => __( 'See more', 'blueworx-hiraste-enhancements' ),
 	]
 );
-$sl_sections['overview'] = $sl_overview;
+if ( '' !== $sl_first_amenities ) {
+	$sl_side .= ( '' !== $sl_facts ? '<hr class="sl-esf-property-page__rule" />' : '' ) . $sl_first_amenities;
+}
 
-// 2. Gallery: the pictures in the order they were saved (or the featured image alone), the first fetched at once.
+if ( '' !== $sl_main || '' !== $sl_side ) {
+	$sl_overview .= '<div class="sl-esf-property-page__overview' . ( '' === $sl_side ? ' sl-esf-property-page__overview--narrow' : '' ) . '">'
+		. '<div class="sl-esf-property-page__overview-main">' . $sl_main . '</div>'
+		. ( '' !== $sl_side ? '<div class="sl-esf-property-page__overview-side">' . $sl_side . '</div>' : '' )
+		. '</div>';
+}
+$sl_parts[] = [ 'overview', $sl_section( 'overview', $sl_overview ) ];
+
+// 2 and 3. The photos (in the order they were saved, or the featured image alone, the first fetched at once) and the
+// tagline over the description, side by side.
 $sl_slides = [];
 foreach ( SL_ESF_Property_Templates::gallery_ids( $sl_id ) as $sl_picture_id ) {
 	$sl_attrs = [ 'class' => 'sl-esf-property-page__gallery-image' ];
@@ -135,110 +173,167 @@ foreach ( SL_ESF_Property_Templates::gallery_ids( $sl_id ) as $sl_picture_id ) {
 		$sl_slides[] = $sl_img;
 	}
 }
+$sl_intro = '';
 if ( $sl_slides ) {
-	$sl_sections['gallery'] = SL_ESF_Property_Sections::carousel(
-		$sl_slides,
-		[
-			'columns'     => [ 2, 2, 1 ],
-			'slide_class' => 'sl-esf-property-page__gallery-slide',
-			'autoplay'    => 0,
-		]
+	$sl_intro .= $sl_section(
+		'gallery',
+		SL_ESF_Property_Sections::carousel(
+			$sl_slides,
+			[
+				'columns'     => [ 1, 1, 1 ],
+				'slide_class' => 'sl-esf-property-page__gallery-slide',
+				'dots'        => true,
+				'autoplay'    => 0,
+			]
+		),
+		__( 'Photos', 'blueworx-hiraste-enhancements' )
 	);
 }
-
-// 3. About: the short description and the full one.
-$sl_about = $sl_plain( 'short_description', 'sl-esf-property-page__lead' );
-$sl_desc  = $sl_rich( 'description' );
-if ( '' !== $sl_desc ) {
-	$sl_about .= '<div class="sl-esf-property-page__text">' . $sl_desc . '</div>';
+$sl_tagline     = $sl_text( 'tagline' );
+$sl_description = $sl_read_more( $sl_rich( 'description' ) );
+if ( '' !== $sl_description ) {
+	$sl_intro .= '' !== $sl_tagline
+		? $sl_section( 'about', $sl_heading( 'about', $sl_tagline ) . $sl_description )
+		: $sl_section( 'about', $sl_description, __( 'About this property', 'blueworx-hiraste-enhancements' ) );
 }
-if ( '' !== $sl_about ) {
-	$sl_sections['about'] = $sl_about;
-}
-
-// 4. Plan Your Stay: the stay details, then Rooms, Activities and Location.
-$sl_stay  = $sl_rich( 'stay_details' );
-$sl_parts = $sl_part( __( 'Rooms', 'blueworx-hiraste-enhancements' ), $sl_picture( 'room_image', 'sl-esf-property-page__image' ), $sl_rich( 'room_description' ) )
-	. $sl_part( __( 'Activities', 'blueworx-hiraste-enhancements' ), $sl_picture( 'activity_image', 'sl-esf-property-page__image' ), $sl_rich( 'activity_description' ) )
-	. $sl_part( __( 'Location', 'blueworx-hiraste-enhancements' ), $sl_picture( 'location_image', 'sl-esf-property-page__image' ), $sl_rich( 'location_description' ) );
-if ( '' !== $sl_stay || '' !== $sl_parts ) {
-	$sl_sections['plan-your-stay'] = $sl_heading( 'plan-your-stay', __( 'Plan Your Stay', 'blueworx-hiraste-enhancements' ) )
-		. ( '' !== $sl_stay ? '<div class="sl-esf-property-page__text">' . $sl_stay . '</div>' : '' )
-		. ( '' !== $sl_parts ? '<div class="sl-esf-property-page__parts">' . $sl_parts . '</div>' : '' );
+if ( '' !== $sl_intro ) {
+	$sl_parts[] = [ 'intro', '<div class="sl-esf-property-page__intro">' . $sl_intro . '</div>' ];
 }
 
-// 5. Amenities: all of them.
-$sl_amenities = SL_ESF_Property_Sections::amenities( $sl_id );
+// 4. Plan Your Stay, on a tinted band: the stay details, a closing line, then Rooms, Activities and Location as cards.
+$sl_cards = '';
+foreach (
+	[
+		[ __( 'Rooms', 'blueworx-hiraste-enhancements' ), 'room_image', 'room_description' ],
+		[ __( 'Activities', 'blueworx-hiraste-enhancements' ), 'activity_image', 'activity_description' ],
+		[ __( 'Location', 'blueworx-hiraste-enhancements' ), 'location_image', 'location_description' ],
+	] as $sl_card
+) {
+	$sl_card_picture = $sl_picture( $sl_card[1], 'sl-esf-property-page__card-image' );
+	$sl_card_words   = $sl_read_more( $sl_rich( $sl_card[2] ) );
+	if ( '' !== $sl_card_picture || '' !== $sl_card_words ) {
+		$sl_cards .= '<div class="sl-esf-property-page__card">' . $sl_card_picture
+			. '<h3 class="sl-esf-property-page__card-title">' . esc_html( $sl_card[0] ) . '</h3>' . $sl_card_words . '</div>';
+	}
+}
+$sl_stay = $sl_read_more( $sl_rich( 'stay_details' ), 'sl-esf-property-page__text--centred' );
+if ( '' !== $sl_stay || '' !== $sl_cards ) {
+	$sl_parts[] = [
+		'plan',
+		$sl_section(
+			'plan-your-stay',
+			$sl_heading( 'plan-your-stay', __( 'Plan Your Stay', 'blueworx-hiraste-enhancements' ) )
+			. $sl_stay
+			. '<p class="sl-esf-property-page__closing">' . esc_html( sprintf( /* translators: %s is the property's name. */ __( 'However you choose to spend your time, %s offers the perfect backdrop for making memories.', 'blueworx-hiraste-enhancements' ), $sl_title ) ) . '</p>'
+			. ( '' !== $sl_cards ? '<div class="sl-esf-property-page__cards">' . $sl_cards . '</div>' : '' )
+		),
+	];
+}
+
+// 5. Amenities: all of them, on a teal panel in four columns.
+$sl_amenities = SL_ESF_Property_Sections::amenities( $sl_id, [ 'columns' => 4 ] );
 if ( '' !== $sl_amenities ) {
-	$sl_sections['amenities'] = $sl_heading( 'amenities', __( 'Amenities', 'blueworx-hiraste-enhancements' ) ) . $sl_amenities;
+	$sl_parts[] = [ 'amenities', $sl_section( 'amenities', $sl_heading( 'amenities', __( 'Amenities', 'blueworx-hiraste-enhancements' ) ) . '<div class="sl-esf-property-page__panel">' . $sl_amenities . '</div>' ) ];
 }
 
-// 6. Units, in a grid (drawing them also prints the unit details dialog in the footer).
-$sl_units = SL_ESF_Property_Sections::units( $sl_id, [ 'layout' => 'grid' ] );
+// 6. Units, three at a time in a carousel (drawing them also prints the unit details dialog in the footer).
+$sl_units = SL_ESF_Property_Sections::units(
+	$sl_id,
+	[
+		'layout'  => 'carousel',
+		'columns' => 3,
+	]
+);
 if ( '' !== $sl_units ) {
-	$sl_sections['units'] = $sl_heading( 'units', __( 'Units', 'blueworx-hiraste-enhancements' ) ) . $sl_units;
+	$sl_parts[] = [ 'units', $sl_section( 'units', $sl_heading( 'units', __( 'Units', 'blueworx-hiraste-enhancements' ) ) . $sl_units ) ];
 }
 
 // 7. Meet The Team.
 $sl_team_picture = $sl_picture( 'team_image', 'sl-esf-property-page__image' );
 $sl_team_words   = $sl_rich( 'team_description' );
 if ( '' !== $sl_team_picture || '' !== $sl_team_words ) {
-	$sl_sections['team'] = $sl_heading( 'team', __( 'Meet The Team', 'blueworx-hiraste-enhancements' ) )
-		. '<div class="sl-esf-property-page__team">'
-		. ( '' !== $sl_team_picture ? '<div class="sl-esf-property-page__picture">' . $sl_team_picture . '</div>' : '' )
-		. ( '' !== $sl_team_words ? '<div class="sl-esf-property-page__text">' . $sl_team_words . '</div>' : '' )
-		. '</div>';
+	$sl_parts[] = [
+		'team',
+		$sl_section(
+			'team',
+			$sl_heading( 'team', __( 'Meet The Team', 'blueworx-hiraste-enhancements' ) )
+			. '<div class="sl-esf-property-page__team">'
+			. ( '' !== $sl_team_picture ? '<div class="sl-esf-property-page__picture">' . $sl_team_picture . '</div>' : '' )
+			. ( '' !== $sl_team_words ? '<div class="sl-esf-property-page__text">' . $sl_team_words . '</div>' : '' )
+			. '</div>'
+		),
+	];
 }
 
-// 8. What Guests Say, in a carousel.
-$sl_reviews = SL_ESF_Property_Sections::reviews( $sl_id, [ 'layout' => 'carousel' ] );
+// 8, 9 and 10, together on a tinted band: What Guests Say (one review at a time), Location & getting here (the map,
+// then by road, rail and air), and People Also Like.
+$sl_band = [];
+
+$sl_reviews = SL_ESF_Property_Sections::reviews(
+	$sl_id,
+	[
+		'layout'  => 'carousel',
+		'columns' => 1,
+	]
+);
 if ( '' !== $sl_reviews ) {
-	$sl_sections['reviews'] = $sl_heading( 'reviews', __( 'What Guests Say', 'blueworx-hiraste-enhancements' ) )
-		. '<p class="sl-esf-property-page__subtitle">' . esc_html__( 'We Keep Coming Back, So It Must Be Good!', 'blueworx-hiraste-enhancements' ) . '</p>'
-		. $sl_reviews;
+	$sl_band[] = $sl_section( 'reviews', $sl_heading( 'reviews', __( 'What Guests Say', 'blueworx-hiraste-enhancements' ) ) . $sl_reviews );
 }
 
-// 9. Location & getting here: the map, then by road, rail and air.
 $sl_map    = class_exists( 'SL_ESF_Property_Map' ) ? SL_ESF_Property_Map::render( $sl_id, false ) : '';
 $sl_routes = '';
 foreach (
 	[
-		'road_details'     => __( 'By road', 'blueworx-hiraste-enhancements' ),
-		'rail_description' => __( 'By rail', 'blueworx-hiraste-enhancements' ),
-		'air_details'      => __( 'By air', 'blueworx-hiraste-enhancements' ),
-	] as $sl_field => $sl_label
+		'road_details'     => [ __( 'Access By Road', 'blueworx-hiraste-enhancements' ), 'road' ],
+		'rail_description' => [ __( 'Access By Rail', 'blueworx-hiraste-enhancements' ), 'rail' ],
+		'air_details'      => [ __( 'Access By Air', 'blueworx-hiraste-enhancements' ), 'air' ],
+	] as $sl_field => $sl_route
 ) {
-	$sl_routes .= $sl_part( $sl_label, '', $sl_plain( $sl_field, 'sl-esf-property-page__route' ) );
+	$sl_words = $sl_text( $sl_field );
+	if ( '' !== $sl_words ) {
+		$sl_routes .= '<div class="sl-esf-property-page__route">' . SL_ESF_Property_Sections::icon( $sl_route[1], 'sl-esf-property-page__route-icon' )
+			. '<h3 class="sl-esf-property-page__route-title">' . esc_html( $sl_route[0] ) . '</h3>'
+			. '<p class="sl-esf-property-page__route-text">' . nl2br( esc_html( $sl_words ) ) . '</p></div>';
+	}
 }
 if ( '' !== $sl_map || '' !== $sl_routes ) {
-	$sl_sections['getting-here'] = $sl_heading( 'getting-here', __( 'Location & getting here', 'blueworx-hiraste-enhancements' ) )
+	$sl_band[] = $sl_section(
+		'getting-here',
+		$sl_heading( 'getting-here', __( 'Location & getting here', 'blueworx-hiraste-enhancements' ) )
 		. $sl_map
-		. ( '' !== $sl_routes ? '<div class="sl-esf-property-page__parts sl-esf-property-page__parts--routes">' . $sl_routes . '</div>' : '' );
+		. ( '' !== $sl_routes ? '<div class="sl-esf-property-page__routes">' . $sl_routes . '</div>' : '' )
+	);
 }
 
-// 10. People Also Like. Drawn here once for the page: the related list added after a property's content (the related
-// switch) sees it has been drawn and adds no second one.
+// Drawn here once for the page: the related list added after a property's content (the related switch) sees it has
+// been drawn and adds no second one.
 $sl_related = SL_ESF_Property_Templates::render_related(
 	$sl_id,
 	[
 		'heading' => __( 'People Also Like', 'blueworx-hiraste-enhancements' ),
 		'count'   => 6,
-		'columns' => 3,
+		'columns' => 2,
 		'layout'  => 'carousel',
 		'id'      => 'related',
 	]
 );
-
-$sl_labels = [
-	'gallery' => __( 'Photos', 'blueworx-hiraste-enhancements' ),
-	'about'   => __( 'About this property', 'blueworx-hiraste-enhancements' ),
-];
-$sl_page   = '';
-foreach ( $sl_sections as $sl_key => $sl_html ) {
-	$sl_name  = isset( $sl_labels[ $sl_key ] ) ? ' aria-label="' . esc_attr( $sl_labels[ $sl_key ] ) . '"' : ' aria-labelledby="' . esc_attr( $sl_key ) . '-heading"';
-	$sl_page .= sprintf( '<section id="%1$s" class="sl-esf-property-page__section sl-esf-property-page__section--%1$s"%2$s>%3$s</section>', esc_attr( $sl_key ), $sl_name, $sl_html );
+if ( '' !== $sl_related ) {
+	$sl_band[] = $sl_related;
 }
-$sl_page .= $sl_related;
+if ( $sl_band ) {
+	$sl_parts[] = [ 'band', '<div class="sl-esf-property-page__band">' . implode( $sl_line, $sl_band ) . '</div>' ];
+}
+
+// The orange line between each part and the next; the photos and Plan Your Stay meet without one, as on live.
+$sl_page = '';
+$sl_last = '';
+foreach ( $sl_parts as $sl_part ) {
+	if ( '' !== $sl_last && ! ( 'intro' === $sl_last && 'plan' === $sl_part[0] ) ) {
+		$sl_page .= $sl_line;
+	}
+	$sl_page .= $sl_part[1];
+	$sl_last  = $sl_part[0];
+}
 
 $sl_block_theme = wp_is_block_theme();
 if ( $sl_block_theme ) {

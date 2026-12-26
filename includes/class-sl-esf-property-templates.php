@@ -1135,10 +1135,7 @@ final class SL_ESF_Property_Templates {
 			<div class="sl-esf-card__media">
 				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
 					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
-					</a>
-				<?php if ( '' !== $favourite ) : ?>
-					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
-				<?php endif; ?>
+				</a>
 			</div>
 			<div class="sl-esf-card__body">
 				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
@@ -1154,12 +1151,15 @@ final class SL_ESF_Property_Templates {
 				<?php if ( '' !== $map_link ) : ?>
 					<hr class="sl-esf-card__rule" />
 					<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener">
-						<svg class="sl-esf-card__map-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+						<svg class="sl-esf-card__map-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="38" viewBox="0 0 32 38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M30 15.75C30 26.83 15.75 36.33 15.75 36.33S1.5 26.83 1.5 15.75a14.25 14.25 0 0 1 28.5 0Z"/><circle cx="15.75" cy="15.75" r="4.75"/></svg>
 						<span><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></span>
 					</a>
 				<?php endif; ?>
 				<div class="sl-esf-card__actions">
 					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php if ( '' !== $favourite ) : ?>
+						<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
+					<?php endif; ?>
 				</div>
 			</div>
 		</article>
@@ -1184,10 +1184,11 @@ final class SL_ESF_Property_Templates {
 		$image   = get_the_post_thumbnail( $property_id, 'medium_large', [ 'class' => 'sl-esf-related-card__image', 'loading' => 'lazy', 'alt' => '' ] );
 		$tagline = trim( (string) sl_esf_field( 'tagline', $property_id ) );
 
+		// The live site's own drawings (a house, three people, a bed), the same as the property page's overview.
 		$icons = [
-			'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), '<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/>' ],
-			'total_guests'   => [ __( 'Guests', 'blueworx-hiraste-enhancements' ), '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' ],
-			'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>' ],
+			'total_units'    => [ __( 'Units', 'blueworx-hiraste-enhancements' ), 'units' ],
+			'total_guests'   => [ __( 'Guests', 'blueworx-hiraste-enhancements' ), 'sleeps' ],
+			'total_bedrooms' => [ __( 'Bedrooms', 'blueworx-hiraste-enhancements' ), 'bedrooms' ],
 		];
 		$facts = '';
 		foreach ( $icons as $field => $fact ) {
@@ -1196,7 +1197,7 @@ final class SL_ESF_Property_Templates {
 				continue;
 			}
 			$facts .= '<li class="sl-esf-related-card__fact">'
-				. '<svg class="sl-esf-related-card__fact-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $fact[1] . '</svg>'
+				. SL_ESF_Property_Sections::icon( $fact[1], 'sl-esf-related-card__fact-icon' )
 				. '<span class="sl-esf-related-card__fact-value">' . esc_html( $value ) . '</span>'
 				. '<span class="sl-esf-related-card__fact-label">' . esc_html( $fact[0] ) . '</span>'
 				. '</li>';

@@ -3,50 +3,139 @@ Hirasté site CSS. Replaces everything in Appearance > Customise > Additional CS
 Theme named styles only, no !important.
 Every rule hangs off an hr- class that the pages, header or footer add, or off the
 plugin's own sl-esf- classes. Block classes (wp-block-*, srfm-*) appear only inside an hr- class.
+Exact Hirasté values the theme has no name for (62px titles, 0.05em letter spacing, 17px
+footer links and so on) are named once as --hr-* in the plugin's sl-esf-hiraste-tokens.css,
+which loads on every page; the rules here use those names.
 Breakpoints are the one typed-in size: CSS cannot read named styles in a media query.
+They follow live: tablet up to 1024px, phone up to 767px.
 The section blocks (hero, intro, photo, cards) style themselves and are not touched here.
 ========================================================= */
 
 /* =========================================================
+BASE TYPE AND BUTTONS
+Text and buttons inside the rebuilt sections, the header and the footer, as live:
+headings in Merriweather at regular weight, body text 16px (15px tablet, 14px phone)
+with 1.5 line spacing, orange links that turn teal on hover, and square see-through
+buttons with a thin border and small spaced capitals.
+========================================================= */
+
+:where(.hr-section, .hr-box, .hr-title-band) {
+	font-size: var(--hr-text-body);
+	line-height: var(--hr-leading-body);
+}
+
+:where(.hr-section, .hr-box, .hr-title-band, .hr-footer) :where(h1, h2, h3, h4, h5, h6) {
+	font-weight: 400;
+}
+
+:where(.hr-section, .hr-box, .hr-title-band) :where(h1) {
+	font-size: var(--hr-text-h1);
+	line-height: var(--hr-leading-h1);
+}
+
+:where(.hr-section, .hr-box, .hr-title-band) :where(h3) {
+	font-size: var(--hr-text-h3);
+	line-height: var(--hr-leading-h3);
+}
+
+:where(.hr-section, .hr-box, .hr-title-band) :where(h4) {
+	font-size: var(--hr-text-h4);
+	line-height: var(--hr-leading-h4);
+}
+
+:where(.hr-section, .hr-box, .hr-title-band) :where(a:not(.wp-block-button__link)) {
+	color: var(--color-accent);
+	font-weight: inherit;
+	text-decoration: none;
+}
+
+:where(.hr-section, .hr-box, .hr-title-band) :where(a:not(.wp-block-button__link)):hover {
+	color: var(--color-primary);
+}
+
+/* Buttons: see-through, thin teal border, square, small spaced capitals. */
+:is(.hr-section, .hr-box, .hr-title-band, .hr-footer, .hr-header) .wp-block-button__link {
+	min-height: 0;
+	padding: var(--hr-button-pad-y) var(--hr-button-pad-x);
+	border: thin solid var(--color-primary);
+	border-radius: var(--radius-button);
+	background: transparent;
+	color: var(--color-primary);
+	font-family: var(--font-label);
+	font-size: var(--hr-button-size);
+	font-weight: 700;
+	line-height: var(--hr-button-leading);
+	letter-spacing: var(--hr-tracking);
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+/* ...and fill orange with white words on hover, as live. */
+:is(.hr-section, .hr-box, .hr-title-band, .hr-footer, .hr-header) .wp-block-button__link:hover,
+:is(.hr-section, .hr-box, .hr-title-band, .hr-footer, .hr-header) .wp-block-button__link:focus-visible {
+	border-color: var(--color-accent);
+	background: var(--color-accent);
+	color: var(--color-on-primary);
+}
+
+
+/* =========================================================
 HEADER
 The plugin's search strip comes first and scrolls away; the header under it then
-sticks to the top of the window. The header block keeps its height in the page
-so nothing slides under it. On a page that opens with a
-photo (marked by hr-over-photo on the block after the photo, or the plugin's
-picture header on listing pages) the header takes no room, the bar starts
-see-through with the light logo, then turns solid, swaps to the dark logo and
-gets smaller as the visitor scrolls. Browsers that can't tie styles to scrolling
-get the solid bar.
+sticks to the top of the window, the same height all the way down, as live.
+The header keeps its height in the page so nothing slides under it, except on a page
+that opens with a photo (the plugin's hero section, or any first block given the class
+hr-header-over, which must leave the header's height free at its top):
+there the header takes no room and sits over the top of the photo, see-through with a
+light blur, white words and the light logo. Once the visitor scrolls it turns cream with
+teal words and the dark logo. Browsers that can't tie styles to scrolling get the cream bar.
 ========================================================= */
 
 .hr-header {
-	--hr-header-height: calc(var(--space-16) + var(--space-6) * 2);
-	--hr-header-small: calc(var(--space-12) + var(--space-3) * 2);
 	height: var(--hr-header-height);
 }
 
-/* The header sticks to the top of the window once the search strip above it has scrolled away, as on live. */
+/* The header sticks to the top of the window once the search strip above it has scrolled away. */
 header:has(> .hr-header) {
 	position: sticky;
 	top: var(--wp-admin--admin-bar--height, 0);
 	z-index: 100;
 }
 
+/* --hr-ink is the colour of the words, borders and search square; --hr-paper the colour on top of them. */
 .hr-header__bar {
+	--hr-ink: var(--color-primary);
+	--hr-paper: var(--color-on-primary);
 	position: relative;
+	isolation: isolate;
 	box-sizing: border-box;
 	height: var(--hr-header-height);
-	padding-inline: max(var(--gutter), calc((100% - var(--width-wide)) / 2));
-	gap: var(--space-6);
-	border-bottom: thin solid var(--color-border);
-	background: var(--color-bg);
-	color: var(--color-primary);
+	padding-block: var(--hr-header-pad-y);
+	padding-inline: max(var(--hr-header-pad-x), calc((100% - var(--width-wide)) / 2 + var(--hr-header-pad-x)));
+	gap: var(--hr-header-gap);
+	color: var(--hr-ink);
+}
+
+/* The cream (or see-through) layer sits behind the bar, so the slide-out menu can still cover the whole screen. */
+.hr-header__bar::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--hr-header-solid);
+	box-shadow: var(--hr-header-shadow);
+	backdrop-filter: var(--hr-header-blur);
+	pointer-events: none;
 }
 
 .hr-header__left,
 .hr-header__right {
 	flex: 1 1 0;
-	gap: var(--space-4);
+	min-width: 0;
+}
+
+.hr-header__right {
+	gap: var(--hr-header-right-gap);
 }
 
 /* The two logos sit in the same spot; only one shows at a time. */
@@ -65,108 +154,235 @@ header:has(> .hr-header) {
 	margin: 0;
 }
 
+.hr-header__logo a,
 .hr-header__logo img {
 	display: block;
 	width: auto;
-	height: var(--space-16);
+	height: var(--hr-logo-height);
 }
 
 .hr-header .hr-logo-light {
 	visibility: hidden;
 }
 
-.hr-header .hr-header__search {
+/* Register and Login: outlined in the header's colour, filled with it on hover. */
+.hr-header .hr-header__account {
+	flex-wrap: nowrap;
+	gap: var(--hr-header-right-gap);
 	margin: 0;
 }
 
-.hr-header__search img {
-	display: block;
-	width: var(--space-6);
-	height: var(--space-6);
-}
-
-.hr-header .wp-block-button__link {
-	color: inherit;
+.hr-header__account .wp-block-button__link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: var(--hr-header-button-height);
+	padding-block: 0;
+	padding-inline: var(--hr-header-button-pad-x);
 	border-color: currentColor;
+	color: inherit;
+	white-space: nowrap;
 }
 
-/* Menu drawer */
+.hr-header__account .wp-block-button__link:hover,
+.hr-header__account .wp-block-button__link:focus-visible {
+	border-color: var(--hr-ink);
+	background: var(--hr-ink);
+	color: var(--hr-paper);
+}
+
+/* Search: a solid square in the header's colour with the magnifier on top; the picture's
+   description stays for screen readers. */
+.hr-header .hr-header__search {
+	flex: 0 0 auto;
+	margin: 0;
+}
+
+.hr-header__search a {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--hr-header-button-height);
+	height: var(--hr-header-button-height);
+	background: var(--hr-ink);
+	color: var(--hr-paper);
+}
+
+.hr-header__search a::before {
+	content: "";
+	width: var(--hr-header-icon);
+	height: var(--hr-header-icon);
+	background: currentColor;
+	mask: var(--hr-icon-search) center / contain no-repeat;
+}
+
+.hr-header__search a:hover,
+.hr-header__search a:focus-visible {
+	opacity: 0.85;
+}
+
+.hr-header__search img {
+	position: absolute;
+	clip-path: inset(50%);
+}
+
+/* MENU button: two lines and the word MENU; the lines only on tablets and phones. */
 .hr-nav .wp-block-navigation__responsive-container-open {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--hr-menu-gap);
+	min-height: 0;
+	padding: var(--space-2) 0;
+	border: 0;
+	background: transparent;
 	color: inherit;
 }
 
-.hr-nav .wp-block-navigation__responsive-container.is-menu-open {
-	padding: var(--space-12) var(--gutter);
+.hr-nav .wp-block-navigation__responsive-container-open svg {
+	display: none;
 }
 
-.hr-nav .wp-block-navigation-item__content {
-	font-family: var(--font-heading);
-	font-size: var(--text-h4);
+.hr-nav .wp-block-navigation__responsive-container-open::before {
+	content: "";
+	width: var(--hr-menu-line);
+	height: var(--hr-menu-line-weight);
+	margin-bottom: var(--hr-menu-line-gap);
+	background: currentColor;
+	box-shadow: 0 var(--hr-menu-line-gap) 0 currentColor;
 }
 
-.hr-nav .hr-drawer-button .wp-block-navigation-item__content {
-	padding: var(--space-2) var(--space-6);
-	border: thin solid currentColor;
+.hr-nav .wp-block-navigation__responsive-container-open::after {
+	content: var(--hr-menu-label);
 	font-family: var(--font-label);
 	font-size: var(--text-small);
 	font-weight: 700;
+	line-height: var(--hr-button-leading);
+	letter-spacing: var(--hr-tracking);
 	text-transform: uppercase;
 }
 
-/* Register and Login sit in the bar on wide screens and in the drawer on smaller ones. */
+/* Slide-out menu: a cream panel on the left over a dark shade. */
+.hr-header .hr-nav .wp-block-navigation__responsive-container.is-menu-open {
+	top: var(--wp-admin--admin-bar--height, 0);
+	right: auto;
+	box-sizing: border-box;
+	width: var(--hr-drawer-width);
+	padding: var(--hr-drawer-pad);
+	box-shadow: var(--hr-drawer-shade);
+	color: var(--color-primary);
+}
+
+.hr-header .hr-nav .is-menu-open .wp-block-navigation__responsive-container-content {
+	align-items: flex-start;
+	padding-top: var(--hr-drawer-top);
+}
+
+.hr-header .hr-nav .is-menu-open .wp-block-navigation__container {
+	align-items: flex-start;
+	gap: var(--hr-drawer-gap);
+}
+
+.hr-header .hr-nav .is-menu-open .wp-block-navigation-item__content {
+	color: var(--color-primary);
+	font-family: var(--font-label);
+	font-size: var(--text-body);
+	font-weight: 700;
+	line-height: var(--hr-leading-body);
+	letter-spacing: var(--hr-tracking);
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.hr-header .hr-nav .is-menu-open .wp-block-navigation-item__content:hover {
+	color: var(--color-accent);
+}
+
+.hr-header .hr-nav .wp-block-navigation__responsive-container-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	top: 0;
+	right: 0;
+	width: var(--hr-drawer-close);
+	height: var(--hr-drawer-close);
+	min-height: 0;
+	padding: 0;
+	border: thin solid currentColor;
+	background: transparent;
+	color: var(--color-primary);
+}
+
+.hr-header .hr-nav .is-menu-open .hr-drawer-button {
+	margin-top: var(--space-2);
+}
+
+.hr-header .hr-nav .is-menu-open .hr-drawer-button .wp-block-navigation-item__content {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: var(--hr-drawer-button-width);
+	height: var(--hr-drawer-close);
+	padding: 0 var(--space-6);
+	border: thin solid currentColor;
+	font-size: var(--text-small);
+}
+
+.hr-header .hr-nav .is-menu-open .hr-drawer-button .wp-block-navigation-item__content:hover {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+}
+
+/* Register and Login sit in the bar on wide screens and in the menu on smaller ones. */
 @media (min-width: 1025px) {
-	.hr-nav .hr-drawer-only {
+	.hr-header .hr-nav .wp-block-navigation__responsive-container .hr-drawer-only {
 		display: none;
 	}
 }
 
 @media (max-width: 1024px) {
-	.hr-header {
-		--hr-header-height: calc(var(--space-12) + var(--space-4) * 2);
-	}
-
 	.hr-header .hr-header__account {
 		display: none;
 	}
 
-	.hr-header__logo img {
-		height: var(--space-12);
+	.hr-nav .wp-block-navigation__responsive-container-open::after {
+		content: none;
 	}
 }
 
 /* A page that opens with a photo: the header takes no room, so the photo starts at the top. */
-body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header {
+body:has(.hiraste-sr-hero, .hr-header-over) .hr-header {
 	height: 0;
 }
 
-/* ...and the theme's space above the page content goes, so the photo meets the search strip. */
-body:has(.hr-over-photo, .sl-esf-page__header--picture) .blueworx-main {
+/* ...and the theme's space above the page content goes, so the photo meets the search strip.
+   A coloured title band also starts right under the header, as on live. */
+body:has(.hiraste-sr-hero, .hr-header-over, .hr-title-band) .blueworx-main {
 	padding-top: 0;
 }
 
 @supports (animation-timeline: scroll()) {
-	@keyframes hr-header-shrink {
-		to {
-			height: var(--hr-header-small);
-		}
-	}
-
-	@keyframes hr-logo-shrink {
-		to {
-			height: var(--space-12);
-		}
-	}
-
-	@keyframes hr-header-solid {
+	/* Over the photo: white words and a white search square, a light see-through layer; cream after the first few pixels of scrolling. */
+	@keyframes hr-header-colours {
 		from {
-			border-bottom-color: transparent;
-			background-color: transparent;
-			color: var(--color-on-primary);
+			--hr-ink: var(--color-on-primary);
+			--hr-paper: var(--color-primary);
 		}
 		to {
-			border-bottom-color: var(--color-border);
-			background-color: var(--color-bg);
-			color: var(--color-primary);
+			--hr-ink: var(--color-primary);
+			--hr-paper: var(--color-on-primary);
+		}
+	}
+
+	@keyframes hr-header-layer {
+		from {
+			background-color: var(--hr-header-tint);
+			box-shadow: none;
+		}
+		to {
+			background-color: var(--hr-header-solid);
+			box-shadow: var(--hr-header-shadow);
 		}
 	}
 
@@ -188,65 +404,52 @@ body:has(.hr-over-photo, .sl-esf-page__header--picture) .blueworx-main {
 		}
 	}
 
-	@keyframes hr-icon-light {
-		from {
-			filter: brightness(0) invert(1);
-		}
-		to {
-			filter: none;
-		}
-	}
-
-	.hr-header__bar {
-		animation: hr-header-shrink linear both;
+	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header__bar {
+		animation: hr-header-colours step-end both;
 		animation-timeline: scroll(root);
-		animation-range: 0 var(--space-24);
+		animation-range: 0 var(--space-3);
 	}
 
-	.hr-header__logo img {
-		animation: hr-logo-shrink linear both;
+	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header__bar::before {
+		animation: hr-header-layer linear both;
 		animation-timeline: scroll(root);
-		animation-range: 0 var(--space-24);
+		animation-range: 0 var(--space-3);
 	}
 
-	body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header__bar {
-		animation: hr-header-shrink linear both, hr-header-solid linear both;
-		animation-timeline: scroll(root), scroll(root);
-		animation-range: 0 var(--space-24), 0 var(--space-24);
-	}
-
-	body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header .hr-logo-light {
+	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header .hr-logo-light {
 		animation: hr-logo-hide step-end both;
 		animation-timeline: scroll(root);
-		animation-range: 0 var(--space-24);
+		animation-range: 0 var(--space-3);
 	}
 
-	body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header .hr-logo-dark {
+	body:has(.hiraste-sr-hero, .hr-header-over) .hr-header .hr-logo-dark {
 		animation: hr-logo-show step-end both;
 		animation-timeline: scroll(root);
-		animation-range: 0 var(--space-24);
-	}
-
-	body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header__search img {
-		animation: hr-icon-light linear both;
-		animation-timeline: scroll(root);
-		animation-range: 0 var(--space-24);
+		animation-range: 0 var(--space-3);
 	}
 }
 
 /* =========================================================
 FOOTER
+Teal band, cream words. On wide screens: logo, rule, ADVANCED SEARCH button and
+picture on the left; the icons, Menu and Contact Us columns lined up on their middle;
+a full-width rule, then the copyright and legal links. On phones everything stacks,
+centred at the top and bottom.
 ========================================================= */
 
 .hr-footer {
 	margin-top: 0;
-	padding: var(--space-16) var(--gutter) var(--space-8);
+	padding: var(--hr-footer-pad-top) var(--hr-footer-pad-x) var(--hr-footer-pad-bottom);
 	background: var(--color-primary);
-	color: var(--color-on-primary);
+	color: var(--color-bg);
+	font-size: var(--hr-text-body);
+	line-height: var(--hr-leading-body);
 }
 
 .hr-footer a {
 	color: inherit;
+	font-weight: 400;
+	text-decoration: none;
 }
 
 .hr-footer a:hover,
@@ -254,60 +457,128 @@ FOOTER
 	color: var(--color-accent);
 }
 
-.hr-footer__columns,
-.hr-footer > .hr-footer__rule,
-.hr-footer__bottom {
-	max-width: var(--width-wide);
+.hr-footer .hr-footer__columns,
+.hr-footer > .wp-block-group__inner-container > .hr-footer__rule,
+.hr-footer .hr-footer__bottom {
+	max-width: var(--width-page);
 	margin-inline: auto;
 }
 
-.hr-footer__columns {
-	gap: var(--space-12);
+.hr-footer .hr-footer__columns {
+	align-items: center;
+	gap: var(--hr-footer-gap);
+	margin-block: 0;
 }
 
-.hr-footer__logo img {
+/* The columns stack their parts with even gaps and no margins of their own. */
+.hr-footer .hr-footer__brand,
+.hr-footer .hr-footer__menu {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-footer-gap);
+}
+
+.hr-footer .hr-footer__menu {
+	gap: var(--hr-footer-col-gap);
+}
+
+.hr-footer .hr-footer__brand > *,
+.hr-footer .hr-footer__menu > *,
+.hr-footer .hr-footer__social-column > * {
+	margin: 0;
+}
+
+.hr-footer .hr-footer__logo a,
+.hr-footer .hr-footer__logo img {
+	display: block;
+	width: var(--hr-footer-logo);
+	max-width: 100%;
+	height: auto;
+}
+
+/* The picture fills the width of its column. */
+.hr-footer .hr-footer__mark img {
+	display: block;
 	width: 100%;
-	max-width: calc(var(--space-24) * 3);
 	height: auto;
-}
-
-.hr-footer__mark img {
-	max-width: var(--space-16);
-	height: auto;
-}
-
-.hr-footer__heading {
-	margin-bottom: var(--space-3);
-	color: inherit;
-	font-size: var(--text-h5);
-	text-transform: uppercase;
 }
 
 .hr-footer .hr-footer__rule {
 	width: 100%;
 	max-width: none;
-	margin-block: var(--space-4);
+	margin: 0;
 	border: 0;
-	border-top: thin solid var(--color-accent);
+	border-top: thin solid var(--color-bg);
+}
+
+.hr-footer .hr-footer__menu .hr-footer__rule {
+	width: var(--hr-footer-heading-rule);
+}
+
+.hr-footer__heading {
+	color: inherit;
+	font-size: var(--hr-footer-heading);
+	line-height: var(--hr-leading-h4);
+}
+
+/* Links run the full column width, 10px above the first one. */
+.hr-footer .hr-footer__nav {
+	align-items: stretch;
+	gap: 0;
+	padding-top: var(--hr-footer-link-pad);
+}
+
+.hr-footer .hr-footer__nav .wp-block-navigation__container {
+	padding-top: 0;
+}
+
+.hr-footer__nav .wp-block-navigation-item {
+	width: 100%;
 }
 
 .hr-footer__nav .wp-block-navigation-item__content {
-	padding-block: var(--space-1);
+	width: 100%;
+	padding-block: var(--hr-footer-link-pad);
+	font-family: var(--font-body);
+	font-size: var(--hr-footer-link);
+	line-height: var(--hr-footer-link-leading);
+}
+
+/* ADVANCED SEARCH: orange border and words with the magnifier in front. */
+.hr-footer .hr-footer__search {
+	margin: 0;
 }
 
 .hr-footer__search .wp-block-button__link {
-	color: inherit;
-	border-color: currentColor;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--hr-footer-button-gap);
+	border-color: var(--color-accent);
+	color: var(--color-accent);
 }
 
-/* Footer icons: plain icons with no links, as live. Stacked and right-aligned, in a centred row on phones. */
+.hr-footer__search .wp-block-button__link::before {
+	content: "";
+	flex: 0 0 auto;
+	width: var(--hr-footer-button-icon);
+	height: var(--hr-footer-button-icon);
+	background: currentColor;
+	mask: var(--hr-icon-search) center / contain no-repeat;
+}
+
+.hr-footer__search .wp-block-button__link:hover,
+.hr-footer__search .wp-block-button__link:focus-visible {
+	color: var(--color-on-primary);
+}
+
+/* Footer icons: plain orange icons with no links, as live, stacked and right-aligned; cream on hover. */
 .hr-footer__social {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	gap: var(--space-8);
+	gap: var(--hr-footer-icon-gap);
 	margin: 0;
-	padding: 0;
+	padding: 0 var(--hr-footer-icons-inset) 0 0;
 	list-style: none;
 	color: var(--color-accent);
 }
@@ -324,22 +595,109 @@ FOOTER
 	fill: currentColor;
 }
 
-@media (max-width: 767px) {
-	.hr-footer__social {
-		flex-direction: row;
-		justify-content: center;
-		gap: var(--space-4);
-	}
+/* Copyright on the left, the two legal links on the right. */
+.hr-footer > .wp-block-group__inner-container > .hr-footer__rule {
+	margin-top: var(--hr-footer-rule-gap);
 }
 
-.hr-footer__bottom {
-	gap: var(--space-4);
-	font-size: var(--text-small);
+.hr-footer .hr-footer__rule + .hr-footer__bottom {
+	margin-top: var(--hr-footer-bottom-gap);
+}
+
+.hr-footer .hr-footer__bottom {
+	align-items: center;
+	gap: var(--hr-footer-gap);
+	font-size: var(--hr-text-fine);
+	line-height: var(--hr-leading-body);
 }
 
 .hr-footer__bottom p {
 	margin: 0;
 }
+
+.hr-footer .hr-footer__legal {
+	display: flex;
+	gap: var(--hr-footer-legal-gap);
+}
+
+/* Wide screens: the brand column and three even columns for icons, Menu and Contact Us. */
+@media (min-width: 1025px) {
+	.hr-footer .hr-footer__columns {
+		display: grid;
+		grid-template-columns: minmax(0, var(--hr-footer-brand)) repeat(3, minmax(0, 1fr));
+	}
+
+	.hr-footer .hr-footer__social-column,
+	.hr-footer .hr-footer__menu {
+		align-self: center;
+	}
+}
+
+/* Tablets and phones: one column. */
+@media (max-width: 1024px) {
+	.hr-footer .hr-footer__columns {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.hr-footer .hr-footer__social-column {
+		margin-top: var(--hr-footer-gap);
+	}
+
+	.hr-footer .hr-footer__menu {
+		gap: var(--hr-footer-gap);
+	}
+
+	.hr-footer .hr-footer__menu + .hr-footer__menu {
+		margin-top: var(--hr-footer-gap);
+	}
+
+	.hr-footer .hr-footer__menu .hr-footer__rule {
+		width: 100%;
+	}
+
+	.hr-footer__social {
+		flex-direction: row;
+		align-items: center;
+		padding: 0;
+	}
+}
+
+/* Phones: logo and button centred, icons in a centred row, legal links above the copyright. */
+@media (max-width: 767px) {
+	.hr-footer .hr-footer__logo {
+		align-self: center;
+	}
+
+	.hr-footer .hr-footer__search .wp-block-button,
+	.hr-footer__search .wp-block-button__link {
+		width: 100%;
+		justify-content: center;
+	}
+
+	.hr-footer .hr-footer__social-column + .hr-footer__menu {
+		margin-top: var(--hr-footer-menu-top);
+	}
+
+	.hr-footer__social {
+		justify-content: center;
+		gap: 0;
+	}
+
+	.hr-footer__social-icon {
+		padding-inline-end: var(--hr-footer-icon-gap);
+	}
+
+	.hr-footer .hr-footer__bottom {
+		flex-direction: column;
+		justify-content: center;
+	}
+
+	.hr-footer .hr-footer__copyright {
+		order: 1;
+	}
+}
+
 
 /* =========================================================
 PAGE LAYOUT
@@ -387,6 +745,25 @@ body:has(.hr-section) .blueworx-main {
 .hr-narrow {
 	max-width: var(--hr-pages-text-width);
 	margin-inline: auto;
+}
+
+/* Section name in big orange capitals (live's heading 2): Nunito Sans, bold. */
+.hr-eyebrow {
+	color: var(--color-accent);
+	font-family: var(--font-label);
+	font-size: var(--hr-text-h2);
+	font-weight: 700;
+	line-height: var(--hr-leading-h2);
+	text-transform: uppercase;
+}
+
+/* The line under it (live's heading 3): large teal Merriweather at regular weight. */
+.hr-lead {
+	color: var(--color-primary);
+	font-family: var(--font-heading);
+	font-size: var(--hr-text-h3);
+	font-weight: 400;
+	line-height: var(--hr-leading-h3);
 }
 
 /* Shorter lines for the words under the Destinations and Collections titles. */
@@ -894,26 +1271,7 @@ next card shows at the right.
 }
 
 /* =========================================================
-BUTTONS on the rebuilt pages, header and footer
-Uppercase, bold, small; outline buttons fill orange on hover, as live.
-========================================================= */
-
-:where(.hr-section, .hr-box, .hr-footer, .hr-header) .wp-block-button__link {
-	border-radius: var(--radius-button);
-	font-family: var(--font-label);
-	font-size: var(--text-small);
-	font-weight: 700;
-	text-transform: uppercase;
-}
-
-:where(.hr-section, .hr-box, .hr-footer, .hr-header) .is-style-outline > .wp-block-button__link:hover,
-:where(.hr-section, .hr-box, .hr-footer, .hr-header) .is-style-outline > .wp-block-button__link:focus-visible {
-	border-color: var(--color-accent);
-	background: var(--color-accent);
-	color: var(--color-on-accent);
-}
-
-/* =========================================================
+=======
 SUREFORMS
 Taller fields, as live, on the forms inside an hr-form group (Contact Us, Sign up).
 The List With Us form is drawn by the plugin's form section, which styles its own fields.

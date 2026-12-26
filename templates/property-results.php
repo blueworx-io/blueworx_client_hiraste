@@ -15,13 +15,8 @@ $sl_secondary = '';
 $sl_form      = '';
 
 if ( 'search' === $sl_kind ) {
-	$sl_text = function_exists( 'sl_esf_get_search_text' ) ? sl_esf_get_search_text() : '';
-	if ( '' !== $sl_text ) {
-		/* translators: %s is what the visitor searched for. */
-		$sl_title = sprintf( __( 'Properties for “%s”', 'blueworx-hiraste-enhancements' ), $sl_text );
-	} else {
-		$sl_title = __( 'Property search results', 'blueworx-hiraste-enhancements' );
-	}
+	// Live heads every search with the same words; the search itself shows in the Where box below.
+	$sl_title = __( 'Search Results', 'blueworx-hiraste-enhancements' );
 } elseif ( is_tax() ) {
 	$sl_title = single_term_title( '', false );
 	$sl_intro = term_description();
@@ -29,6 +24,11 @@ if ( 'search' === $sl_kind ) {
 	if ( $sl_term instanceof WP_Term ) {
 		$sl_short     = trim( (string) sl_esf_field( 'short_description', $sl_term->term_id, 'term' ) );
 		$sl_secondary = trim( (string) sl_esf_field( 'secondary_description', $sl_term->term_id, 'term' ) );
+	}
+	// Live shows the two description fields. The term's own description stands in only when both are empty, so the
+	// words are not shown twice.
+	if ( '' !== $sl_short || '' !== $sl_secondary ) {
+		$sl_intro = '';
 	}
 } else {
 	$sl_title = post_type_archive_title( '', false );
@@ -84,6 +84,7 @@ printf( '<%1$s id="sl-esf-main" class="sl-esf-page sl-esf-page--%2$s">', $sl_tag
 	<?php
 	$sl_header_image = SL_ESF_Property_Templates::header_image_id();
 	$sl_header_class = 'sl-esf-page__header' . ( $sl_header_image ? ' sl-esf-page__header--picture' : '' );
+	$sl_divider      = class_exists( 'SL_ESF_Divider' ) ? SL_ESF_Divider::markup() : '';
 	?>
 	<header class="<?php echo esc_attr( $sl_header_class ); ?>">
 		<?php
@@ -92,6 +93,17 @@ printf( '<%1$s id="sl-esf-main" class="sl-esf-page sl-esf-page--%2$s">', $sl_tag
 		}
 		?>
 		<h1 class="sl-esf-page__title"><?php echo esc_html( $sl_title ); ?></h1>
+	</header>
+	<?php
+	// As live: under the picture, a long orange line down to the words (two lines on a listing; a search has its form here instead).
+	if ( '' === $sl_form && '' !== $sl_divider ) {
+		echo '<div class="sl-esf-page__line sl-esf-page__line--long">' . $sl_divider . $sl_divider . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup.
+	}
+	?>
+	<div class="sl-esf-page__intro">
+		<?php if ( '' !== $sl_form ) : ?>
+			<div class="sl-esf-page__search"><?php echo $sl_form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></div>
+		<?php endif; ?>
 		<?php if ( '' !== $sl_short ) : ?>
 			<p class="sl-esf-page__short"><?php echo nl2br( esc_html( $sl_short ) ); ?></p>
 		<?php endif; ?>
@@ -99,13 +111,17 @@ printf( '<%1$s id="sl-esf-main" class="sl-esf-page sl-esf-page--%2$s">', $sl_tag
 			<p class="sl-esf-page__secondary"><?php echo nl2br( esc_html( $sl_secondary ) ); ?></p>
 		<?php endif; ?>
 		<?php if ( '' !== trim( wp_strip_all_tags( $sl_intro ) ) ) : ?>
-			<div class="sl-esf-page__intro"><?php echo wp_kses_post( $sl_intro ); ?></div>
+			<div class="sl-esf-page__description"><?php echo wp_kses_post( $sl_intro ); ?></div>
 		<?php endif; ?>
-		<?php if ( '' !== $sl_form ) : ?>
-			<div class="sl-esf-page__search"><?php echo $sl_form; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></div>
+		<?php if ( '' !== $sl_count ) : ?>
+			<div class="sl-esf-page__count"><?php echo $sl_count; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></div>
 		<?php endif; ?>
-		<?php echo $sl_count; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?>
-	</header>
+	</div>
+	<?php
+	if ( '' !== $sl_divider ) {
+		echo '<div class="sl-esf-page__line">' . $sl_divider . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup.
+	}
+	?>
 	<div class="sl-esf-page__results">
 		<?php echo $sl_grid; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?>
 	</div>

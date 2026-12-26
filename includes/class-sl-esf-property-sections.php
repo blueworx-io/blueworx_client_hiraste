@@ -13,6 +13,28 @@ final class SL_ESF_Property_Sections {
 	/** True once a unit card has been drawn on this page, so the details dialog is printed. */
 	public static bool $unit_cards_drawn = false;
 
+	/** The property page's own icons, read once each (assets/images/property/<name>.svg). */
+	private static array $icons = array();
+
+	/**
+	 * One of the property page's icons (the same drawings as the live site), as an inline picture screen readers skip.
+	 *
+	 * @param string $name  The file's name without .svg: units, sleeps, bedrooms, map-pin, road, rail, air.
+	 * @param string $class The class for the svg element.
+	 * @return string The svg, or an empty string when there is no such icon.
+	 */
+	public static function icon( string $name, string $class ): string {
+		if ( ! array_key_exists( $name, self::$icons ) ) {
+			$file                 = SL_ESF_PLUGIN_DIR . 'assets/images/property/' . sanitize_file_name( $name ) . '.svg';
+			self::$icons[ $name ] = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the plugin's own.
+		}
+		if ( '' === self::$icons[ $name ] ) {
+			return '';
+		}
+
+		return preg_replace( '/^<svg\b/', '<svg class="' . esc_attr( $class ) . '" aria-hidden="true" focusable="false"', self::$icons[ $name ], 1 );
+	}
+
 	/**
 	 * A property's amenities: each one's picture (50px, no alt text) and name, sorted by name.
 	 *
@@ -265,17 +287,24 @@ final class SL_ESF_Property_Sections {
 	 * @return string The list items, or an empty string when none are filled in.
 	 */
 	private static function unit_facts( int $unit_id ): string {
+		// Each fact's words around its number ("Sleeps 4", "2 Bedrooms"): the number and the words are in their own
+		// spans, so a card can show an icon and the number alone while screen readers still hear the words.
 		$formats = array(
-			'total_guests'    => __( 'Sleeps %s', 'blueworx-hiraste-enhancements' ),
-			'total_bedrooms'  => __( '%s Bedrooms', 'blueworx-hiraste-enhancements' ),
-			'total_bathrooms' => __( '%s Bathrooms', 'blueworx-hiraste-enhancements' ),
+			'total_guests'    => array( 'guests', __( 'Sleeps %s', 'blueworx-hiraste-enhancements' ) ),
+			'total_bedrooms'  => array( 'bedrooms', __( '%s Bedrooms', 'blueworx-hiraste-enhancements' ) ),
+			'total_bathrooms' => array( 'bathrooms', __( '%s Bathrooms', 'blueworx-hiraste-enhancements' ) ),
 		);
 		$facts   = '';
-		foreach ( $formats as $field => $format ) {
+		foreach ( $formats as $field => $fact ) {
 			$value = trim( (string) sl_esf_field( $field, $unit_id ) );
-			if ( '' !== $value && ! ( is_numeric( $value ) && 0.0 === (float) $value ) ) {
-				$facts .= '<li class="sl-esf-unit-card__fact">' . esc_html( sprintf( $format, $value ) ) . '</li>';
+			if ( '' === $value || ( is_numeric( $value ) && 0.0 === (float) $value ) ) {
+				continue;
 			}
+			$words = explode( '%s', $fact[1], 2 );
+			$html  = '' !== $words[0] ? '<span class="sl-esf-unit-card__fact-label">' . esc_html( $words[0] ) . '</span>' : '';
+			$html .= '<span class="sl-esf-unit-card__fact-value">' . esc_html( $value ) . '</span>';
+			$html .= isset( $words[1] ) && '' !== $words[1] ? '<span class="sl-esf-unit-card__fact-label">' . esc_html( $words[1] ) . '</span>' : '';
+			$facts .= '<li class="sl-esf-unit-card__fact sl-esf-unit-card__fact--' . $fact[0] . '">' . $html . '</li>';
 		}
 		return $facts;
 	}

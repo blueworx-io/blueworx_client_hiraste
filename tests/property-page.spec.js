@@ -94,6 +94,7 @@ add_action( 'init', function () {
 		'google_map_link'      => 'https://www.google.com/maps/@51.5,-0.12,15z',
 		'image_gallery'        => [ $pics['two'], $pics['one'], $pics['three'] ],
 		'_thumbnail_id'        => $pics['feature'],
+		'tagline'              => 'Pptagline words',
 		'short_description'    => "Ppshort line one\\nPpshort line two",
 		'description'          => "Ppdesc para one\\n\\nPpdesc para two [sl_pp_shortcode]",
 		'stay_details'         => 'Ppstay words',
@@ -238,7 +239,7 @@ test.describe.serial('Built-in property page', () => {
     await expect(overview.locator('h1')).toHaveText('Ppvilla Full');
     await expect(overview).toContainText('From 100 a night');
     await expect(overview).toContainText('Pptown, Ppshire');
-    const facts = (await overview.locator('.sl-esf-property-page__fact').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const facts = (await overview.locator('.sl-esf-property-page__fact').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
     expect(facts).toEqual(['Units 2', 'Sleeps 8', 'Bedrooms 4']);
     await expect(overview.locator('a', { hasText: 'View on map' })).toHaveAttribute('href', 'https://www.google.com/maps/@51.5,-0.12,15z');
     await expect(overview.locator('.sl-favourite-btn')).toHaveCount(1);
@@ -254,10 +255,14 @@ test.describe.serial('Built-in property page', () => {
     await expect(pictures.nth(2)).toHaveAttribute('loading', 'lazy');
     await expect(root.locator('#gallery [data-sl-esf-carousel]')).toHaveAttribute('data-sl-esf-carousel-ready', '1');
 
+    // As on live: the tagline heads the description, and the short description is left out.
+    await expect(root.locator('#about h2')).toHaveText('Pptagline words');
     await expect(root.locator('#about')).toContainText('Ppdesc para one');
+    await expect(root.locator('#about')).not.toContainText('Ppshort line one');
     const plan = root.locator('#plan-your-stay');
     await expect(plan.locator('h2')).toHaveText('Plan Your Stay');
     await expect(plan).toContainText('Ppstay words');
+    await expect(plan.locator('.sl-esf-property-page__closing')).toHaveText('However you choose to spend your time, Ppvilla Full offers the perfect backdrop for making memories.');
     expect(await plan.locator('h3').allInnerTexts()).toEqual(['Rooms', 'Activities', 'Location']);
     for (const [file, words] of [['pp-room.png', 'Pproom words'], ['pp-activity.png', 'Ppactivity words'], ['pp-location.png', 'Pplocation words']]) {
       await expect(plan.locator(`img[src$="${file}"]`)).toHaveCount(1);
@@ -267,24 +272,34 @@ test.describe.serial('Built-in property page', () => {
     await expect(root.locator('#amenities h2')).toHaveText('Amenities');
     await expect(root.locator('#amenities .sl-esf-amenities__item')).toHaveCount(8);
     await expect(root.locator('#units h2')).toHaveText('Units');
-    await expect(root.locator('#units .sl-esf-property-list__grid .sl-esf-unit-card')).toHaveCount(1);
+    // Units scroll three at a time, each fact with its drawing.
+    await expect(root.locator('#units [data-sl-esf-carousel] .sl-esf-unit-card')).toHaveCount(1);
+    await expect(root.locator('#units .sl-esf-unit-card__fact--guests')).toHaveText('Sleeps 4');
     await expect(root.locator('#team h2')).toHaveText('Meet The Team');
     await expect(root.locator('#team img[src$="pp-team.png"]')).toHaveCount(1);
     await expect(root.locator('#team')).toContainText('Ppteam words');
     await expect(root.locator('#reviews h2')).toHaveText('What Guests Say');
-    await expect(root.locator('#reviews')).toContainText('We Keep Coming Back, So It Must Be Good!');
+    await expect(root.locator('#reviews')).not.toContainText('We Keep Coming Back, So It Must Be Good!');
     await expect(root.locator('#reviews [data-sl-esf-carousel] .sl-esf-review-card')).toHaveCount(1);
 
     const here = root.locator('#getting-here');
     await expect(here.locator('h2')).toHaveText('Location & getting here');
     await expect(here.locator('[data-sl-esf-map]')).toHaveCount(1);
-    expect(await here.locator('h3').allInnerTexts()).toEqual(['By road', 'By rail', 'By air']);
+    expect(await here.locator('h3').allTextContents()).toEqual(['Access By Road', 'Access By Rail', 'Access By Air']);
+    await expect(here.locator('.sl-esf-property-page__route svg')).toHaveCount(3);
     for (const words of ['Pproad words', 'Pprail words', 'Ppair words']) {
       await expect(here).toContainText(words);
     }
 
     await expect(root.locator('#related h2')).toHaveText('People Also Like');
     await expect(root.locator('#related .sl-esf-related-card__title')).toHaveText(['Ppvilla Other']);
+
+    // As on live: the title sits on the featured photo (the header goes see-through over it), and orange lines join the parts.
+    const banner = overview.locator('.sl-esf-property-page__banner.hr-over-photo');
+    await expect(banner.locator('img.sl-esf-property-page__banner-image')).toHaveAttribute('src', /pp-feature\.png$/);
+    await expect(banner.locator('h1')).toHaveText('Ppvilla Full');
+    expect(await root.locator('.sl-esf-property-page__line').count()).toBeGreaterThan(4);
+    await expect(overview.locator('.sl-esf-property-page__map-link svg')).toHaveCount(1);
 
     // Its own styles, and the unit dialog for the unit card.
     await expect(page.locator('link#sl-esf-property-page-css')).toHaveCount(1);
@@ -343,8 +358,8 @@ test.describe.serial('Built-in property page', () => {
     expect(await about.locator('p').allInnerTexts()).toEqual(expect.arrayContaining(['Ppdesc para one', 'Ppdesc para two Ppshortcode ran']));
     await expect(about.locator('.sl-pp-sc')).toHaveText('Ppshortcode ran');
     await expect(about).not.toContainText('[sl_pp_shortcode]');
-    // A plain text box keeps its line breaks.
-    await expect(about.locator('br')).toHaveCount(1);
+    // The short description (a plain text box) is not shown, as on live.
+    await expect(about.locator('br')).toHaveCount(0);
   });
 
   test('booking link opens in a new tab', async ({ page }) => {

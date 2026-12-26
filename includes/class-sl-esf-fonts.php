@@ -6,6 +6,8 @@
  *
  * Square Peg is not one of the theme's font slots, so it is also given to the whole site as --font-script.
  *
+ * The exact sizes, spacing and colours taken from live (the --hr-* values the site CSS reads) load on every page too.
+ *
  * @package BlueWorx_Hiraste
  */
 
@@ -26,6 +28,13 @@ final class SL_ESF_Fonts {
 		add_filter( 'blueworx_design_fonts', array( $this, 'add_fonts' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'script_font' ) );
 		add_action( 'enqueue_block_assets', array( $this, 'script_font' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'tokens' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'tokens' ) );
+	}
+
+	/** The --hr-* values the site CSS reads, on every page and in the editor. */
+	public function tokens(): void {
+		wp_enqueue_style( 'sl-esf-hiraste-tokens', SL_ESF_PLUGIN_URL . 'assets/sl-esf-hiraste-tokens.css', array(), SL_ESF_VERSION );
 	}
 
 	/**
