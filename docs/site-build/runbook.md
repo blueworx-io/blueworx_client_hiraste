@@ -15,12 +15,12 @@ Undo for the whole job: restore this backup.
 
 Upload and replace with these two zips:
 
-- Plugin: blueworx-client-hiraste-0.20.4.zip (Plugins > Add New > Upload, replace current).
-- Theme: blueworx-labs-wordpress-theme-2.52.0.zip (Appearance > Themes > Add New > Upload, replace current). Install only; do not activate yet. 2.52.0 is the oldest theme version the site CSS works with.
+- Plugin: blueworx-client-hiraste-0.21.0.zip (Plugins > Add New > Upload, replace current).
+- Theme: the Enhance release that includes branch feature/blog-meta (blog card category, author, read time and post summary). Not released yet: staging runs a preview build of it. Install only; do not activate yet.
 
 Also confirm SureForms Pro is active: the sign-up form needs its User Registration action.
 Visitors see: no change (the theme is not active yet).
-Check: Plugins shows Hirasté 0.20.4; Themes shows Enhance 2.52.0 installed.
+Check: Plugins shows Hirasté 0.21.0; Themes shows the Enhance release that includes the blog card category, author and read time.
 Undo: upload the previous plugin zip.
 
 ## 3. Design screen
@@ -92,7 +92,8 @@ Done after the switch, because they only look right on the new theme:
 
 - Social Responsibility: add patterns/explore-cards.html at the end.
 - Terms & Conditions and Privacy Policy: remove the spacer at the top, switch to the Legal template, and make Privacy's "Cookie Policy" heading level 2.
-- Shop: add the page title as a level 1 heading at the top.
+- Shop: put patterns/title-band.html at the very top (the orange title band with the page title).
+- Settings > Reading: "Blog pages show at most" 12, as live.
 - Saved Items: switch to draft (Favourites replaces it), or add a level 1 heading if it stays.
 
 Visitors see: those pages tidied.
