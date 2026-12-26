@@ -1,0 +1,147 @@
+/*
+ * Hirasté's exact values that the theme has no named style for, defined once for the whole site.
+ * The site CSS (Additional CSS) and the plugin's own stylesheets use these names; nothing here styles
+ * a page by itself. Every value is copied from the live site (UiCore and Elementor settings).
+ * Breakpoints follow live: tablet up to 1024px, phone up to 767px.
+ */
+:root {
+	/* Headings and body text */
+	--hr-text-h1: 62px;
+	--hr-text-h2: 48px;
+	--hr-text-h3: 38px;
+	--hr-text-h4: 30px;
+	--hr-text-body: 16px;
+	--hr-text-fine: 14px;
+	--hr-leading-h1: 1.2;
+	--hr-leading-h2: 1;
+	--hr-leading-h3: 1.3;
+	--hr-leading-h4: 1;
+	--hr-leading-body: 1.5;
+
+	/* Buttons: small capitals with a little letter spacing */
+	--hr-tracking: 0.05em;
+	--hr-button-size: 14px;
+	--hr-button-leading: 1;
+	--hr-button-pad-y: 16px;
+	--hr-button-pad-x: 32px;
+
+	/* Magnifier drawn in the current text colour (header search square, footer button) */
+	--hr-icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 15'%3E%3Cpath d='M13.75 13.75L10.67 10.67M12.33 6.67A5.67 5.67 0 1 1 1 6.67a5.67 5.67 0 0 1 11.33 0Z' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+	/* Search strip above the header */
+	--hr-strip-pad: 8px 16px;
+	--hr-strip-bg: #f7f2ec;
+	--hr-strip-width: 640px;
+	--hr-strip-field-pad: 9px 12px;
+	--hr-strip-field-radius: 10px;
+	--hr-strip-field-border: rgba(0, 0, 0, 0.15);
+	--hr-strip-field-bg: #fff;
+	--hr-strip-field-ink: #000;
+
+	/* Header bar */
+	--hr-header-pad-y: 26px;
+	--hr-header-pad-x: 80px;
+	--hr-logo-height: 102px;
+	--hr-header-height: calc(var(--hr-logo-height) + var(--hr-header-pad-y) * 2);
+	--hr-header-gap: 24px;
+	--hr-header-right-gap: 20px;
+	--hr-header-button-height: 52px;
+	--hr-header-button-pad-x: 32px;
+	--hr-header-icon: 16px;
+	--hr-header-tint: rgba(255, 255, 255, 0.1);
+	--hr-header-blur: blur(6px);
+	--hr-header-solid: rgba(250, 245, 235, 0.96);
+	--hr-header-shadow: 0 1px 0 rgba(37, 90, 107, 0.12);
+
+	/* MENU button: two lines and the word */
+	--hr-menu-label: "Menu";
+	--hr-menu-line: 48px;
+	--hr-menu-line-weight: 2px;
+	--hr-menu-line-gap: 10px;
+	--hr-menu-gap: 24px;
+
+	/* Slide-out menu */
+	--hr-drawer-width: 450px;
+	--hr-drawer-pad: 48px 80px;
+	--hr-drawer-shade: 0 0 0 100vmax rgba(30, 35, 40, 0.55);
+	--hr-drawer-top: 72px;
+	--hr-drawer-gap: 28px;
+	--hr-drawer-close: 42px;
+	--hr-drawer-button-width: 194px;
+
+	/* Footer */
+	--hr-footer-pad-top: 160px;
+	--hr-footer-pad-bottom: 120px;
+	--hr-footer-pad-x: var(--gutter, 32px);
+	--hr-footer-gap: 20px;
+	--hr-footer-col-gap: 15px;
+	--hr-footer-menu-top: 30px;
+	--hr-footer-rule-gap: 40px;
+	--hr-footer-bottom-gap: 40px;
+	--hr-footer-brand: 1.9fr;
+	--hr-footer-heading: 24px;
+	--hr-footer-heading-rule: 130px;
+	--hr-footer-link: 17px;
+	--hr-footer-link-leading: 20px;
+	--hr-footer-link-pad: 10px;
+	--hr-footer-logo: 226px;
+	--hr-footer-icon-gap: 34px;
+	--hr-footer-icons-inset: 71px;
+	--hr-footer-button-icon: 1.2em;
+	--hr-footer-button-gap: 15px;
+	--hr-footer-legal-gap: 40px;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+	:root {
+		--hr-text-h1: 52px;
+		--hr-text-h2: 40px;
+		--hr-text-h3: 30px;
+		--hr-text-h4: 28px;
+		--hr-text-body: 15px;
+		--hr-button-size: 13px;
+		--hr-button-pad-x: 30px;
+		--hr-header-pad-y: 12px;
+		--hr-header-pad-x: 20px;
+		--hr-logo-height: 56px;
+		--hr-header-gap: 12px;
+		--hr-header-button-height: 44px;
+		--hr-menu-line: 32px;
+		--hr-menu-gap: 0px;
+		--hr-drawer-width: 100vw;
+		--hr-drawer-pad: 24px;
+		--hr-footer-pad-top: 80px;
+		--hr-footer-pad-bottom: 80px;
+	}
+}
+
+/* Small laptops: a tighter bar so Register and Login never run into the logo */
+@media (min-width: 1025px) and (max-width: 1279px) {
+	:root {
+		--hr-header-pad-y: 37px;
+		--hr-header-pad-x: 40px;
+		--hr-logo-height: 80px;
+		--hr-header-right-gap: 12px;
+		--hr-header-button-pad-x: 20px;
+	}
+}
+
+/* Phone */
+@media (max-width: 767px) {
+	:root {
+		--hr-text-h1: 42px;
+		--hr-text-h2: 30px;
+		--hr-text-h3: 26px;
+		--hr-text-h4: 26px;
+		--hr-text-body: 14px;
+		--hr-button-size: 12px;
+		--hr-footer-pad-top: 70px;
+		--hr-footer-pad-x: 19px;
+		--hr-footer-pad-bottom: 30px;
+		--hr-footer-rule-gap: 30px;
+		--hr-footer-bottom-gap: 20px;
+		--hr-footer-logo: 250px;
+		--hr-footer-icon-gap: 31px;
+	}
+}

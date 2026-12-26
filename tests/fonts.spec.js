@@ -1,5 +1,5 @@
 // Hiraste's typefaces are offered to the theme's Design screen only when their files ship with the plugin, and Square
-// Peg is given to the whole site as --font-script.
+// Peg is given to the whole site as --font-script. The site's --hr-* values load on every page.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
@@ -64,5 +64,14 @@ test.describe.serial('Hiraste fonts', () => {
     await page.goto('/');
     const value = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-script').trim());
     expect(value).toBe('"Square Peg", cursive');
+  });
+
+  test('the site values from live load on every page', async ({ page }) => {
+    for (const url of ['/', '/?s=devon']) {
+      await page.goto(url);
+      await expect(page.locator('link#sl-esf-hiraste-tokens-css')).toHaveCount(1);
+      const tracking = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hr-tracking').trim());
+      expect(tracking).toBe('0.05em');
+    }
   });
 });
