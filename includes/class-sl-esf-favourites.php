@@ -26,6 +26,91 @@ final class SL_ESF_Favourites {
 		add_action( 'wp_ajax_' . self::AJAX_ACTION, [ $this, 'toggle_favourite' ] );
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_ACTION, [ $this, 'toggle_favourite' ] );
 		add_shortcode( 'favourite_button', [ $this, 'render_button' ] );
+		add_shortcode( 'hiraste_favourites', [ __CLASS__, 'render_list' ] );
+		// The theme defines its dashboard views after plugins load, so look for it once everything has.
+		add_action( 'init', [ $this, 'maybe_add_dashboard_view' ], 1 );
+	}
+
+	/**
+	 * Adds a Favourites tab to the theme's customer dashboard, straight after the Dashboard one.
+	 */
+	public function maybe_add_dashboard_view() {
+		if ( function_exists( 'blueworx_store_views' ) ) {
+			add_filter( 'blueworx_store_views', [ $this, 'add_dashboard_view' ] );
+		}
+	}
+
+	public function add_dashboard_view( $views ) {
+		$views = is_array( $views ) ? $views : [];
+		$view  = [
+			'key'       => 'favourites',
+			'label'     => __( 'Favourites', 'blueworx-hiraste-enhancements' ),
+			'title'     => __( 'Your favourites', 'blueworx-hiraste-enhancements' ),
+			'lede'      => __( 'The properties you have saved.', 'blueworx-hiraste-enhancements' ),
+			'icon'      => 'heart',
+			'where'     => 'both',
+			'blocks'    => [],
+			'shortcode' => 'hiraste_favourites',
+		];
+
+		$out      = [];
+		$inserted = false;
+		foreach ( $views as $existing ) {
+			if ( is_array( $existing ) && isset( $existing['key'] ) && 'favourites' === $existing['key'] ) {
+				continue;
+			}
+			$out[] = $existing;
+			if ( ! $inserted && is_array( $existing ) && isset( $existing['key'] ) && 'dashboard' === $existing['key'] ) {
+				$out[]    = $view;
+				$inserted = true;
+			}
+		}
+		if ( ! $inserted ) {
+			array_unshift( $out, $view );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The signed-in visitor's saved properties as cards, newest saved first. Used by the shortcode, the block and the
+	 * dashboard tab. Each card's heart removes it from the list (see the script).
+	 */
+	public static function render_list( $atts = [], $content = '' ): string {
+		wp_enqueue_style( 'sl-esf-property-cards' );
+		wp_enqueue_style( 'sl-esf-favourites' );
+		wp_enqueue_script( 'sl-esf-favourites' );
+
+		if ( ! is_user_logged_in() ) {
+			return '<div class="sl-esf-favourites"><p class="sl-esf-favourites__signin">'
+				. esc_html__( 'Sign in to see your saved properties.', 'blueworx-hiraste-enhancements' )
+				. ' <a href="' . esc_url( wp_login_url() ) . '">'
+				. esc_html__( 'Sign in', 'blueworx-hiraste-enhancements' ) . '</a></p></div>';
+		}
+
+		// This list is personal: ask page caches not to store the page it is on.
+		if ( function_exists( 'sl_esf_keep_page_out_of_cache' ) ) {
+			sl_esf_keep_page_out_of_cache();
+		}
+
+		$cards = '';
+		$saved = array_reverse( self::get_user_favourites( get_current_user_id() ) );
+		SL_ESF_Property_Templates::prime_amenity_icons( array_map( 'absint', $saved ) );
+		foreach ( $saved as $post_id ) {
+			if ( 'property' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+				continue;
+			}
+			$cards .= '<div class="sl-esf-results__item">' . SL_ESF_Property_Templates::render_card( (int) $post_id ) . '</div>';
+		}
+
+		$empty = '<p class="sl-esf-favourites__empty"' . ( '' === $cards ? '' : ' hidden' ) . '>'
+			. esc_html__( 'Nothing saved yet. Press the heart on any property to save it.', 'blueworx-hiraste-enhancements' )
+			. ' <a href="' . esc_url( home_url( '/properties/' ) ) . '">' . esc_html__( 'Find a property', 'blueworx-hiraste-enhancements' ) . '</a></p>';
+
+		// The results class gives the cards the same grid as the built-in results page.
+		return '<div class="sl-esf-favourites sl-esf-results--built-in" data-sl-favourites>'
+			. ( '' === $cards ? '' : '<div class="sl-esf-results__grid">' . $cards . '</div>' )
+			. $empty . '</div>';
 	}
 
 	public function render_snippet_conflict_notice() {
@@ -55,19 +140,32 @@ final class SL_ESF_Favourites {
 			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
 			'action'      => self::AJAX_ACTION,
 			'loggedIn'    => is_user_logged_in(),
+			// The page that was pressed on is added by the script, so cached pages send people back to themselves.
+			'loginUrl'    => apply_filters( 'sl_esf_favourites_login_url', wp_login_url() ),
+			// While SureDash's portal is active, keep the old "please log in" notice. Filterable.
+			'sendToSignIn' => (bool) apply_filters( 'sl_esf_favourites_send_to_sign_in', ! self::suredash_active() ),
 			'loginNotice' => __( 'Please log in to save favourites.', 'blueworx-hiraste-enhancements' ),
 			'errorNotice' => __( 'Something went wrong.', 'blueworx-hiraste-enhancements' ),
 		] );
 	}
 
-	public static function get_user_favourites( $user_id ) {
-		$favourites = function_exists( 'get_field' ) ? get_field( self::FIELD, 'user_' . $user_id ) : get_user_meta( $user_id, self::FIELD, true );
-
-		if ( ! is_array( $favourites ) ) {
-			return [];
+	/**
+	 * Whether SureDash is running. The plugin file is read from the active plugins list; the constants and classes are extra signals. The filter above has the last word.
+	 */
+	private static function suredash_active(): bool {
+		$file = 'suredash/suredash.php';
+		if ( in_array( $file, (array) get_option( 'active_plugins', array() ), true ) ) {
+			return true;
 		}
+		if ( is_multisite() && isset( ( (array) get_site_option( 'active_sitewide_plugins', array() ) )[ $file ] ) ) {
+			return true;
+		}
+		return defined( 'SUREDASHBOARD_VER' ) || defined( 'SUREDASHBOARD_FILE' ) || defined( 'SUREDASH_VER' )
+			|| class_exists( 'SureDashboard\Loader' ) || class_exists( 'SureDashboard\Core\Loader' );
+	}
 
-		return array_values( array_filter( array_map( 'intval', $favourites ) ) );
+	public static function get_user_favourites( $user_id ) {
+		return sl_esf_field( self::FIELD, $user_id, 'user' );
 	}
 
 	public static function is_favourited( $user_id, $post_id ) {
@@ -99,11 +197,8 @@ final class SL_ESF_Favourites {
 			$is_favourited = true;
 		}
 
-		if ( function_exists( 'update_field' ) ) {
-			update_field( self::FIELD, $favourites, 'user_' . $user_id );
-		} else {
-			update_user_meta( $user_id, self::FIELD, $favourites );
-		}
+		// Saved as a list of ID strings, the way ACF kept it.
+		update_user_meta( $user_id, self::FIELD, $favourites );
 
 		wp_send_json_success( [ 'is_favourited' => $is_favourited ] );
 	}
@@ -115,6 +210,7 @@ final class SL_ESF_Favourites {
 		$atts = shortcode_atts( [
 			'post_id' => get_the_ID(),
 			'icon'    => self::DEFAULT_ICON,
+			'label'   => '',
 		], $atts, 'favourite_button' );
 
 		$post_id = absint( $atts['post_id'] );
@@ -133,7 +229,10 @@ final class SL_ESF_Favourites {
 			esc_attr( $post_id ),
 			esc_attr( wp_create_nonce( self::NONCE_ACTION ) ),
 			$is_favourited ? 'true' : 'false',
-			esc_attr__( 'Toggle favourite', 'blueworx-hiraste-enhancements' ),
+			'' === trim( (string) $atts['label'] )
+				? esc_attr__( 'Toggle favourite', 'blueworx-hiraste-enhancements' )
+				/* translators: %s is a property name. */
+				: esc_attr( sprintf( __( 'Toggle favourite: %s', 'blueworx-hiraste-enhancements' ), $atts['label'] ) ),
 			esc_url( $atts['icon'] )
 		);
 	}

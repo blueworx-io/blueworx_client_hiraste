@@ -319,27 +319,7 @@ class SL_ESF_Amenities_Widget extends Widget_Base {
 	}
 
 	private function get_amenity_image_html( $term ) {
-		$image = null;
-		$acf_targets = [
-			'amenities_' . absint( $term->term_id ),
-			'term_' . absint( $term->term_id ),
-		];
-
-		if ( function_exists( 'get_field' ) ) {
-			foreach ( $acf_targets as $target ) {
-				$image = get_field( 'featured_image', $target );
-				if ( empty( $image ) ) {
-					$image = get_field( 'field_697a61b58db97', $target );
-				}
-				if ( ! empty( $image ) ) {
-					break;
-				}
-			}
-		}
-
-		if ( empty( $image ) ) {
-			$image = get_term_meta( $term->term_id, 'featured_image', true );
-		}
+		$image = sl_esf_field( 'featured_image', $term->term_id, 'term' );
 
 		if ( empty( $image ) ) {
 			return '';

@@ -36,11 +36,11 @@ final class SL_ESF_Unit_Property_Backfill {
 		$filled = 0;
 		foreach ( $property_ids as $property_id ) {
 			foreach ( sl_esf_get_property_unit_ids( $property_id ) as $unit_id ) {
-				if ( get_post_type( $unit_id ) !== 'unit' || get_post_meta( $unit_id, self::FIELD, true ) ) {
+				if ( get_post_type( $unit_id ) !== 'unit' || sl_esf_field( self::FIELD, $unit_id ) ) {
 					continue;
 				}
 
-				update_post_meta( $unit_id, self::FIELD, (int) $property_id );
+				update_post_meta( $unit_id, self::FIELD, (string) (int) $property_id );
 				update_post_meta( $unit_id, '_' . self::FIELD, self::FIELD_KEY );
 				$filled++;
 			}

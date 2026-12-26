@@ -1,0 +1,2 @@
+### Changed
+- The blog, its category pages and each post now look like the live site: a photo banner with the title in white under a see-through header, three columns of cards that keep their picture's shape, each with a small orange category, the title, the summary and "HELLO HIRASTE • 4 MIN READ", and small square page numbers. A post opens with its own picture behind the title, summary and by-line, and its text is set as on live. Needs the theme release that adds the card category, author, read time and post summary.

@@ -12,6 +12,8 @@ const MU_DIR = path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-pl
 const MU_FILE = path.join(MU_DIR, 'sl-esf-test-set-up.php');
 
 const SET_UP = `<?php
+// Stands in for a site header printed on wp_body_open, as Spectra's is.
+add_action( 'wp_body_open', function () { echo '<div id="sl-esf-test-site-header"></div>'; }, 5 );
 add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_taxonomy( 'destinations', 'property', [ 'public' => true, 'label' => 'Destinations' ] );
@@ -148,6 +150,14 @@ test.describe.serial('Simple search and shuffled order', () => {
       expect(body).toMatch(/<input type="search" id="sl-esf-site-search-1"[^>]*name="s"/);
     });
   }
+
+  test('the box comes before a site header printed on the same hook', async ({ request }) => {
+    const body = await (await request.get('/')).text();
+    const header = body.indexOf('id="sl-esf-test-site-header"');
+    test.skip(header < 0, 'this test theme does not call wp_body_open');
+    expect(body.indexOf('data-sl-esf-site-search')).toBeGreaterThan(-1);
+    expect(body.indexOf('data-sl-esf-site-search')).toBeLessThan(header);
+  });
 
   test('the box asks the same question as the Where box in Advanced Search', async ({ request }) => {
     for (const words of ['Fixture Cottage 3', 'Testshire', 'Cottage']) {

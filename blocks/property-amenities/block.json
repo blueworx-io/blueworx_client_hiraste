@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/property-amenities",
+	"title": "Property amenities",
+	"category": "widgets",
+	"icon": "yes-alt",
+	"description": "The amenities of the property being shown, each with its picture, sorted by name. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"limit": { "type": "number", "default": 0 },
+		"columns": { "type": "number", "default": 3 },
+		"moreLink": { "type": "string", "default": "" },
+		"moreLabel": { "type": "string", "default": "see more" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"style": "sl-esf-frontend",
+	"render": "file:./render.php"
+}

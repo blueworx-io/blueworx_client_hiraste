@@ -63,8 +63,11 @@ final class SL_ESF_Property_Count {
 
 		wp_enqueue_style( 'sl-esf-property-count' );
 
+		// Elementor's heading classes (its base margin, padding and line height) stay while Elementor is loaded, so live pages look as before.
+		$heading_class = did_action( 'elementor/loaded' ) ? 'archive_count_h3 elementor-heading-title elementor-size-default' : 'archive_count_h3';
+
 		$html  = '<div class="archive_count_wrap">';
-		$html .= '<h3 class="archive_count_h3 elementor-heading-title elementor-size-default">' . esc_html( $count . ' ' . $count_text ) . '</h3>';
+		$html .= '<h3 class="' . esc_attr( $heading_class ) . '">' . esc_html( $count . ' ' . $count_text ) . '</h3>';
 		if ( $extra_text ) {
 			$html .= '<p class="archive_count_text"><strong>' . esc_html( $extra_text ) . '</strong></p>';
 		}

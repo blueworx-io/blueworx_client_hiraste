@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/property-units",
+	"title": "Property units",
+	"category": "widgets",
+	"icon": "admin-multisite",
+	"description": "The units linked to the property being shown, as cards in a grid or a carousel. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"layout": { "type": "string", "default": "grid" },
+		"columns": { "type": "number", "default": 3 }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"script": "sl-esf-frontend",
+	"style": "sl-esf-frontend",
+	"render": "file:./render.php"
+}

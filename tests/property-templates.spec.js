@@ -12,11 +12,18 @@ const ADMIN_PASS = process.env.WP_ADMIN_PASS || 'admin';
 const PHP_ERROR = /(Fatal error|Parse error|Warning:|Notice:|Deprecated:)/;
 const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-test', 'wp', 'wp-content', 'mu-plugins');
 const MU_FILE = path.join(MU_DIR, 'sl-esf-test-templates-set-up.php');
+const THEME_DIR = path.join(MU_DIR, '..', 'themes', 'sl-esf-tpl-classic');
 const SETTINGS = '/wp-admin/options-general.php?page=sl-esf-property-templates';
 
 // Villas 1 to 14 sleep (number + 1) people in (number mod 3 + 1) bedrooms; villas 1 to 6 are in Templeshire, the
 // rest in Otherland; every third one is in the Seaside collection. The last one has a title that must be escaped.
 const SET_UP = `<?php
+// A classic theme whose header opens the main element (like Enhance), for the requests that ask for it.
+if ( isset( $_GET['sl_esf_classic'] ) ) {
+	$sl_esf_theme = function () { return 'sl-esf-tpl-classic'; };
+	add_filter( 'stylesheet', $sl_esf_theme );
+	add_filter( 'template', $sl_esf_theme );
+}
 add_action( 'init', function () {
 	register_post_type( 'property', [ 'public' => true, 'label' => 'Properties', 'has_archive' => true, 'rewrite' => [ 'slug' => 'property' ] ] );
 	register_post_type( 'unit', [ 'public' => true, 'label' => 'Units' ] );
@@ -250,10 +257,18 @@ add_action( 'init', function () {
 		} );
 	}
 
-	if ( 'v2' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
+	// Templeshire's own description is left out (its two fields stand in); Seaside, with no fields, shows its own.
+	foreach ( [ [ 'Templeshire', 'destinations', 'Templeshire term words' ], [ 'Seaside', 'collections', 'Seaside term words' ] ] as $row ) {
+		$term = get_term_by( 'name', $row[0], $row[1] );
+		if ( $term && $row[2] !== $term->description ) {
+			wp_update_term( $term->term_id, $row[1], [ 'description' => $row[2] ] );
+		}
+	}
+
+	if ( 'v3' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
 		return;
 	}
-	update_option( 'sl_esf_tpl_set_up_done', 'v2' );
+	update_option( 'sl_esf_tpl_set_up_done', 'v3' );
 	flush_rewrite_rules();
 	foreach ( [ 'Templeshire', 'Otherland' ] as $name ) {
 		if ( ! term_exists( $name, 'destinations' ) ) {
@@ -263,6 +278,10 @@ add_action( 'init', function () {
 	if ( ! term_exists( 'Seaside', 'collections' ) ) {
 		wp_insert_term( 'Seaside', 'collections' );
 	}
+	// Templeshire has both descriptions; Otherland and Seaside have none.
+	$templeshire = get_term_by( 'name', 'Templeshire', 'destinations' );
+	update_term_meta( $templeshire->term_id, 'short_description', "Templeshire short first line\nTempleshire short second line <b>raw</b>" );
+	update_term_meta( $templeshire->term_id, 'secondary_description', 'Templeshire secondary words' );
 	$mark = [ '_sl_esf_tpl_fixture' => '1' ];
 	wp_insert_post( [ 'post_type' => 'elementor_library', 'post_status' => 'publish', 'post_title' => 'single-property-related-loop-item', 'post_name' => 'single-property-related-loop-item', 'meta_input' => $mark ] );
 	wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Shortcode Results', 'post_name' => 'shortcode-results', 'post_content' => '[hiraste_property_results per_page="3" columns="2" order="newest"]', 'meta_input' => $mark ] );
@@ -277,6 +296,25 @@ add_action( 'init', function () {
 	wp_insert_post( [ 'post_type' => 'property', 'post_status' => 'publish', 'post_title' => 'Template Villa Escape <i>x</i> & "Co"', 'meta_input' => $mark, 'post_date' => gmdate( 'Y-m-d H:i:s', time() - 99 * 86400 ) ] );
 } );
 `;
+
+const THEME = {
+  'style.css': '/*\\nTheme Name: SL ESF Tpl Classic\\nDescription: A test theme whose header opens the main element, like Enhance.\\n*/\\n',
+  'index.php': "<?php get_header(); echo '<p>Classic index</p>'; get_footer();\\n",
+  'header.php': `<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head><meta charset="<?php bloginfo( 'charset' ); ?>" /><meta name="viewport" content="width=device-width, initial-scale=1" /><?php wp_head(); ?></head>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+<header class="sl-esf-classic-header">Classic header</header>
+<?php if ( empty( $_GET['sl_esf_nomain'] ) ) : ?><main id="content" class="blueworx-main"><?php endif; ?>
+`,
+  'footer.php': `<?php if ( empty( $_GET['sl_esf_nomain'] ) ) : ?></main><?php endif; ?>
+<footer class="sl-esf-classic-footer">Classic footer</footer>
+<?php wp_footer(); ?>
+</body>
+</html>
+`,
+};
 
 async function signIn(browser) {
   const context = await browser.newContext();
@@ -304,6 +342,10 @@ test.describe.serial('Built-in property templates', () => {
 
   test.beforeAll(async ({ browser, request }) => {
     fs.mkdirSync(MU_DIR, { recursive: true });
+    fs.mkdirSync(THEME_DIR, { recursive: true });
+    for (const [name, content] of Object.entries(THEME)) {
+      fs.writeFileSync(path.join(THEME_DIR, name), content);
+    }
     fs.writeFileSync(MU_FILE, SET_UP);
     // The first request makes the properties.
     await request.get('/', { timeout: 90_000 });
@@ -314,13 +356,15 @@ test.describe.serial('Built-in property templates', () => {
     await request.get('/?sl_esf_tpl_cleanup=1', { timeout: 60_000 });
     await admin?.context.close();
     fs.rmSync(MU_FILE, { force: true });
+    fs.rmSync(THEME_DIR, { recursive: true, force: true });
   });
 
   async function setSwitches(on) {
     const page = admin.page;
     await page.goto(SETTINGS);
     for (const key of ['search', 'archive', 'related']) {
-      await page.locator(`input[name="templates[${key}]"]`).setChecked(on.includes(key), { force: true });
+      // Set directly: a plugin's admin popup (SureForms) can sit over the switch and take a click.
+      await page.locator(`input[name="templates[${key}]"]`).evaluate((el, value) => { el.checked = value; }, on.includes(key));
     }
     await Promise.all([page.waitForURL(/updated=1/), page.click('.bw-savebar button[type="submit"]')]);
   }
@@ -336,13 +380,13 @@ test.describe.serial('Built-in property templates', () => {
     }
   });
 
-  test('the settings page holds the three switches in the admin design, all off to begin with', async () => {
+  test('the settings page holds the four switches in the admin design, all off to begin with', async () => {
     await admin.page.goto(SETTINGS);
     await expect(admin.page.locator('h1.bw-pagehead__h1')).toHaveText('Property templates');
-    for (const key of ['search', 'archive', 'related']) {
+    for (const key of ['search', 'archive', 'related', 'single']) {
       await expect(admin.page.locator(`input[name="templates[${key}]"]`)).not.toBeChecked();
     }
-    await expect(admin.page.locator('.bw-switch')).toHaveCount(3);
+    await expect(admin.page.locator('.bw-switch')).toHaveCount(4);
   });
 
   test('saving needs the page\'s own form: a post with no nonce changes nothing', async () => {
@@ -373,7 +417,8 @@ test.describe.serial('Built-in property templates', () => {
   test('search results show built-in cards, 12 to a page, and page 2 carries on from page 1', async ({ request }) => {
     const first = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
     expect(first.body).toContain('sl-esf-built-in-page');
-    expect(first.body).toMatch(/<h1 class="sl-esf-page__title">Properties for “Villa”<\/h1>/);
+    // As live: every search is headed "Search Results"; the words searched for are in the Where box.
+    expect(first.body).toMatch(/<h1 class="sl-esf-page__title">Search Results<\/h1>/);
     expect(first.names).toHaveLength(12);
     expect(first.body).not.toMatch(/elementor/i);
     expect(first.headers['cache-control'] || '').not.toContain('no-store');
@@ -442,12 +487,12 @@ test.describe.serial('Built-in property templates', () => {
     expect(none.body).toContain('No properties found.');
   });
 
-  test('a card shows the place, the name, sleeps and bedrooms, and links to the property', async ({ request }) => {
+  test('a card shows the place and the name, and links to the property (no sleeps line, as live)', async ({ request }) => {
     const page = await cards(request, '/?s=Template+Villa+3&post_type=property&shuffle=5');
     expect(page.names).toContain('Template Villa 3');
     expect(page.body).toMatch(/<p class="sl-esf-card__place">Templeshire<\/p>/);
-    // Villa 3 sleeps 4 in 1 bedroom (3 mod 3 + 1).
-    expect(page.body).toContain('Sleeps 4 · 1 bedroom');
+    expect(page.body).not.toContain('sl-esf-card__facts');
+    expect(page.body).not.toContain('Sleeps 4');
     expect(page.body).toMatch(/<a class="sl-esf-card__view" href="[^"]*\/property\/template-villa-3\/?"/);
   });
 
@@ -476,6 +521,85 @@ test.describe.serial('Built-in property templates', () => {
     expect(link).toBeTruthy();
   });
 
+  test('search results page shows the search form, filled with the search', async ({ request }) => {
+    const page = await cards(request, '/?s=Villa&post_type=property&shuffle=5');
+    const title = page.body.indexOf('sl-esf-page__title');
+    const form = page.body.indexOf('class="sl-esf__form"');
+    const results = page.body.indexOf('sl-esf-page__results');
+    expect(form).toBeGreaterThan(title);
+    expect(results).toBeGreaterThan(form);
+    expect(page.body).toMatch(/<input[^>]*value="Villa"/);
+  });
+
+  test('search results page shows the property count', async ({ request }) => {
+    const page = await cards(request, '/?s=Villa&post_type=property&shuffle=5');
+    expect(page.body).toMatch(/<h3 class="archive_count_h3">15 Positively perfect places curated by us<\/h3>/);
+    expect(page.body).not.toContain('elementor-heading-title');
+    expect(page.body.indexOf('archive_count_wrap')).toBeGreaterThan(page.body.indexOf('class="sl-esf__form"'));
+    expect(page.body.indexOf('archive_count_wrap')).toBeLessThan(page.body.indexOf('sl-esf-page__results'));
+  });
+
+  test('category page shows both descriptions and the count', async ({ request }) => {
+    const page = await cards(request, '/destinations/templeshire/?shuffle=5');
+    const first = page.body.indexOf('Templeshire short first line<br />');
+    expect(first).toBeGreaterThan(page.body.indexOf('sl-esf-page__title'));
+    expect(page.body).toContain('Templeshire short second line &lt;b&gt;raw&lt;/b&gt;');
+    const second = page.body.indexOf('Templeshire secondary words');
+    const count = page.body.indexOf('archive_count_wrap');
+    expect(second).toBeGreaterThan(first);
+    expect(count).toBeGreaterThan(second);
+    expect(page.body.indexOf('sl-esf-page__results')).toBeGreaterThan(count);
+    expect(page.body).toMatch(/<h3 class="archive_count_h3">6 Positively perfect places curated by us<\/h3>/);
+    // The words sit under the picture, not over it, with two orange lines from the picture down to them and one more
+    // down to the cards.
+    const headerEnd = page.body.indexOf('</header>', page.body.indexOf('sl-esf-page__title'));
+    expect(first).toBeGreaterThan(headerEnd);
+    const between = page.body.slice(headerEnd, first);
+    expect(between).toContain('sl-esf-page__line');
+    expect((between.match(/class="sl-esf-divider"/g) || []).length).toBe(2);
+    const after = page.body.slice(count, page.body.indexOf('sl-esf-page__results'));
+    expect((after.match(/class="sl-esf-divider"/g) || []).length).toBe(1);
+    // With its two description fields filled in, the term's own description is not shown as well.
+    expect(page.body).not.toContain('Templeshire term words');
+  });
+
+  test('a category with no description fields shows its own description instead', async ({ request }) => {
+    const page = await cards(request, '/collections/seaside/?shuffle=5');
+    expect(page.body).toMatch(/<div class="sl-esf-page__description">\s*<p>Seaside term words<\/p>/);
+    expect(page.body.indexOf('Seaside term words')).toBeLessThan(page.body.indexOf('archive_count_wrap'));
+  });
+
+  test('a category with no descriptions shows no empty paragraphs', async ({ request }) => {
+    const page = await cards(request, '/destinations/otherland/?shuffle=5');
+    expect(page.body).toMatch(/<h1 class="sl-esf-page__title">Otherland<\/h1>/);
+    const header = page.body.slice(page.body.indexOf('<main id="sl-esf-main"'), page.body.indexOf('sl-esf-page__results'));
+    expect(header).not.toMatch(/<p[^>]*>\s*<\/p>/);
+    expect(header).not.toMatch(/<div class="sl-esf-page__[a-z-]+">\s*<\/div>/);
+    expect(header).not.toContain('sl-esf-page__short');
+    expect(header).not.toContain('sl-esf-page__secondary');
+    expect(header).toContain('archive_count_wrap');
+  });
+
+  test('classic theme: one main element', async ({ request }) => {
+    for (const url of ['/?s=Villa&post_type=property&shuffle=5', '/destinations/templeshire/?shuffle=5']) {
+      const classic = await cards(request, url + '&sl_esf_classic=1');
+      expect(classic.body).toContain('Classic header');
+      expect((classic.body.match(/<main[\s>]/g) || []).length, url).toBe(1);
+      expect(classic.body.indexOf('<main id="content" class="blueworx-main">')).toBeLessThan(classic.body.indexOf('sl-esf-page__title'));
+      expect(classic.body.indexOf('sl-esf-page__results')).toBeLessThan(classic.body.indexOf('</main>'));
+      expect(classic.names.length).toBeGreaterThan(0);
+
+      const own = await cards(request, url + '&sl_esf_classic=1&sl_esf_nomain=1');
+      expect((own.body.match(/<main[\s>]/g) || []).length, url).toBe(1);
+      expect((own.body.match(/<\/main>/g) || []).length, url).toBe(1);
+    }
+  });
+
+  test('settings screen no longer mentions Elementor', async () => {
+    await admin.page.goto(SETTINGS);
+    expect(await admin.page.locator('body').innerText()).not.toMatch(/elementor/i);
+  });
+
   test('a property page ends with related properties from its destination, never itself', async ({ request }) => {
     const response = await request.get('/property/template-villa-1/');
     expect(response.status()).toBe(200);
@@ -483,8 +607,8 @@ test.describe.serial('Built-in property templates', () => {
     expect(body).not.toMatch(PHP_ERROR);
     const related = body.slice(body.indexOf('sl-esf-related'));
     expect(body).toContain('You may also like');
-    const names = [...related.matchAll(/<h3 class="sl-esf-card__title"><a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
-    expect(names).toHaveLength(3);
+    const names = [...related.matchAll(/<h3 class="sl-esf-related-card__title"><a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    expect(names).toHaveLength(5);
     expect(names).not.toContain('Template Villa 1');
     for (const name of names) {
       expect(['Template Villa 2', 'Template Villa 3', 'Template Villa 4', 'Template Villa 5', 'Template Villa 6']).toContain(name);
@@ -593,7 +717,7 @@ test.describe.serial('Built-in property templates', () => {
     expect(body).not.toMatch(PHP_ERROR);
     expect((body.match(/class="sl-esf-related"/g) || []).length).toBe(1);
     const related = body.slice(body.indexOf('sl-esf-related'));
-    expect([...related.matchAll(/class="sl-esf-card__title"/g)]).toHaveLength(2);
+    expect([...related.matchAll(/class="sl-esf-related-card__title"/g)]).toHaveLength(2);
   });
 
   test('drawing results in the middle of a page leaves the current post alone, and the blocks keep their alignment', async ({ request }) => {
@@ -630,15 +754,15 @@ test.describe.serial('Built-in property templates', () => {
     expect((await (await request.get('/property/template-villa-1/?sl_esf_widgets=1')).text()).trim()).toBe('queries:1,1,1#untouched,untouched#nothing|kept|kept|kept');
   });
 
-  test('a screen this wide and this narrow both lay the cards out in the right number of columns', async ({ browser }) => {
+  test('results are one card per row by default, at any width, with no sideways scroll', async ({ browser }) => {
     await setSwitches(['search', 'archive', 'related']);
     const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     const page = await context.newPage();
     await page.goto('/?s=Villa&post_type=property&shuffle=5');
     const columns = async () => page.locator('.sl-esf-results__grid').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(await columns()).toBe(3);
+    expect(await columns()).toBe(1);
     await page.setViewportSize({ width: 800, height: 900 });
-    expect(await columns()).toBe(2);
+    expect(await columns()).toBe(1);
     await page.setViewportSize({ width: 390, height: 800 });
     expect(await columns()).toBe(1);
     // No sideways scroll on a phone.

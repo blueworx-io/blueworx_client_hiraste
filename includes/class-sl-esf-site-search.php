@@ -20,7 +20,8 @@ class SL_ESF_Site_Search {
 
 	public function __construct() {
 		add_action( 'wp_enqueue_scripts', [ $this, 'register_assets' ] );
-		add_action( 'wp_body_open', [ $this, 'print_automatic_box' ] );
+		// Early, so the strip comes before the site header, as on live.
+		add_action( 'wp_body_open', [ $this, 'print_automatic_box' ], 1 );
 		// Themes that never call wp_body_open still get the box, at the foot of the page.
 		add_action( 'wp_footer', [ $this, 'print_automatic_box_fallback' ], 1 );
 		add_shortcode( 'hiraste_simple_search', [ $this, 'render_shortcode' ] );

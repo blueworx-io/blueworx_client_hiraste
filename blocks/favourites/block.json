@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/favourites",
+	"title": "Saved properties",
+	"category": "widgets",
+	"icon": "heart",
+	"description": "The properties the signed-in visitor has saved with the heart, newest first. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"render": "file:./render.php"
+}

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: BlueWorx Labs | Hiraste Travel
- * Description: Hiraste Travel enhancements: Elementor property search widgets, filtered results, related items, taxonomy ordering, and property favourites.
- * Version: 0.17.0
+ * Description: Hiraste Travel enhancements: property, unit and review types, search and filtered results, property pages, related items, and property favourites.
+ * Version: 0.21.1
  * Author: BlueWorx Labs
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -13,7 +13,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SL_ESF_VERSION', '0.17.0' );
+define( 'SL_ESF_VERSION', '0.21.1' );
 define( 'SL_ESF_PLUGIN_FILE', __FILE__ );
 define( 'SL_ESF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SL_ESF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -26,6 +26,10 @@ require_once SL_ESF_PLUGIN_DIR . 'blueworx-page-lock/blueworx-page-lock.php';
 
 // The BlueWorx admin design system, copied whole from the foundation; never edited here.
 require_once SL_ESF_PLUGIN_DIR . 'assets/blueworx-admin-design.php';
+
+// The shared BlueWorx page editor, copied whole from the foundation; never edited here. It loads on
+// plugins_loaded at priority 0, before init() below sets up the screens that use it.
+require_once SL_ESF_PLUGIN_DIR . 'blueworx-page-editor/blueworx-page-editor.php';
 
 use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 
@@ -70,11 +74,17 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-site-search.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blocks.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-results-query.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-search-form.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-sections.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-grid.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-dialog.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-property-templates.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-templates-settings.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-analytics-limit.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-performance.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-divider.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-content-types.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-fields.php';
 		new SL_ESF_Favourites();
 		new SL_ESF_Property_Count();
 		new SL_ESF_Unit_Popup();
@@ -89,7 +99,31 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Analytics_Limit();
 		new SL_ESF_Performance();
 		new SL_ESF_Divider();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-dashboard.php';
+		new SL_ESF_Dashboard();
+		new SL_ESF_Content_Types();
+		new SL_ESF_Fields();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-link.php';
+		new SL_ESF_Unit_Link();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-review-redirect.php';
+		new SL_ESF_Unit_Review_Redirect();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-old-addresses.php';
+		new SL_ESF_Old_Addresses();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-fonts.php';
+		new SL_ESF_Fonts();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-pages-style.php';
+		new SL_ESF_Pages_Style();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-layout.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-links.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editors.php';
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-user-fields.php';
+		new SL_ESF_Editors();
+		new SL_ESF_Term_User_Fields();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blog.php';
+		new SL_ESF_Blog();
 
+		// The search form's script and style are registered here as well as on Elementor's hook, so the block works without Elementor.
+		add_action( 'init', [ $this, 'register_assets' ] );
 		add_action( 'elementor/widgets/register', [ $this, 'register_widget' ] );
 		add_action( 'elementor/frontend/after_register_scripts', [ $this, 'register_assets' ] );
 		add_action( 'elementor/frontend/widget/before_render', [ $this, 'start_loop_grid_term_filtering' ] );
