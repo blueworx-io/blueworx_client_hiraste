@@ -15,12 +15,12 @@ Undo for the whole job: restore this backup.
 
 Upload and replace with these two zips:
 
-- Plugin: blueworx-client-hiraste-0.20.3.zip (Plugins > Add New > Upload, replace current).
+- Plugin: blueworx-client-hiraste-0.20.4.zip (Plugins > Add New > Upload, replace current).
 - Theme: blueworx-labs-wordpress-theme-2.52.0.zip (Appearance > Themes > Add New > Upload, replace current). Install only; do not activate yet. 2.52.0 is the oldest theme version the site CSS works with.
 
 Also confirm SureForms Pro is active: the sign-up form needs its User Registration action.
 Visitors see: no change (the theme is not active yet).
-Check: Plugins shows Hirasté 0.20.3; Themes shows Enhance 2.52.0 installed.
+Check: Plugins shows Hirasté 0.20.4; Themes shows Enhance 2.52.0 installed.
 Undo: upload the previous plugin zip.
 
 ## 3. Design screen
@@ -77,12 +77,14 @@ In this order, close together:
 3. Appearance > Customise > Additional CSS (this is the Enhance theme's own, empty box): paste all of site.css and publish. UiCore's CSS stays saved with UiCore.
 4. Publish the Sign up page (the new header's Register button points at it).
 5. Spectra Pro > Headers: make "Hirasté header (new)" the default, shown on the whole site, and take the default off 4623.
+6. Switch off UiCore Animate, UiCore Elements and Element Pack (they only served the old pages).
+7. Settings > Property templates: switch on all four (search, listing, related, property page) and set the header picture to home_background.png (618), the one live uses.
 
 Then do steps 3 and 7, and empty the host cache.
 
 Visitors see: the new site from here on.
 Check every rebuilt page against live screenshots on desktop and phone width: photo or orange title band, header see-through over photos and solid on scroll, sections, buttons, footer, the search form, a destination, a collection and a property page. Send a test enquiry on Contact Us and confirm it arrives. Make a test account on Sign up; it signs in and lands on /customer-dashboard/. Delete the test account afterwards.
-Undo: activate the UiCore theme again, switch Elementor, Elementor Pro, SureDash, UiCore's plugin and WordPress Enhancements back on, make 4623 the default header again. Every Elementor page shows its old layout again, because its Elementor layout was never touched.
+Undo: activate the UiCore theme again, switch Elementor, Elementor Pro, SureDash, UiCore's plugin, UiCore Animate, UiCore Elements, Element Pack and WordPress Enhancements back on, switch the four Property templates off, make 4623 the default header again. Every Elementor page shows its old layout again, because its Elementor layout was never touched.
 
 ## 10. Other pages
 
