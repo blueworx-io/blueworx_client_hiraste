@@ -234,9 +234,8 @@ class SL_ESF_Related_Widget extends Widget_Base {
 		global $post;
 
 		$field_name = $related_type === 'units' ? 'select_units' : 'select_reviews';
-		$field_key = $related_type === 'units' ? 'field_6988dcb9717ab' : 'field_6988466a3d4cc';
 		$post_type = $related_type === 'units' ? 'unit' : 'review';
-		$post_ids = $this->get_related_post_ids( $property_id, $field_name, $field_key );
+		$post_ids = $this->normalize_post_ids( sl_esf_field( $field_name, $property_id ) );
 
 		if ( empty( $post_ids ) ) {
 			$this->render_notice( $no_results_message );
@@ -258,35 +257,42 @@ class SL_ESF_Related_Widget extends Widget_Base {
 
 		$old_post = $post instanceof WP_Post ? $post : null;
 
-		$this->render_items_open( $layout_type, $columns_desktop, $columns_tablet, $columns_mobile, $related_type );
-		foreach ( $posts as $related_post ) {
-			$post = $related_post;
-			setup_postdata( $post );
-			$this->render_item_open( $layout_type );
-			echo $this->render_loop_item_template( $template_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Elementor returns rendered template HTML.
-			$this->render_item_close();
+		if ( 'carousel' === $layout_type ) {
+			$slides = [];
+			foreach ( $posts as $related_post ) {
+				$post = $related_post;
+				setup_postdata( $post );
+				$slides[] = $this->render_loop_item_template( $template_id );
+			}
+			echo SL_ESF_Property_Sections::carousel( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Elementor returns rendered template HTML.
+				$slides,
+				[
+					'columns'     => [ $columns_desktop, $columns_tablet, $columns_mobile ],
+					'loop'        => 'units' === $related_type,
+					'arrows'      => (bool) $show_arrows,
+					'dots'        => (bool) $show_dots,
+					'slide_tag'   => 'article',
+					'slide_class' => 'sl-esf-results__item',
+					'elementor'   => true,
+				]
+			);
+		} else {
+			echo '<div class="sl-esf-results__grid">';
+			foreach ( $posts as $related_post ) {
+				$post = $related_post;
+				setup_postdata( $post );
+				echo '<article class="sl-esf-results__item">';
+				echo $this->render_loop_item_template( $template_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Elementor returns rendered template HTML.
+				echo '</article>';
+			}
+			echo '</div>';
 		}
-		$this->render_items_close( $layout_type, $show_arrows, $show_dots );
 
 		wp_reset_postdata();
 		if ( $old_post instanceof WP_Post ) {
 			$post = $old_post;
 			setup_postdata( $post );
 		}
-	}
-
-	private function get_related_post_ids( $property_id, $field_name, $field_key ) {
-		$value = get_post_meta( $property_id, $field_name, true );
-
-		if ( empty( $value ) && function_exists( 'get_field' ) ) {
-			$value = get_field( $field_name, $property_id, false );
-		}
-
-		if ( empty( $value ) && function_exists( 'get_field' ) ) {
-			$value = get_field( $field_key, $property_id, false );
-		}
-
-		return $this->normalize_post_ids( $value );
 	}
 
 	private function normalize_post_ids( $value ) {
@@ -386,59 +392,6 @@ class SL_ESF_Related_Widget extends Widget_Base {
 			absint( $row_gap ),
 			esc_attr( $layout_type )
 		);
-	}
-
-	private function render_items_open( $layout_type, $columns_desktop, $columns_tablet, $columns_mobile, $related_type ) {
-		if ( $layout_type === 'carousel' ) {
-			$should_loop = $related_type === 'units' ? '1' : '0';
-
-			printf(
-				'<div class="sl-esf-related-carousel" data-sl-esf-carousel data-sl-esf-carousel-loop="%4$s" data-sl-esf-carousel-columns-desktop="%1$d" data-sl-esf-carousel-columns-tablet="%2$d" data-sl-esf-carousel-columns-mobile="%3$d"><div class="sl-esf-related-carousel__viewport"><div class="sl-esf-related-carousel__track" data-sl-esf-carousel-track>',
-				absint( $columns_desktop ),
-				absint( $columns_tablet ),
-				absint( $columns_mobile ),
-				esc_attr( $should_loop )
-			);
-			return;
-		}
-
-		echo '<div class="sl-esf-results__grid">';
-	}
-
-	private function render_item_open( $layout_type ) {
-		$class = 'sl-esf-results__item';
-		$attributes = '';
-
-		if ( $layout_type === 'carousel' ) {
-			$class .= ' sl-esf-related-carousel__slide';
-			$attributes = ' data-sl-esf-carousel-slide';
-		}
-
-		printf( '<article class="%1$s"%2$s>', esc_attr( $class ), $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attribute string is fixed.
-	}
-
-	private function render_item_close() {
-		echo '</article>';
-	}
-
-	private function render_items_close( $layout_type, $show_arrows, $show_dots ) {
-		if ( $layout_type !== 'carousel' ) {
-			echo '</div>';
-			return;
-		}
-
-		echo '</div></div>';
-
-		if ( $show_arrows ) {
-			echo '<button class="sl-esf-related-carousel__arrow sl-esf-related-carousel__arrow--prev elementor-swiper-button elementor-swiper-button-prev" type="button" aria-label="' . esc_attr__( 'Previous', 'blueworx-hiraste-enhancements' ) . '" data-sl-esf-carousel-prev><span class="eicon-chevron-left" aria-hidden="true"></span></button>';
-			echo '<button class="sl-esf-related-carousel__arrow sl-esf-related-carousel__arrow--next elementor-swiper-button elementor-swiper-button-next" type="button" aria-label="' . esc_attr__( 'Next', 'blueworx-hiraste-enhancements' ) . '" data-sl-esf-carousel-next><span class="eicon-chevron-right" aria-hidden="true"></span></button>';
-		}
-
-		if ( $show_dots ) {
-			echo '<div class="sl-esf-related-carousel__dots swiper-pagination" data-sl-esf-carousel-dots></div>';
-		}
-
-		echo '</div>';
 	}
 
 	private function render_notice( $message ) {

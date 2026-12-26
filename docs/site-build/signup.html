@@ -1,0 +1,47 @@
+<!-- Page: Sign up | slug: sign-up | new page (replaces SureDash's "Portal Register", live page ID 4053) | FILL IN: replace "id":0 below with the new SureForms registration form's ID
+
+SureForms registration form to create (SureForms > Add New > Start from blank). Title: "Sign up".
+The SureForms Pro "User Registration" action creates the account; map each field as listed.
+
+ #  Field type          Label                                   Required  Maps to (Register user)  Notes
+ 1  Text (srfm/input)   First Name                              No        First name               half width
+ 2  Text (srfm/input)   Last Name                               No        Last name                half width
+ 3  Text (srfm/input)   Username                                Yes       Username                 full width
+ 4  Email (srfm/email)  Email                                   Yes       Email                    full width
+ 5  Password            Password                                Yes       Password                 full width, no "confirm" box
+                        (srfm/password)
+ 6  Checkbox            I accept the <a href="/terms-conditions/">Terms and Conditions</a>.
+                        (srfm/checkbox)                         Yes       (not mapped)             label links to /terms-conditions/
+
+ Submit button text:   Sign Up
+ After submit:         Register user (role: Customer if SureCart offers it, else Subscriber), sign them in,
+                       then send them to /customer-dashboard/
+ Confirmation message: none (the redirect replaces it)
+ Email notification:   switch off the admin notification unless Luke wants one per sign-up
+ Spam protection:      the form's honeypot on
+
+Live (SureDash) asked for the same six things: First Name, Last Name, Username, Email*, Password*,
+"I Accept the Terms and Conditions."* and the button "Sign Up", then signed the visitor in and sent them to /portal/.
+-->
+<!-- wp:group {"align":"full","className":"hr-title-band hr-header-over","layout":{"type":"constrained"}} -->
+<div class="wp-block-group alignfull hr-title-band hr-header-over"><!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">Join The Community</h1>
+<!-- /wp:heading --></div>
+<!-- /wp:group -->
+
+<!-- wp:separator {"className":"hr-connector"} -->
+<hr class="wp-block-separator has-alpha-channel-opacity hr-connector"/>
+<!-- /wp:separator -->
+
+<!-- wp:group {"align":"full","className":"hr-section","layout":{"type":"constrained"}} -->
+<div class="wp-block-group alignfull hr-section"><!-- wp:group {"className":"hr-box hr-box--form","layout":{"type":"constrained"}} -->
+<div class="wp-block-group hr-box hr-box--form"><!-- wp:group {"className":"hr-form","layout":{"type":"default"}} -->
+<div class="wp-block-group hr-form"><!-- wp:srfm/form {"id":0,"metadata":{"name":"FILL IN: registration form ID"}} /--></div>
+<!-- /wp:group -->
+
+<!-- wp:paragraph {"className":"hr-center"} -->
+<p class="hr-center">Already have an account? <a href="/customer-dashboard/">Login</a></p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group --></div>
+<!-- /wp:group -->
+

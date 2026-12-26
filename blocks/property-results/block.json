@@ -9,7 +9,7 @@
 	"textdomain": "blueworx-hiraste-enhancements",
 	"attributes": {
 		"perPage": { "type": "number", "default": 12 },
-		"columns": { "type": "number", "default": 3 },
+		"columns": { "type": "number", "default": 1 },
 		"order": { "type": "string", "default": "shuffle", "enum": [ "shuffle", "newest" ] },
 		"emptyMessage": { "type": "string", "default": "" }
 	},

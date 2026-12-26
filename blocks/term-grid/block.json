@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "hiraste/term-grid",
+	"title": "Destinations or collections",
+	"category": "widgets",
+	"icon": "grid-view",
+	"description": "The destinations or collections that have properties, as cards in a grid or a carousel. Drawn on the server.",
+	"textdomain": "blueworx-hiraste-enhancements",
+	"attributes": {
+		"taxonomy": { "type": "string", "default": "destinations" },
+		"layout": { "type": "string", "default": "grid" },
+		"count": { "type": "number", "default": 20 },
+		"columns": { "type": "number", "default": 3 },
+		"autoplay": { "type": "number", "default": 0 },
+		"showDescription": { "type": "boolean", "default": true },
+		"buttonLabel": { "type": "string", "default": "find out more" }
+	},
+	"supports": {
+		"html": false,
+		"customClassName": false
+	},
+	"editorScript": "sl-esf-blocks-editor",
+	"script": "sl-esf-frontend",
+	"style": "sl-esf-frontend",
+	"render": "file:./render.php"
+}

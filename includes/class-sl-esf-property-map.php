@@ -363,18 +363,12 @@ final class SL_ESF_Property_Map {
 	}
 
 	/**
-	 * The first Google Maps link saved anywhere on the property.
+	 * The property's Google Maps link (the google_map_link field), when it is one.
 	 */
 	private static function get_google_link( $post_id ) {
-		foreach ( get_post_meta( $post_id ) as $key => $values ) {
-			if ( strpos( $key, '_' ) === 0 ) {
-				continue;
-			}
-			foreach ( $values as $value ) {
-				if ( is_string( $value ) && preg_match( '#^https?://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.[a-z.]+/maps)\S*$#i', trim( $value ) ) ) {
-					return trim( $value );
-				}
-			}
+		$value = trim( sl_esf_field( 'google_map_link', $post_id ) );
+		if ( preg_match( '#^https?://(maps\.app\.goo\.gl/|goo\.gl/maps/|(www\.)?google\.[a-z.]+/maps)\S*$#i', $value ) ) {
+			return $value;
 		}
 
 		return '';
@@ -448,7 +442,7 @@ final class SL_ESF_Property_Map {
 	 * The editor is waiting on the save anyway, so look a new or changed Google
 	 * Maps link up now rather than on a visitor's page.
 	 */
-	public function look_up_after_save( $post_id, $post ) {
+	public static function look_up_after_save( $post_id, $post ) {
 		if ( ! $post instanceof WP_Post || 'property' !== $post->post_type || 'publish' !== $post->post_status ) {
 			return;
 		}

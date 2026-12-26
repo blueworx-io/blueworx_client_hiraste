@@ -31,3 +31,7 @@
 	pointer-events: none;
 	opacity: 0.7;
 }
+
+.sl-esf-favourites__empty[hidden] {
+	display: none;
+}

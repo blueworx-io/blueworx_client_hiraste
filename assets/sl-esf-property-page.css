@@ -1,0 +1,1144 @@
+/*
+ * The built-in property page (templates/property-single.php). Loaded on that page only.
+ * Laid out and sized as the live site's property page, measured at 1440px and 390px wide.
+ * Colours are the theme's named ones (with the live values as fallbacks, for a site without the theme);
+ * the live site's own sizes that the theme has no name for are set once below as --hr-property-*.
+ */
+.sl-esf-property-page {
+	--hr-property-text: var(--color-primary, #255a6b);
+	--hr-property-accent: var(--color-accent, #e7a349);
+	--hr-property-page: var(--color-bg, #faf5eb);
+	/* The tinted bands and the overview box. */
+	--hr-property-tint: #faecdc;
+	--hr-property-white: #fff;
+	--hr-property-width: min(1280px, calc((100% - 20px) * 0.95));
+	--hr-property-space: 80px;
+	--hr-property-line: 160px;
+	--hr-property-gap: 20px;
+	--hr-property-heading: 38px;
+	--hr-property-heading-line: 1.3;
+	--hr-property-body: 16px;
+	--hr-property-body-line: 24px;
+	--hr-property-button: 14px;
+	--hr-property-button-tracking: 0.05em;
+	--hr-property-button-pad: 16px 32px;
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	background: var(--hr-property-page);
+	color: var(--hr-property-text);
+	font-family: var(--font-body);
+	font-size: var(--hr-property-body);
+	line-height: var(--hr-property-body-line);
+	overflow-wrap: break-word;
+}
+
+/* The theme's page box is narrow and padded; this page runs edge to edge, as on live, and meets the footer. */
+.blueworx-main:has(> .sl-esf-property-page) {
+	max-width: none;
+	padding: 0;
+}
+
+.sl-esf-property-page *,
+.sl-esf-property-page *::before,
+.sl-esf-property-page *::after {
+	box-sizing: border-box;
+}
+
+.sl-esf-property-page img {
+	max-width: 100%;
+	height: auto;
+}
+
+.sl-esf-property-page p {
+	margin: 0 0 var(--hr-property-gap);
+}
+
+.sl-esf-property-page__section,
+.sl-esf-property-page .sl-esf-related {
+	scroll-margin-top: var(--space-4);
+}
+
+/* Every part sits in the 1280px column with 80px above and below it. */
+.sl-esf-property-page__overview,
+.sl-esf-property-page__intro,
+.sl-esf-property-page__section--amenities,
+.sl-esf-property-page__section--units,
+.sl-esf-property-page__section--team,
+.sl-esf-property-page__section--plan-your-stay > *,
+.sl-esf-property-page__band > * {
+	width: var(--hr-property-width);
+	margin-inline: auto;
+}
+
+.sl-esf-property-page__section--amenities,
+.sl-esf-property-page__section--units,
+.sl-esf-property-page__section--team {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-property-gap);
+	padding-block: var(--hr-property-space);
+}
+
+/* Section headings: Merriweather, centred. */
+.sl-esf-property-page__heading,
+.sl-esf-property-page .sl-esf-related__heading {
+	margin: 0;
+	color: var(--hr-property-text);
+	font-family: var(--font-heading);
+	font-size: var(--hr-property-heading);
+	font-weight: 400;
+	line-height: var(--hr-property-heading-line);
+	letter-spacing: normal;
+	text-align: center;
+}
+
+/* The orange line that joins two parts. */
+.sl-esf-property-page__line {
+	width: 2px;
+	height: var(--hr-property-line);
+	margin: 0 auto;
+	background: var(--hr-property-accent);
+}
+
+/* After the units it has a little room above and more below. */
+.sl-esf-property-page__section--units + .sl-esf-property-page__line {
+	margin-block: 20px 40px;
+}
+
+/* Inside the lower tinted band it has 80px above and below. */
+.sl-esf-property-page__band > .sl-esf-property-page__line {
+	flex: none;
+	width: 2px;
+	margin-block: 80px;
+}
+
+/* Buttons: square, 1px border, capitals, as the site's other buttons. */
+.sl-esf-property-page__button,
+.sl-esf-property-page .sl-esf-amenities__more a,
+.sl-esf-property-page .sl-esf-related-card__more {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--hr-property-button-pad);
+	border: 1px solid var(--hr-property-text);
+	border-radius: 0;
+	background: transparent;
+	color: var(--hr-property-text);
+	font-family: var(--font-body);
+	font-size: var(--hr-property-button);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: var(--hr-property-button-tracking);
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.sl-esf-property-page a:focus-visible,
+.sl-esf-property-page button:focus-visible {
+	outline: 2px solid var(--hr-property-text);
+	outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The photo banner: the property's photo under a 40% shade, the name in white over it, the site's
+ * header see-through on top (the header itself is styled by the site CSS).
+ */
+.sl-esf-property-page__banner {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 374px;
+	padding: 175px 10px 75px;
+	overflow: hidden;
+	background: var(--hr-property-accent);
+}
+
+.sl-esf-property-page__banner::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: rgba(0, 0, 0, 0.4);
+}
+
+.sl-esf-property-page img.sl-esf-property-page__banner-image {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.sl-esf-property-page__title {
+	position: relative;
+	z-index: 2;
+	max-width: 75%;
+	margin: 24.8px 0;
+	color: var(--hr-property-white);
+	font-family: var(--font-heading);
+	font-size: 62px;
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: normal;
+	text-align: center;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The overview box, on the page under the banner.
+ */
+.sl-esf-property-page__overview {
+	display: flex;
+	gap: 60px;
+	padding: 40px;
+	margin-block: var(--hr-property-space);
+	background: var(--hr-property-tint);
+}
+
+.sl-esf-property-page__overview-main,
+.sl-esf-property-page__overview-side {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--hr-property-gap);
+	min-width: 0;
+}
+
+.sl-esf-property-page__overview--narrow .sl-esf-property-page__overview-main {
+	flex-basis: 100%;
+}
+
+.sl-esf-property-page__overview-head {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--hr-property-gap);
+}
+
+.sl-esf-property-page p.sl-esf-property-page__price {
+	margin: 0 0 6px;
+	font-family: var(--font-heading);
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.sl-esf-property-page p.sl-esf-property-page__location {
+	margin: 0;
+}
+
+/* The favourite heart, top right of the box. */
+.sl-esf-property-page__heart {
+	flex: none;
+	line-height: 0;
+}
+
+.sl-esf-property-page__heart .sl-favourite-btn {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.sl-esf-property-page__heart .sl-favourite-btn img {
+	width: 30px;
+	height: 30px;
+}
+
+/* Book now: the full width of its column, orange. */
+.sl-esf-property-page__button--book {
+	display: flex;
+	width: 100%;
+	border-color: var(--hr-property-accent);
+	background: var(--hr-property-accent);
+}
+
+.sl-esf-property-page__button--book:hover,
+.sl-esf-property-page__button--book:focus-visible {
+	border-color: var(--hr-property-text);
+}
+
+/* The 2px teal rules in the box. */
+.sl-esf-property-page__rule {
+	width: 100%;
+	height: 0;
+	margin: 0;
+	border: 0;
+	border-top: 2px solid var(--hr-property-text);
+	background: none;
+	opacity: 1;
+}
+
+.sl-esf-property-page__map-link {
+	display: flex;
+	align-items: center;
+	gap: var(--hr-property-gap);
+	align-self: flex-start;
+	color: var(--hr-property-text);
+	font-size: var(--hr-property-body);
+	font-weight: 400;
+	line-height: 1;
+	text-decoration: underline;
+	text-transform: uppercase;
+}
+
+.sl-esf-property-page__map-icon {
+	flex: none;
+	width: 38px;
+	height: 38px;
+	margin-bottom: 7px;
+}
+
+/* Units, sleeps and bedrooms: an orange drawing with the label and number beside it. */
+.sl-esf-property-page__facts {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--hr-property-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sl-esf-property-page__fact {
+	display: flex;
+	align-items: flex-end;
+	gap: 15px;
+}
+
+.sl-esf-property-page__fact-icon {
+	flex: none;
+	width: 50px;
+	height: 50px;
+}
+
+.sl-esf-property-page__fact-text {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding-top: 2px;
+}
+
+.sl-esf-property-page__fact-label {
+	font-family: var(--font-heading);
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1;
+	text-transform: uppercase;
+}
+
+.sl-esf-property-page__fact-value {
+	line-height: var(--hr-property-body-line);
+}
+
+/* The first six amenities, three to a row, then See more. */
+.sl-esf-property-page__overview .sl-esf-amenities {
+	margin: 0;
+}
+
+.sl-esf-property-page__overview .sl-esf-amenities__list,
+.sl-esf-property-page__panel .sl-esf-amenities__list {
+	display: grid;
+	grid-template-columns: repeat(var(--sl-esf-amenities-columns, 3), minmax(0, 1fr));
+	gap: var(--hr-property-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sl-esf-property-page .sl-esf-amenities__item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 95%;
+	min-height: 50px;
+	margin-inline: auto;
+	line-height: var(--hr-property-body-line);
+	text-transform: capitalize;
+}
+
+.sl-esf-property-page .sl-esf-amenities__image {
+	flex: none;
+	width: 36px;
+	height: 50px;
+	object-fit: contain;
+}
+
+.sl-esf-property-page .sl-esf-amenities__more {
+	margin: var(--hr-property-gap) 0 0;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The tagline and description, with the photos beside them.
+ */
+.sl-esf-property-page__intro {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 60px;
+	align-items: start;
+	padding-block: var(--hr-property-space);
+}
+
+.sl-esf-property-page__section--about {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-property-gap);
+	grid-area: 1 / 1;
+}
+
+.sl-esf-property-page__section--about .sl-esf-property-page__heading {
+	text-align: start;
+}
+
+.sl-esf-property-page__section--gallery {
+	grid-area: 1 / 2;
+	position: relative;
+	padding-bottom: 30px;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__track {
+	align-items: flex-start;
+}
+
+/* Live's photos sit 7px above the bottom of each slide. */
+.sl-esf-property-page__gallery-slide {
+	padding-bottom: 7px;
+}
+
+.sl-esf-property-page__gallery-image {
+	display: block;
+	width: 100%;
+}
+
+/* Round arrows on the photos: a cream circle with a teal ring and arrow, 10px in from each side. */
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel {
+	position: static;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__arrow {
+	top: calc(50% - 12px);
+	padding: 0;
+	width: 50px;
+	height: 50px;
+	border: 1px solid var(--hr-property-text);
+	border-radius: 50%;
+	background: var(--hr-property-page);
+	color: var(--hr-property-text);
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__arrow:disabled,
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__arrow[aria-disabled="true"] {
+	opacity: 0.3;
+}
+
+/* Live uses a long arrow, not a chevron. */
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__icon {
+	display: none;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__arrow::before {
+	content: "";
+	width: 100%;
+	height: 100%;
+	background: url("images/property/arrow.svg") center / contain no-repeat;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__arrow--prev::before {
+	transform: scaleX(-1);
+}
+
+/* Small teal dots under the photos. */
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__dots {
+	position: absolute;
+	right: 0;
+	bottom: 6px;
+	left: 0;
+	height: 24px;
+	gap: 0;
+	margin: 0;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__dot {
+	width: 6px;
+	min-width: 0;
+	height: 6px;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: var(--hr-property-text);
+	opacity: 0.2;
+}
+
+.sl-esf-property-page__section--gallery .sl-esf-related-carousel__dot.is-active {
+	background: var(--hr-property-text);
+	opacity: 1;
+}
+
+/* Words cut short with Read more (the plugin's read more script). */
+.sl-esf-property-page .read-more-short,
+.sl-esf-property-page .read-more-full {
+	margin: 0 0 1em;
+}
+
+.sl-esf-property-page .read-more-toggle {
+	color: var(--hr-property-accent);
+	font-weight: 400;
+	text-decoration: none;
+}
+
+.sl-esf-property-page__text > :last-child {
+	margin-bottom: 0;
+}
+
+.sl-esf-property-page__text p {
+	margin: 0 0 1em;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Plan Your Stay, on a tinted band.
+ */
+.sl-esf-property-page__section--plan-your-stay {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--hr-property-gap);
+	padding-block: var(--hr-property-space);
+	background: var(--hr-property-tint);
+}
+
+.sl-esf-property-page__section--plan-your-stay > .sl-esf-property-page__text,
+.sl-esf-property-page p.sl-esf-property-page__closing {
+	width: min(900px, var(--hr-property-width));
+	text-align: center;
+}
+
+.sl-esf-property-page p.sl-esf-property-page__closing {
+	margin: 0 auto;
+	font-weight: 700;
+}
+
+.sl-esf-property-page__cards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--hr-property-gap);
+}
+
+.sl-esf-property-page__card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.sl-esf-property-page img.sl-esf-property-page__card-image {
+	display: block;
+	width: 100%;
+	height: 260px;
+	object-fit: cover;
+}
+
+.sl-esf-property-page__card-title {
+	margin: 0;
+	padding: 10px;
+	color: var(--hr-property-accent);
+	font-family: var(--font-heading);
+	font-size: 30px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+.sl-esf-property-page__card .sl-esf-property-page__text {
+	padding-inline: 10px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Amenities: a teal panel, four to a row, orange drawings and white names.
+ */
+.sl-esf-property-page__panel {
+	padding: 30px;
+	background: var(--hr-property-text);
+	color: var(--hr-property-white);
+}
+
+.sl-esf-property-page__panel .sl-esf-amenities__image {
+	width: 41px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Units: three photo cards at a time, each with an orange bar holding the name and its drawings.
+ */
+.sl-esf-property-page .sl-esf-property-list--units .sl-esf-related-carousel {
+	--sl-esf-results-column-gap: 40px;
+}
+
+.sl-esf-property-page .sl-esf-unit-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	background: var(--hr-property-accent);
+}
+
+.sl-esf-property-page .sl-esf-unit-card__open {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--hr-property-text);
+	cursor: pointer;
+	font: inherit;
+	text-align: center;
+}
+
+.sl-esf-property-page .sl-esf-unit-card__image {
+	display: block;
+	width: 100%;
+	height: 300px;
+	object-fit: cover;
+}
+
+.sl-esf-property-page .sl-esf-unit-card__title {
+	display: block;
+	width: 100%;
+	margin: 0;
+	padding: 20px;
+	font-family: var(--font-body);
+	font-size: 28px;
+	font-weight: 500;
+	line-height: 28px;
+}
+
+.sl-esf-property-page .sl-esf-unit-card__facts {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--hr-property-gap);
+	margin: 0;
+	padding: 0 30px 20px;
+	list-style: none;
+}
+
+.sl-esf-property-page .sl-esf-unit-card__fact {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	font-size: 20px;
+	line-height: 30px;
+}
+
+/* Each fact's drawing (guests, bed, shower) in place of its words, which screen readers still read. */
+.sl-esf-property-page .sl-esf-unit-card__fact::before {
+	content: "";
+	flex: none;
+	width: 40px;
+	height: 40px;
+	background: center / contain no-repeat;
+}
+
+.sl-esf-property-page .sl-esf-unit-card__fact--guests::before {
+	background-image: url("images/property/unit-guests.svg");
+}
+
+.sl-esf-property-page .sl-esf-unit-card__fact--bedrooms::before {
+	background-image: url("images/property/unit-bedrooms.svg");
+}
+
+.sl-esf-property-page .sl-esf-unit-card__fact--bathrooms::before {
+	background-image: url("images/property/unit-bathrooms.svg");
+}
+
+.sl-esf-property-page .sl-esf-unit-card__fact-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Carousel arrows on units and reviews: 44px white squares, as on live. */
+.sl-esf-property-page .sl-esf-property-list .sl-esf-related-carousel__arrow,
+.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel__arrow {
+	color: var(--hr-property-text);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Meet The Team: the words centred across the column.
+ */
+.sl-esf-property-page__team {
+	text-align: center;
+}
+
+.sl-esf-property-page__team .sl-esf-property-page__picture {
+	margin: 0 0 var(--hr-property-gap);
+}
+
+.sl-esf-property-page__team p {
+	margin: 0 0 1em;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The lower tinted band: reviews, the map and how to get there, and People Also Like.
+ */
+.sl-esf-property-page__band {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-property-gap);
+	padding-block: var(--hr-property-space);
+	background: var(--hr-property-tint);
+}
+
+.sl-esf-property-page__band > .sl-esf-property-page__section,
+.sl-esf-property-page__band > .sl-esf-related {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-property-gap);
+	margin-block: 0;
+}
+
+.sl-esf-property-page__section--reviews > .sl-esf-property-page__heading,
+.sl-esf-property-page__section--getting-here > .sl-esf-property-page__heading {
+	padding-top: var(--hr-property-gap);
+}
+
+/* What Guests Say: one review at a time in a teal-ringed box. */
+.sl-esf-property-page .sl-esf-property-list--reviews .sl-esf-related-carousel__slide {
+	padding-inline: 2.5%;
+}
+
+.sl-esf-property-page .sl-esf-review-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 40px;
+	border: 1px solid var(--hr-property-text);
+	background: var(--hr-property-tint);
+	text-align: center;
+}
+
+.sl-esf-property-page p.sl-esf-review-card__copy {
+	width: 500px;
+	max-width: 100%;
+	margin: 0;
+	font-size: var(--hr-property-body);
+	font-weight: 600;
+	line-height: var(--hr-property-body-line);
+}
+
+.sl-esf-property-page p.sl-esf-review-card__name {
+	margin: 0;
+	font-family: var(--font-script);
+	font-size: 30px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+/* Location & getting here: the map, then three teal cards. */
+.sl-esf-property-page__section--getting-here .sl-esf-map {
+	margin: 0;
+}
+
+.sl-esf-property-page__routes {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--hr-property-gap);
+}
+
+.sl-esf-property-page__route {
+	display: flex;
+	flex-direction: column;
+	padding: 30px;
+	border-left: 1px solid var(--hr-property-accent);
+	background: var(--hr-property-text);
+	color: var(--hr-property-white);
+}
+
+.sl-esf-property-page__route-icon {
+	width: 60px;
+	height: 60px;
+	margin-bottom: 10px;
+}
+
+.sl-esf-property-page__route-title {
+	margin: 0 0 15px;
+	color: var(--hr-property-white);
+	font-family: var(--font-script);
+	font-size: 40px;
+	font-weight: 400;
+	line-height: 1;
+}
+
+.sl-esf-property-page p.sl-esf-property-page__route-text {
+	margin: 0;
+}
+
+/* People Also Like: two cards and the edge of a third; the photo, then a white panel over its lower part. */
+.sl-esf-property-page .sl-esf-related {
+	overflow: hidden;
+}
+
+.sl-esf-property-page .sl-esf-related .sl-esf-results {
+	margin: 0;
+	padding: 0;
+}
+
+.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel {
+	--sl-esf-results-column-gap: 40px;
+	width: calc(100% - 100px);
+	overflow: visible;
+}
+
+.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel__viewport {
+	overflow: visible;
+}
+
+/* Arrows sit halfway down the photo so they never cover the words. */
+.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel__arrow {
+	top: 187px;
+}
+
+.sl-esf-property-page .sl-esf-related-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: auto;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.sl-esf-property-page .sl-esf-related-card__media {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 0;
+	aspect-ratio: auto;
+}
+
+.sl-esf-property-page .sl-esf-related-card__image {
+	display: block;
+	width: 100%;
+	height: 375px;
+	border-radius: 0;
+	object-fit: cover;
+	aspect-ratio: auto;
+}
+
+.sl-esf-property-page .sl-esf-related-card__panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	width: calc(100% - 70px);
+	margin: 0;
+	padding: 0;
+	border-radius: 0;
+	background: rgba(255, 255, 255, 0.8);
+	box-shadow: none;
+	transform: translateY(-132px);
+}
+
+.sl-esf-property-page .sl-esf-related-card__title {
+	align-self: center;
+	margin: 20px 20px 0;
+	color: var(--hr-property-text);
+	font-family: var(--font-heading);
+	font-size: var(--hr-property-heading);
+	font-weight: 400;
+	line-height: var(--hr-property-heading-line);
+	text-align: start;
+}
+
+.sl-esf-property-page .sl-esf-related-card__title a {
+	color: inherit;
+	font-weight: inherit;
+	text-decoration: none;
+}
+
+.sl-esf-property-page .sl-esf-related-card__tagline {
+	align-self: center;
+	margin: 20px;
+	color: var(--hr-property-text);
+	font-size: var(--hr-property-body);
+	line-height: var(--hr-property-body-line);
+	text-align: start;
+}
+
+.sl-esf-property-page .sl-esf-related-card__facts {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--hr-property-gap);
+	margin: 0;
+	padding: 20px;
+	background: var(--hr-property-white);
+	list-style: none;
+}
+
+.sl-esf-property-page .sl-esf-related-card__fact {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	color: var(--hr-property-text);
+	font-size: var(--hr-property-body);
+	line-height: var(--hr-property-body-line);
+}
+
+.sl-esf-property-page .sl-esf-related-card__fact-icon {
+	flex: none;
+	width: 50px;
+	height: 50px;
+}
+
+.sl-esf-property-page .sl-esf-related-card__fact-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.sl-esf-property-page .sl-esf-related-card__more {
+	display: flex;
+	width: 100%;
+	margin: 0;
+	border-color: var(--hr-property-accent);
+	background: var(--hr-property-accent);
+	color: var(--hr-property-white);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Tablets: the overview box stacks.
+ */
+@media (width <= 1024px) {
+	.sl-esf-property-page__overview {
+		flex-direction: column;
+	}
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Phones, as live at 390px.
+ */
+@media (width <= 767px) {
+	.sl-esf-property-page {
+		--hr-property-space: 30px;
+		--hr-property-line: 64px;
+		--hr-property-heading: 26px;
+		--hr-property-body: 14px;
+		--hr-property-body-line: 21px;
+		--hr-property-button: 12px;
+		--hr-property-button-pad: 16px 30px;
+	}
+
+	.sl-esf-property-page__banner {
+		min-height: 284px;
+		padding: 150px 10px 50px;
+	}
+
+	.sl-esf-property-page__title {
+		max-width: var(--hr-property-width);
+		margin: 16.8px 0;
+		font-size: 42px;
+	}
+
+	/* The box: the heart above the price, the facts in three centred columns, two amenities to a row. */
+	.sl-esf-property-page__overview {
+		gap: 30px;
+		margin-bottom: 70px;
+		padding: 20px;
+	}
+
+	.sl-esf-property-page__overview-head {
+		flex-direction: column-reverse;
+		align-items: flex-end;
+	}
+
+	.sl-esf-property-page__where {
+		align-self: stretch;
+	}
+
+	.sl-esf-property-page p.sl-esf-property-page__price {
+		line-height: 1.35;
+	}
+
+	.sl-esf-property-page__heart {
+		height: 36px;
+	}
+
+	.sl-esf-property-page__facts {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.sl-esf-property-page__fact {
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+	}
+
+	.sl-esf-property-page__fact-text {
+		gap: 6px;
+		padding: 0;
+	}
+
+	.sl-esf-property-page__fact-label {
+		font-family: var(--font-body);
+		font-size: 12px;
+		line-height: 18px;
+		letter-spacing: 0.06em;
+	}
+
+	.sl-esf-property-page__fact-value {
+		font-size: 18px;
+		line-height: 1.3;
+	}
+
+	.sl-esf-property-page__overview .sl-esf-amenities__list,
+	.sl-esf-property-page__panel .sl-esf-amenities__list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.sl-esf-property-page .sl-esf-amenities__item {
+		flex-direction: column;
+		font-size: 16px;
+		line-height: 24px;
+		text-align: center;
+	}
+
+	.sl-esf-property-page .sl-esf-amenities__image,
+	.sl-esf-property-page__panel .sl-esf-amenities__image {
+		width: 50px;
+	}
+
+	/* Live leaves a bigger gap above See more on phones. */
+	.sl-esf-property-page__overview .sl-esf-amenities__more {
+		margin-top: 68px;
+	}
+
+	.sl-esf-property-page .sl-esf-amenities__more a {
+		display: flex;
+		width: 100%;
+	}
+
+	.sl-esf-property-page__line {
+		margin-block: 40px 50px;
+	}
+
+	/* The photos go under the words. */
+	.sl-esf-property-page__intro {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 30px;
+	}
+
+	.sl-esf-property-page__section--gallery {
+		grid-area: 2 / 1;
+	}
+
+	.sl-esf-property-page__section--plan-your-stay + .sl-esf-property-page__line {
+		margin-block: 90px 40px;
+	}
+
+	.sl-esf-property-page__cards {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 40px;
+	}
+
+	.sl-esf-property-page__card-title {
+		padding: 10px 0 0;
+		font-size: 26px;
+	}
+
+	.sl-esf-property-page__card .sl-esf-property-page__text {
+		padding-inline: 0;
+	}
+
+	.sl-esf-property-page__section--amenities + .sl-esf-property-page__line {
+		margin-block: 0;
+	}
+
+	.sl-esf-property-page__section--units {
+		margin-top: 25px;
+	}
+
+	.sl-esf-property-page__section--units > .sl-esf-property-page__heading {
+		padding-top: 60px;
+	}
+
+	.sl-esf-property-page__section--units + .sl-esf-property-page__line {
+		margin-block: 30px 60px;
+	}
+
+	.sl-esf-property-page__team {
+		padding-bottom: 30px;
+	}
+
+	.sl-esf-property-page__section--team + .sl-esf-property-page__line {
+		margin-block: 20px 0;
+	}
+
+	.sl-esf-property-page .sl-esf-property-list--units .sl-esf-related-carousel__slide,
+	.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel__slide {
+		padding-inline: 2.5%;
+	}
+
+	.sl-esf-property-page .sl-esf-unit-card__facts {
+		align-items: flex-start;
+	}
+
+	.sl-esf-property-page .sl-esf-unit-card__fact {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.sl-esf-property-page__section--reviews > .sl-esf-property-page__heading {
+		padding-top: 40px;
+	}
+
+	.sl-esf-property-page .sl-esf-review-card {
+		padding: 40px;
+	}
+
+	.sl-esf-property-page__band > .sl-esf-property-page__line {
+		margin-block: 60px;
+	}
+
+	.sl-esf-property-page__section--reviews + .sl-esf-property-page__line {
+		margin-bottom: 50px;
+	}
+
+	.sl-esf-property-page__routes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sl-esf-property-page .sl-esf-related .sl-esf-related-carousel {
+		width: 100%;
+	}
+
+	.sl-esf-property-page .sl-esf-related-card__panel {
+		width: 100%;
+	}
+
+	.sl-esf-property-page .sl-esf-related-card__facts {
+		align-items: flex-start;
+	}
+
+	.sl-esf-property-page .sl-esf-related-card__fact {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sl-esf-property-page .sl-esf-related-carousel__track {
+		transition: none;
+	}
+}

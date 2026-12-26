@@ -280,6 +280,9 @@
 			{ title: __( 'Settings', D ), initialOpen: true, key: 'settings' },
 			fields.map( function ( f ) {
 				var props = { key: f.key, __nextHasNoMarginBottom: true, label: f.label, onChange: function ( v ) { var n = {}; n[ f.key ] = f.number ? Number( v ) : v; set( n ); } };
+				if ( f.toggle ) {
+					return el( c.ToggleControl, { key: f.key, __nextHasNoMarginBottom: true, label: f.label, checked: !! a[ f.key ], onChange: function ( v ) { var n = {}; n[ f.key ] = !! v; set( n ); } } );
+				}
 				if ( f.options ) {
 					return el( c.SelectControl, Object.assign( props, { value: String( a[ f.key ] ), options: f.options } ) );
 				}
@@ -307,6 +310,58 @@
 				{ key: 'heading', label: __( 'Heading', D ) },
 				{ key: 'count', label: __( 'How many', D ), number: true, min: 1, max: 12 },
 				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 4 },
+			] ),
+		];
+	} );
+	// The property search form: its words and limits. The form itself is drawn by the server.
+	serverBlock( 'hiraste/search-form', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'placeholder', label: __( 'Words in the Where box', D ) },
+				{ key: 'buttonLabel', label: __( 'Search button', D ) },
+				{ key: 'maxUnits', label: __( 'Most units to choose from', D ), number: true, min: 1, max: 20 },
+				{ key: 'defaultUnits', label: __( 'Units chosen to begin with', D ), number: true, min: 0, max: 10 },
+				{ key: 'defaultGuests', label: __( 'Guests chosen to begin with', D ), number: true, min: 0, max: 50 },
+				{ key: 'advancedLabel', label: __( 'Advanced search button', D ) },
+				{ key: 'action', label: __( 'Page the search goes to', D ) },
+			] ),
+		];
+	} );
+	// The amenities of the property being shown, with their pictures.
+	serverBlock( 'hiraste/property-amenities', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'limit', label: __( 'Most to show (0 shows all)', D ), number: true, min: 0, max: 100 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 6 },
+				{ key: 'moreLink', label: __( 'Link for the rest (an anchor such as #amenities)', D ) },
+				{ key: 'moreLabel', label: __( 'Words for that link', D ) },
+			] ),
+		];
+	} );
+	// The units and reviews linked to the property being shown, as a grid or a carousel.
+	[ 'property-units', 'property-reviews' ].forEach( function ( name ) {
+		serverBlock( 'hiraste/' + name, function ( a, set ) {
+			return [
+				settingsPanel( a, set, [
+					{ key: 'layout', label: __( 'Layout', D ), options: [ { value: 'grid', label: __( 'Grid', D ) }, { value: 'carousel', label: __( 'Carousel', D ) } ] },
+					{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 4 },
+				] ),
+			];
+		} );
+	} );
+	// The visitor's saved properties. No settings: it is drawn by the server.
+	serverBlock( 'hiraste/favourites', function () { return []; } );
+	// The destinations or collections that have properties, as a grid or a carousel.
+	serverBlock( 'hiraste/term-grid', function ( a, set ) {
+		return [
+			settingsPanel( a, set, [
+				{ key: 'taxonomy', label: __( 'Show', D ), options: [ { value: 'destinations', label: __( 'Destinations', D ) }, { value: 'collections', label: __( 'Collections', D ) } ] },
+				{ key: 'layout', label: __( 'Layout', D ), options: [ { value: 'grid', label: __( 'Grid', D ) }, { value: 'carousel', label: __( 'Carousel', D ) } ] },
+				{ key: 'count', label: __( 'How many (a grid shows this many before Load More)', D ), number: true, min: 1, max: 50 },
+				{ key: 'columns', label: __( 'Columns', D ), number: true, min: 1, max: 5 },
+				{ key: 'autoplay', label: __( 'Carousel scrolls by itself every (seconds, 0 for never)', D ), number: true, min: 0, max: 60 },
+				{ key: 'showDescription', label: __( 'Show the short description', D ), toggle: true },
+				{ key: 'buttonLabel', label: __( 'Button words', D ) },
 			] ),
 		];
 	} );

@@ -1,0 +1,322 @@
+/*
+ * The customer dashboard (/customer-dashboard/) in Hirasté's look.
+ *
+ * The theme draws the dashboard with the BlueWorx admin design system, which is purple, grey, rounded and in Sora and
+ * Inter. This file is loaded on that page only. It points the design system's own colour, font, corner and shadow
+ * settings at the Hirasté theme values, so everything inside the dashboard follows at once, then sets the few things
+ * the settings cannot reach: Merriweather 400 headings, the teal active tab, the square outlined buttons and the
+ * grid of shortcut cards. Every rule sits under .bw-admin.blueworx-store, which only the dashboard carries, except the
+ * one that hides the site header, which sits under the page's own body class.
+ */
+
+/* No site header on the dashboard page: the dashboard has its own side menu with a way back home. */
+.sl-esf-dashboard-page .spectra-header-template {
+	display: none;
+}
+
+/* Hirasté values the theme has no named style for. */
+.bw-admin.blueworx-store {
+	--hr-dashboard-card: #fff;
+	--hr-dashboard-track: 0.05em;
+	--hr-dashboard-side: 268px;
+	/* Lucide's heart, drawn like the other dashboard icons: 24 by 24, 2px round stroke, no fill. */
+	--hr-dashboard-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+}
+
+/* The design system's settings, pointed at Hirasté's: teal instead of purple, cream page, square corners, no shadows. */
+.bw-admin.blueworx-store {
+	--bw-brand: var(--color-primary);
+	--bw-brand-deep: var(--color-primary-hover);
+	--bw-brand-wash: var(--color-primary-50);
+	--bw-brand-line: var(--color-primary-200);
+	--bw-ink: var(--color-text);
+	--bw-ink-soft: var(--color-text-muted);
+	--bw-ink-dim: var(--color-text-muted);
+	--bw-hover: var(--color-primary-50);
+	--bw-canvas: var(--color-bg);
+	--bw-paper: var(--hr-dashboard-card);
+	--bw-field: var(--hr-dashboard-card);
+	--bw-line: var(--color-border);
+	--bw-line-strong: var(--color-border-strong);
+	--bw-text-heading: var(--color-primary);
+	--bw-text-body: var(--color-text);
+	--bw-text-muted: var(--color-text-muted);
+	--bw-text-accent: var(--color-primary);
+	--bw-text-link: var(--color-link);
+	--bw-surface-page: var(--color-bg);
+	--bw-surface-card: var(--hr-dashboard-card);
+	--bw-surface-sunken: var(--color-bg);
+	--bw-border: var(--color-border);
+	--bw-border-strong: var(--color-border-strong);
+	--bw-border-accent: var(--color-primary);
+	--bw-font-display: var(--font-heading);
+	--bw-font-body: var(--font-body);
+	--bw-size-body: var(--text-body);
+	--bw-size-lede: var(--text-body);
+	--bw-size-sm: var(--text-small);
+	--bw-radius-xs: var(--radius-sm);
+	--bw-radius-sm: var(--radius-sm);
+	--bw-radius-md: var(--radius-md);
+	--bw-radius-lg: var(--radius-lg);
+	--bw-control-radius: var(--radius-button);
+	--bw-shadow-card: none;
+	--bw-primary-bg: var(--color-primary);
+	--bw-primary-bg-hover: var(--color-primary-hover);
+	--bw-primary-text: var(--color-on-primary);
+	--bw-focus-color: var(--color-primary);
+	--bw-member-gap: var(--space-6);
+
+	/* SureCart's own panels (orders, invoices, plans, profile, cards) take the same fonts, teal and square corners. */
+	--sc-font-sans: var(--font-body);
+	--sc-input-font-family: var(--font-body);
+	--sc-color-primary-500: var(--color-primary);
+	--sc-input-border-radius-small: var(--radius-button);
+	--sc-input-border-radius-medium: var(--radius-button);
+	--sc-input-border-radius-large: var(--radius-button);
+	--sc-input-border-color-focus: var(--color-primary);
+	--sc-focus-ring-color-primary: var(--color-primary);
+
+	font-family: var(--font-body);
+	color: var(--color-text);
+}
+
+/* The theme's site-wide rule for <main> (1280px wide, centred) also caught the dashboard's panel area and squeezed
+   the cards into one narrow column. The panel area fills the space beside the sidebar instead. */
+.bw-admin.blueworx-store .bw-panels {
+	max-width: none;
+	margin: 0;
+	padding: var(--space-8);
+}
+
+/* Page head: the view's name in Merriweather, the line under it in Nunito Sans, on the cream page. */
+.bw-admin.blueworx-store .blueworx-store__head {
+	padding: var(--space-8);
+	background: var(--color-bg);
+}
+
+.bw-admin.blueworx-store .bw-pagehead__h1 {
+	font-family: var(--font-heading);
+	font-size: var(--text-h3);
+	font-weight: 400;
+	line-height: 1.3;
+	letter-spacing: normal;
+	text-transform: none;
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .bw-pagehead__lede {
+	margin-top: var(--space-2);
+	font-size: var(--text-body);
+	color: var(--color-text-muted);
+}
+
+/* Sidebar: cream like the page, divided off by a 1px line. */
+.bw-admin.blueworx-store .blueworx-store__side {
+	flex-basis: var(--hr-dashboard-side);
+	padding: var(--space-8) var(--space-6);
+	gap: var(--space-6);
+	background: var(--color-bg);
+}
+
+.bw-admin.blueworx-store .blueworx-store__brandmark {
+	background: transparent;
+}
+
+.bw-admin.blueworx-store .blueworx-store__brandname,
+.bw-admin.blueworx-store .blueworx-store__viewtitle {
+	font-family: var(--font-heading);
+	font-weight: 400;
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .blueworx-store__brandsub,
+.bw-admin.blueworx-store .blueworx-store__viewlede {
+	font-size: var(--text-small);
+	color: var(--color-text-muted);
+}
+
+/* Nav items: Nunito Sans in teal, square. The page you are on is solid teal with white words. */
+.bw-admin.blueworx-store .bw-secnav__item {
+	padding: var(--space-3) var(--space-4);
+	font-size: var(--text-body);
+	color: var(--color-text);
+}
+
+.bw-admin.blueworx-store .bw-secnav__item:hover {
+	background: var(--color-primary-50);
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .bw-secnav__item.is-active,
+.bw-admin.blueworx-store .bw-secnav__item.is-active:hover {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+	font-weight: 600;
+}
+
+/* Who is signed in: teal round badge with white initials, name in Nunito Sans. */
+.bw-admin.blueworx-store .blueworx-store__avatar {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+}
+
+.bw-admin.blueworx-store .bw-person__name {
+	font-weight: 600;
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .bw-person__sub {
+	font-size: var(--text-small);
+	color: var(--color-text-muted);
+}
+
+/* Buttons (Sign out, "Back to the site"): the site's own button, square with a 1px teal line, uppercase, spaced out.
+   Teal fill on hover. */
+.bw-admin.blueworx-store .bw-btn {
+	height: auto;
+	padding: var(--space-4) var(--space-8);
+	border: 1px solid var(--color-primary);
+	border-radius: var(--radius-button);
+	background: transparent;
+	box-shadow: none;
+	font-family: var(--font-body);
+	font-size: var(--text-small);
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: var(--hr-dashboard-track);
+	text-transform: uppercase;
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .bw-btn:hover,
+.bw-admin.blueworx-store .bw-btn:focus-visible {
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+}
+
+.bw-admin.blueworx-store .bw-btn--sm {
+	padding: var(--space-3) var(--space-6);
+}
+
+/* Shortcut cards on the Dashboard view: a grid that fills the width (four across on a laptop, one on a phone),
+   white, square, 1px line, orange icon, Merriweather title. The line turns teal on hover. */
+.bw-admin.blueworx-store .blueworx-store__quicks {
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: var(--space-6);
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick {
+	gap: var(--space-3);
+	padding: var(--space-6);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--hr-dashboard-card);
+	color: var(--color-text);
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick:hover,
+.bw-admin.blueworx-store .blueworx-store__quick:focus-visible {
+	border-color: var(--color-primary);
+	color: var(--color-text);
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick-icon {
+	display: inline-flex;
+	margin-bottom: var(--space-2);
+	color: var(--color-accent);
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick-icon .bw-icon {
+	width: 24px;
+	height: 24px;
+	margin: 0;
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick-title {
+	font-family: var(--font-heading);
+	font-size: var(--text-h5);
+	font-weight: 400;
+	line-height: 1.3;
+	color: var(--color-primary);
+}
+
+.bw-admin.blueworx-store .blueworx-store__quick-lede {
+	font-size: var(--text-small);
+	line-height: 1.5;
+	color: var(--color-text-muted);
+}
+
+/* Cards inside the other views (SureCart's panels, "Nothing here yet"): white, square, 1px line. */
+.bw-admin.blueworx-store .bw-card {
+	border-color: var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--hr-dashboard-card);
+	box-shadow: none;
+}
+
+.bw-admin.blueworx-store .bw-empty__title {
+	font-family: var(--font-heading);
+	font-weight: 400;
+	color: var(--color-primary);
+}
+
+/* Favourites view: the saved property cards sit two across on a wide screen, one below that. */
+.bw-admin.blueworx-store .sl-esf-favourites {
+	--sl-esf-results-columns-desktop: 1;
+	--sl-esf-results-column-gap: var(--space-6);
+	--sl-esf-results-row-gap: var(--space-6);
+}
+
+@media (min-width: 1400px) {
+	.bw-admin.blueworx-store .sl-esf-favourites {
+		--sl-esf-results-columns-desktop: 2;
+	}
+}
+
+/* The heart for Favourites, in the sidebar, on its shortcut card and in the phone's bottom bar. The design system's
+   icon set has no heart, so it is drawn here in the icon's own colour, at the size and stroke of the icons beside it. */
+.bw-admin.blueworx-store .bw-icon[data-lucide="heart"] {
+	background-color: currentColor;
+	-webkit-mask: var(--hr-dashboard-heart) center / 100% 100% no-repeat;
+	mask: var(--hr-dashboard-heart) center / 100% 100% no-repeat;
+}
+
+/* The phone: cream top row and bottom bar; the tab you are on is teal with a teal line along its top. */
+@media (max-width: 782px) {
+	.bw-admin.blueworx-store .blueworx-store__side {
+		flex: none;
+		padding: var(--space-4);
+	}
+
+	.bw-admin.blueworx-store .bw-btn--sm {
+		padding: var(--space-3) var(--space-4);
+	}
+
+	.bw-admin.blueworx-store .bw-panels {
+		padding: var(--space-4);
+	}
+
+	.bw-admin.blueworx-store .blueworx-store__quicks {
+		gap: var(--space-4);
+	}
+
+	.bw-admin.blueworx-store .blueworx-store__quick {
+		padding: var(--space-4) var(--space-6);
+	}
+
+	.bw-admin.blueworx-store .blueworx-store__tabbar {
+		background: var(--color-bg);
+	}
+
+	.bw-admin.blueworx-store .blueworx-store__tab {
+		font-family: var(--font-body);
+		font-size: var(--text-caption);
+		color: var(--color-text-muted);
+	}
+
+	.bw-admin.blueworx-store .blueworx-store__tab.is-active {
+		color: var(--color-primary);
+		font-weight: 700;
+		box-shadow: inset 0 2px 0 var(--color-primary);
+	}
+}

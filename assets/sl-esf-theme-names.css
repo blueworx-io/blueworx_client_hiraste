@@ -2,11 +2,11 @@
  * The named colours, fonts and text sizes the section blocks use. Sections only ever use these
  * names (var(--color-text) and friends) and never type a colour, font or size of their own.
  *
- * This is the only place in the plugin that defines them. Scoped to the sections themselves (and
- * :where keeps specificity at zero) so nothing reaches the rest of the site.
+ * This is the only place in the plugin that defines them. Scoped to the sections themselves and the
+ * built-in property page (and :where keeps specificity at zero) so nothing reaches the rest of the site.
  * Values come from the Hiraste website design in Figma, page "5.10 · Social Responsibility".
  */
-:where([class*="wp-block-hiraste-section-"]) {
+:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 	--color-text: #255a6b;
 	--color-heading: #e49e48;
 	--color-line: #e7a349;
@@ -32,7 +32,7 @@
 }
 
 @media (width <= 899px) {
-	:where([class*="wp-block-hiraste-section-"]) {
+	:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 		--text-subheading: 30px;
 		--text-eyebrow: 38px;
 		--text-hero: 56px;
@@ -43,7 +43,7 @@
 }
 
 @media (width <= 599px) {
-	:where([class*="wp-block-hiraste-section-"]) {
+	:where([class*="wp-block-hiraste-section-"], .sl-esf-property-page) {
 		--text-lead: 18px;
 		--text-subheading: 26px;
 		--text-eyebrow: 28px;

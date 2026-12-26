@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.17.0
+Stable tag: 0.21.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,47 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.21.1 =
+* Changed: The customer dashboard page shows no site header or search strip; its own side menu has the way back home.
+
+= 0.21.0 =
+* Changed: The header, footer, search strip, headings and buttons look as they do on the live site.
+* Changed: The site pages match the live site's sizes and spacing.
+* Changed: Destination, collection and search pages, and their property cards, look like the live site.
+* Changed: The property page looks like the live one, on computers and phones.
+* Changed: The blog, its category pages and posts look like the live site (needs the matching theme release).
+* Changed: The customer dashboard uses the Hirasté look, and Favourites has a heart icon.
+
+= 0.20.4 =
+* Fixed: Amenity icons drawn as SVG files no longer show as broken pictures.
+
+= 0.20.3 =
+* Fixed: The search strip sits above the site header again, as on the live site, instead of underneath it.
+
+= 0.20.2 =
+* Fixed: The old portal favourites address now opens the dashboard's Favourites tab instead of going round in circles.
+
+= 0.20.1 =
+* Added: Merriweather, Nunito Sans and Square Peg now come with the plugin, so they can be picked in the theme's Design screen. Nothing loads from Google.
+
+= 0.20.0 =
+* Added: Unit and review pages, which had nothing on them, now take visitors to their property.
+* Added: Listing and search pages show a picture behind the heading, as the site does today.
+* Added: The old portal sign-in, sign-up and favourites addresses keep working once the portal is switched off.
+* Added: Hiraste's fonts can be picked in the theme's Design screen once their files are added.
+* Changed: Result cards and "People Also Like" cards show what the site shows today.
+
+= 0.19.0 =
+* Added: New blocks for the search form, amenities, units and reviews, so those sections no longer need Elementor.
+* Added: New blocks for collections and destinations, and for favourites.
+* Added: Property pages can now be drawn by the plugin. Switch this on in Settings > Property templates.
+* Added: Unit details open in a pop-up on the property page.
+* Added: Saved properties now show in a Favourites tab in the account dashboard of the Enhance theme.
+* Changed: Visitors who are signed out and press the heart are sent to sign in once the old portal is switched off. Until then they see the same message as before.
+
+= 0.18.0 =
+* Changed: Properties, units, reviews and their details now come from the Hiraste plugin, so ACF PRO can be removed.
 
 = 0.17.0 =
 * Changed: the vertical divider between sections (the shared Elementor widget, template 446) is now a plain CSS line instead of a turned picture, wherever Elementor shows it.
