@@ -10,8 +10,9 @@ The section blocks (hero, intro, photo, cards) style themselves and are not touc
 
 /* =========================================================
 HEADER
-The bar is fixed to the top of the window on every page; the header block keeps
-its height in the page so nothing slides under it. On a page that opens with a
+The plugin's search strip comes first and scrolls away; the header under it then
+sticks to the top of the window. The header block keeps its height in the page
+so nothing slides under it. On a page that opens with a
 photo (marked by hr-over-photo on the block after the photo, or the plugin's
 picture header on listing pages) the header takes no room, the bar starts
 see-through with the light logo, then turns solid, swaps to the dark logo and
@@ -25,11 +26,15 @@ get the solid bar.
 	height: var(--hr-header-height);
 }
 
-.hr-header__bar {
-	position: fixed;
+/* The header sticks to the top of the window once the search strip above it has scrolled away, as on live. */
+header:has(> .hr-header) {
+	position: sticky;
 	top: var(--wp-admin--admin-bar--height, 0);
-	inset-inline: 0;
 	z-index: 100;
+}
+
+.hr-header__bar {
+	position: relative;
 	box-sizing: border-box;
 	height: var(--hr-header-height);
 	padding-inline: max(var(--gutter), calc((100% - var(--width-wide)) / 2));
@@ -51,7 +56,12 @@ get the solid bar.
 	flex: 0 0 auto;
 }
 
-.hr-header__logo > .wp-block-image {
+/* The theme wraps the group's contents in one more box. */
+.hr-header__logo > .wp-block-group__inner-container {
+	display: grid;
+}
+
+.hr-header__logo .wp-block-image {
 	grid-area: 1 / 1;
 	margin: 0;
 }
@@ -128,6 +138,11 @@ get the solid bar.
 /* A page that opens with a photo: the header takes no room, so the photo starts at the top. */
 body:has(.hr-over-photo, .sl-esf-page__header--picture) .hr-header {
 	height: 0;
+}
+
+/* ...and the theme's space above the page content goes, so the photo meets the search strip. */
+body:has(.hr-over-photo, .sl-esf-page__header--picture) .blueworx-main {
+	padding-top: 0;
 }
 
 @supports (animation-timeline: scroll()) {
