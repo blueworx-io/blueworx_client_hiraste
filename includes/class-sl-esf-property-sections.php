@@ -61,9 +61,10 @@ final class SL_ESF_Property_Sections {
 		$html .= '<ul class="sl-esf-amenities__list">';
 		foreach ( $terms as $term ) {
 			$image_id = absint( sl_esf_field( 'featured_image', $term->term_id, 'term' ) );
+			// An SVG is drawn from its own file: a resized copy of one does not exist, and the image service builds a broken address for it.
 			$picture  = $image_id ? wp_get_attachment_image(
 				$image_id,
-				array( 50, 50 ),
+				'image/svg+xml' === get_post_mime_type( $image_id ) ? 'full' : array( 50, 50 ),
 				false,
 				array(
 					'alt'     => '',

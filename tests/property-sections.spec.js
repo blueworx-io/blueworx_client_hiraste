@@ -21,7 +21,7 @@ add_action( 'init', function () {
 		}
 	}
 
-	$names = [ 'Secpool', 'secbarn', 'Secsauna', 'Secgarden', 'Secnone' ];
+	$names = [ 'Secpool', 'secbarn', 'Secsauna', 'Secgarden', 'Secnone', 'Secsvg' ];
 
 	if ( isset( $_GET['sl_esf_ps_cleanup'] ) ) {
 		foreach ( get_posts( [ 'post_type' => [ 'property', 'unit', 'review', 'attachment' ], 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_ps_fixture', 'meta_value' => '1' ] ) as $old ) {
@@ -37,10 +37,16 @@ add_action( 'init', function () {
 		exit( 'cleaned' );
 	}
 
-	if ( 'v2' === get_option( 'sl_esf_ps_set_up_done' ) ) {
+	if ( 'v3' === get_option( 'sl_esf_ps_set_up_done' ) ) {
 		return;
 	}
-	update_option( 'sl_esf_ps_set_up_done', 'v2' );
+	update_option( 'sl_esf_ps_set_up_done', 'v3' );
+
+	// An SVG icon that also has a made-up small size, as the media library records for Hiraste's icons.
+	$svg = wp_insert_attachment( [ 'post_title' => 'Sec icon', 'post_mime_type' => 'image/svg+xml', 'post_status' => 'inherit', 'guid' => home_url( '/sec-icon.svg' ) ] );
+	update_post_meta( $svg, '_wp_attached_file', 'sec-icon.svg' );
+	update_post_meta( $svg, '_sl_esf_ps_fixture', '1' );
+	wp_update_attachment_metadata( $svg, [ 'width' => 300, 'height' => 300, 'file' => 'sec-icon.svg', 'sizes' => [ 'thumbnail' => [ 'file' => 'sec-icon-150x150.svg', 'width' => 150, 'height' => 150, 'mime-type' => 'image/svg+xml' ] ] ] );
 
 	$picture = wp_insert_attachment( [ 'post_title' => 'Sec picture', 'post_mime_type' => 'image/png', 'post_status' => 'inherit', 'guid' => home_url( '/sec-picture.png' ) ] );
 	update_post_meta( $picture, '_wp_attached_file', 'sec-picture.png' );
@@ -55,7 +61,9 @@ add_action( 'init', function () {
 		}
 		$ids[ $name ] = $made['term_id'];
 		add_term_meta( $made['term_id'], '_sl_esf_ps_fixture', '1', true );
-		if ( 'Secnone' !== $name ) {
+		if ( 'Secsvg' === $name ) {
+			add_term_meta( $made['term_id'], 'featured_image', (string) $svg, true );
+		} elseif ( 'Secnone' !== $name ) {
 			add_term_meta( $made['term_id'], 'featured_image', (string) $picture, true );
 		}
 	}
@@ -103,6 +111,7 @@ add_action( 'init', function () {
 	$linked( 'sl-ps-nounits', '<!-- wp:hiraste/property-units /-->', 'No' );
 	$linked( 'sl-ps-carousel', '<!-- wp:hiraste/property-units {"layout":"carousel","columns":2} /-->', 'Yes' );
 	$make( 'sl-ps-nopic', '<!-- wp:hiraste/property-amenities /-->', [ 'Secnone', 'Secpool' ] );
+	$make( 'sl-ps-svg', '<!-- wp:hiraste/property-amenities /-->', [ 'Secsvg' ] );
 }, 20 );
 `;
 
@@ -157,6 +166,14 @@ test.describe.serial('Property section blocks', () => {
     await expect(bare).toHaveCount(1);
     await expect(bare.locator('img')).toHaveCount(0);
     await expect(items.filter({ hasText: 'Secpool' }).locator('img')).toHaveCount(1);
+  });
+
+  test('an SVG icon is drawn from its own file, not a resized copy', async ({ page }) => {
+    // Resized copies of SVGs do not exist (the image service builds a broken address for them).
+    await page.goto('/?property=sl-ps-svg');
+    const img = page.locator('.sl-esf-amenities__item img');
+    await expect(img).toHaveCount(1);
+    await expect(img).toHaveAttribute('src', /\/sec-icon\.svg$/);
   });
 
   test('units appear in the order they were linked', async ({ page }) => {

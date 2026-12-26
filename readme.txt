@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.20.3
+Stable tag: 0.20.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.20.4 =
+* Fixed: Amenity icons drawn as SVG files no longer show as broken pictures.
 
 = 0.20.3 =
 * Fixed: The search strip sits above the site header again, as on the live site, instead of underneath it.
