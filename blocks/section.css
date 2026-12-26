@@ -27,6 +27,11 @@ body:has(.hiraste-sr) {
 	line-height: 1.6;
 }
 
+/* No theme space under the last section: the page runs straight into the footer's line, as live. */
+body:has(.hiraste-sr) .blueworx-main {
+	padding-bottom: 0;
+}
+
 /* A theme's own gap between blocks (WordPress adds one above every block after the first) would push the sections apart;
    the spacing between sections is set here, so it is written over. */
 .hiraste-sr.hiraste-sr {
@@ -390,6 +395,42 @@ body.hiraste-full-layout .content-area::before {
 	.hiraste-sr-cards__list {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+
+/* The Destinations and Collections cards at the foot of a page, as live: a full line, then the sand band with two
+   3:2 photos 20px apart and orange titles. List With Us keeps the smaller cards above. Sizes are the --hr-pages-*
+   names from assets/sl-esf-pages.css. */
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr__line {
+	height: var(--hr-pages-line);
+}
+
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr-cards__band {
+	margin-top: 0;
+	padding-top: var(--hr-pages-cards-top);
+	background: var(--hr-pages-band);
+}
+
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr-cards__band .hiraste-sr__inner {
+	max-width: none;
+	padding: 0 var(--hr-pages-edge) var(--hr-pages-cards-bottom);
+}
+
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr-cards__list {
+	gap: var(--hr-pages-split-gap);
+	max-width: var(--hr-pages-width);
+}
+
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr-cards__photo {
+	height: auto;
+	aspect-ratio: var(--hr-pages-card-ratio);
+}
+
+body:not(:has(.hiraste-sr-criteria)) .hiraste-sr-cards .hiraste-sr-cards__label {
+	margin-top: var(--hr-pages-card-title-gap);
+	color: var(--color-accent);
+	font-size: var(--hr-pages-card-title-size);
+	line-height: 1;
+	letter-spacing: normal;
 }
 
 /*

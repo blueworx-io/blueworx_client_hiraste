@@ -111,6 +111,8 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Old_Addresses();
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-fonts.php';
 		new SL_ESF_Fonts();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-pages-style.php';
+		new SL_ESF_Pages_Style();
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-layout.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editor-links.php';
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-editors.php';

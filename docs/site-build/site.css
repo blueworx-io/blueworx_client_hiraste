@@ -11,7 +11,6 @@ They follow live: tablet up to 1024px, phone up to 767px.
 The section blocks (hero, intro, photo, cards) style themselves and are not touched here.
 ========================================================= */
 
-
 /* =========================================================
 BASE TYPE AND BUTTONS
 Text and buttons inside the rebuilt sections, the header and the footer, as live:
@@ -431,7 +430,6 @@ body:has(.hiraste-sr-hero, .hr-header-over, .sl-esf-property-page__banner, .sl-e
 	}
 }
 
-
 /* =========================================================
 FOOTER
 Teal band, cream words. On wide screens: logo, rule, ADVANCED SEARCH button and
@@ -704,26 +702,49 @@ centred at the top and bottom.
 
 /* =========================================================
 PAGE LAYOUT
+Sizes are the plugin's --hr-pages-* names (assets/sl-esf-pages.css), measured from hiraste.com.
+Sections hold their words in a 1280px column, 80px above and below, 30px between the parts.
 ========================================================= */
 
 .hr-section {
-	padding: var(--section-space) var(--gutter);
+	padding: var(--hr-pages-section-y) var(--hr-pages-edge);
+}
+
+.hr-section > .wp-block-group__inner-container {
+	display: flex;
+	flex-direction: column;
+	gap: var(--hr-pages-stack);
+	max-width: var(--hr-pages-width);
+	margin-inline: auto;
+}
+
+.hr-section > .wp-block-group__inner-container > * {
+	width: 100%;
+	max-width: none;
+	margin-block: 0;
+}
+
+/* The theme's space under the page content goes: the last section runs straight into the footer's line. */
+body:has(.hr-section, .hr-title-band) .blueworx-main {
+	padding-bottom: 0;
 }
 
 .hr-band {
-	background: var(--color-accent-tint);
+	background: var(--hr-pages-band);
 }
 
 .hr-center {
 	text-align: center;
 }
 
-.hr-center > .wp-block-buttons {
+.hr-center > .wp-block-buttons,
+.hr-center > .wp-block-group__inner-container > .wp-block-buttons {
 	justify-content: center;
 }
 
+.hr-section > .wp-block-group__inner-container > .hr-narrow,
 .hr-narrow {
-	max-width: var(--width-reading);
+	max-width: var(--hr-pages-text-width);
 	margin-inline: auto;
 }
 
@@ -746,15 +767,64 @@ PAGE LAYOUT
 	line-height: var(--hr-leading-h3);
 }
 
+/* Shorter lines for the words under the Destinations and Collections titles. */
+.hr-section > .wp-block-group__inner-container > .hr-text-s {
+	max-width: var(--hr-pages-text-s);
+	margin-inline: auto;
+}
+
+.hr-section > .wp-block-group__inner-container > .hr-text-m {
+	max-width: var(--hr-pages-text-m);
+	margin-inline: auto;
+}
+
+/* Orange label above a section: Nunito Sans, bold, capitals. */
+.hr-section .hr-eyebrow {
+	color: var(--color-accent);
+	font-family: var(--font-body);
+	font-size: var(--hr-pages-eyebrow-size);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: normal;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+/* The serif line under the label: 38px, regular weight, up to 1000px wide and centred. */
+.hr-section .hr-lead {
+	color: var(--color-primary);
+	font-family: var(--font-heading);
+	font-size: var(--hr-pages-lead-size);
+	font-weight: 400;
+	line-height: var(--hr-pages-lead-leading);
+	letter-spacing: normal;
+}
+
+.hr-section > .wp-block-group__inner-container > .hr-lead {
+	max-width: var(--hr-pages-lead-width);
+	margin-inline: auto;
+}
+
+.hr-section > .wp-block-group__inner-container > .hr-lead.hr-narrow {
+	max-width: var(--hr-pages-text-width);
+}
+
+.hr-section > .wp-block-group__inner-container > .hr-lead.hr-wide {
+	max-width: var(--hr-pages-lead-wide);
+}
+
 /* Square Peg handwriting. --font-script is set by the plugin; the heading font stands in until it is. */
 .hr-script,
 .hr-signoff-text {
 	font-family: var(--font-script, var(--font-heading));
-	font-size: var(--text-h3);
+	font-size: var(--hr-pages-script-size);
 	font-weight: 400;
+	line-height: 1;
+	letter-spacing: normal;
 }
 
 .hr-signoff-text {
+	color: var(--color-fourth);
 	text-align: center;
 }
 
@@ -765,9 +835,54 @@ PAGE LAYOUT
 	object-fit: cover;
 }
 
-.hr-split {
-	gap: var(--space-12);
-	align-items: center;
+/* A full-width photo keeps its shape on a computer and is cut to a band on a phone, as live. */
+.hr-photo.hr-wide-photo img {
+	height: var(--hr-pages-wide-photo);
+}
+
+.hr-photo.hr-wide-photo.hr-tall img {
+	height: var(--hr-pages-wide-photo-tall);
+}
+
+/* Photo beside words: two equal columns 20px apart; the photo fills the height of the words beside it. */
+.hr-section .hr-split {
+	gap: var(--hr-pages-split-gap);
+	align-items: stretch;
+	text-align: start;
+}
+
+.hr-split > .wp-block-column {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--space-4);
+}
+
+.hr-split > .wp-block-column > * {
+	margin-block: 0;
+}
+
+.hr-split > .wp-block-column:has(> .hr-photo) {
+	position: relative;
+	min-height: var(--hr-pages-split-photo);
+}
+
+.hr-split > .wp-block-column > .hr-photo {
+	position: absolute;
+	inset: 0;
+}
+
+.hr-split > .wp-block-column > .hr-photo img {
+	height: 100%;
+}
+
+.hr-split .wp-block-buttons {
+	margin-top: var(--space-1);
+}
+
+/* The quote picture on the home page: full width, 400px tall, with the joining line below it. */
+.hr-section:has(.hr-quote) {
+	padding-block: 0 calc(var(--hr-pages-line-short) / 2);
 }
 
 .hr-quote,
@@ -776,81 +891,236 @@ PAGE LAYOUT
 	text-align: center;
 }
 
-.hr-quote img,
-.hr-signoff img {
-	max-width: var(--width-reading);
+.hr-quote img {
+	display: block;
 	width: 100%;
-	height: auto;
+	max-width: none;
+	height: var(--hr-pages-quote-height);
+	object-fit: contain;
 }
 
-/* The orange line that joins one section to the next. */
+.hr-signoff img {
+	display: block;
+	width: 100%;
+	max-width: none;
+	height: var(--hr-pages-signoff-height);
+	object-fit: contain;
+}
+
+/* The orange line that joins one section to the next: 2px wide, 160px tall. */
 hr.hr-connector {
+	position: relative;
+	z-index: 1;
 	width: calc(var(--space-1) / 2);
 	max-width: none;
-	height: calc(var(--space-24) + var(--space-16));
+	height: var(--hr-pages-line);
 	margin: 0 auto;
 	border: 0;
 	background: var(--color-accent);
 }
 
-/* Coloured title band on the pages with no photo header. */
+/* A shorter line that runs over the edge of the band before and after it (home page). */
+hr.hr-connector--over {
+	height: var(--hr-pages-line-short);
+	margin-block: calc(var(--hr-pages-line-short) / -2);
+}
+
+/* A line inside a section, between two parts of it. */
+.hr-section > .wp-block-group__inner-container > hr.hr-connector {
+	width: calc(var(--space-1) / 2);
+	margin: var(--hr-pages-line-gap) auto;
+}
+
+/* A line with a little space above and below it, between two sections (Property Requirements). */
+hr.hr-connector--gap {
+	margin-block: var(--hr-pages-stack);
+}
+
+/* A tighter section has 20px between its parts; a flush one has none, so its lines touch the photo between them. */
+.hr-section.hr-tight {
+	--hr-pages-stack: var(--hr-pages-split-gap);
+}
+
+.hr-section.hr-flush {
+	--hr-pages-stack: var(--hr-pages-none);
+	--hr-pages-line-gap: var(--hr-pages-none);
+}
+
+/* No line straight under the page's photo or title band, as on live. */
+hr.hr-connector.hr-over-photo,
+.hr-title-band + hr.hr-connector {
+	display: none;
+}
+
+/* Title band on the pages with no photo: the orange header under a 40% shade, as live, title in white. */
 .hr-title-band {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	box-sizing: border-box;
+	min-height: var(--hr-pages-hero-height);
 	margin-top: 0;
-	padding: var(--space-24) var(--gutter) var(--space-16);
-	background: var(--color-accent);
-	color: var(--color-on-accent);
+	padding: var(--hr-pages-hero-top) var(--hr-pages-edge) var(--hr-pages-hero-bottom);
+	background: var(--color-accent-text);
+	color: var(--color-on-primary);
 	text-align: center;
 }
 
 .hr-title-band h1 {
+	margin: 0;
 	color: inherit;
+	font-family: var(--font-heading);
+	font-size: var(--hr-pages-hero-size);
+	font-weight: 400;
+	line-height: 1.2;
+	letter-spacing: normal;
 }
 
-/* Bordered box (contact, press, feedback, sign-up). */
+/* The shop list straight under the title band, 1260px wide as live. */
+.hr-title-band ~ .wp-block-surecart-product-list {
+	width: min(var(--hr-pages-legal-width), 100vw - 2 * var(--hr-pages-edge));
+	max-width: none;
+	margin: 0 calc(50% - min(var(--hr-pages-legal-width), 100vw - 2 * var(--hr-pages-edge)) / 2);
+}
+
+/* The photo header (the plugin's hero) on pages built from these sections: the same size as the title band,
+   the title 62px and white with normal spacing. The home and search pages have a taller one with a cream title. */
+.hiraste-sr-hero:has(+ .hr-over-photo) {
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--hr-pages-hero-height);
+	padding: var(--hr-pages-hero-top) 0 var(--hr-pages-hero-bottom);
+}
+
+.hiraste-sr-hero:has(+ .hr-over-photo) .hiraste-sr-hero__title {
+	max-width: var(--hr-pages-width);
+	padding: 0 var(--hr-pages-edge);
+	color: var(--color-on-primary);
+	font-size: var(--hr-pages-hero-size);
+	line-height: 1.2;
+	letter-spacing: normal;
+}
+
+.hiraste-sr-hero:has(+ .hr-search-lift) {
+	min-height: var(--hr-pages-hero-tall);
+	padding-block: var(--hr-pages-hero-tall-pad);
+}
+
+.hiraste-sr-hero:has(+ .hr-search-lift) .hiraste-sr-hero__title {
+	max-width: var(--hr-pages-hero-title-width);
+	padding: 0;
+	color: var(--color-bg);
+}
+
+/* Bordered box (contact, press, feedback, sign-up): sand, thin dark edge, 80px inside. */
 .hr-box {
-	max-width: var(--width-page);
+	box-sizing: border-box;
+	max-width: var(--hr-pages-width);
 	margin-inline: auto;
-	padding: var(--space-12) var(--space-8);
+	padding: var(--hr-pages-box-pad) var(--space-3);
 	border: thin solid var(--color-fourth);
-	background: var(--color-accent-tint);
+	background: var(--hr-pages-band);
 	text-align: center;
 }
 
-.hr-box > * {
-	max-width: var(--width-reading);
-	margin-inline: auto;
+.hr-box > .wp-block-group__inner-container {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--hr-pages-card-text-gap);
+}
+
+.hr-box > .wp-block-group__inner-container > * {
+	max-width: var(--hr-pages-text-width);
+	margin-block: 0;
+}
+
+.hr-box .hr-lead {
+	max-width: none;
+}
+
+/* The form inside a box is 900px wide, as live. */
+.hr-box > .wp-block-group__inner-container > .hr-form {
+	width: 100%;
+	max-width: var(--hr-pages-form-width);
 }
 
 .hr-form {
 	text-align: start;
 }
 
-/* Search bar that sits over the bottom of the home and search page photo. */
+/* Search bar under the home and search page photo: the orange line runs down from the photo to the form. */
 .hr-search-lift {
 	position: relative;
 	z-index: 1;
-	max-width: var(--width-wide);
-	margin: calc(var(--space-24) * -1) auto 0;
-	padding: var(--space-6);
-	background: var(--color-bg);
+	max-width: none;
+	margin: 0;
+	padding: var(--hr-pages-search-top) var(--hr-pages-edge) 0;
 }
 
+.hr-search-lift::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: calc(var(--space-1) / 2);
+	height: var(--hr-pages-line);
+	background: var(--color-accent);
+	transform: translateX(-50%);
+}
+
+.hr-search-lift > .wp-block-group__inner-container {
+	position: relative;
+	max-width: var(--hr-pages-search-width);
+	margin-inline: auto;
+}
+
+/* On the search page, where nothing follows, the form is wider. */
+.hr-search-lift:not(:has(+ .hr-section)) > .wp-block-group__inner-container {
+	max-width: var(--hr-pages-search-wide);
+}
+
+.hr-search-lift + .hr-section {
+	padding-top: calc(var(--hr-pages-section-y) + var(--hr-pages-card-text-gap));
+}
 
 /* =========================================================
 CARDS
+Three equal cards 20px apart, 60px inside, an icon, a handwritten title and some words.
 ========================================================= */
 
-.hr-cards {
-	gap: var(--space-6);
+.hr-section .hr-cards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--hr-pages-split-gap);
 }
 
-.hr-card {
-	padding: var(--space-8) var(--space-6);
+.hr-section .hr-cards + .hr-cards {
+	margin-top: calc(var(--hr-pages-split-gap) - var(--hr-pages-stack));
+}
+
+.hr-section .hr-card {
+	margin: 0;
+	padding: var(--hr-pages-card-pad) var(--hr-pages-stack);
 	text-align: center;
 }
 
-.hr-card :where(h2, h3, h4, p) {
+.hr-card > * {
+	margin-block: 0;
+}
+
+.hr-card :where(h2, h3, h4, h5, p) {
 	color: inherit;
+}
+
+.hr-card :where(h2, h3, h4, h5) {
+	margin-bottom: var(--hr-pages-card-text-gap);
+	font-family: var(--font-script, var(--font-heading));
+	font-size: var(--hr-pages-script-size);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: normal;
 }
 
 .hr-card--teal {
@@ -858,60 +1128,152 @@ CARDS
 	color: var(--color-on-primary);
 }
 
-.hr-card--teal:hover {
-	background: var(--color-fourth);
-	color: var(--color-on-fourth);
-}
-
 .hr-card--mint {
 	background: var(--color-third);
-	color: var(--color-on-third);
+	color: var(--color-fourth);
+}
+
+.hr-card__icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: var(--hr-pages-icon-box);
+	margin-bottom: var(--hr-pages-icon-gap);
 }
 
 .hr-card__icon img {
-	width: auto;
-	height: var(--space-16);
+	width: var(--hr-pages-icon);
+	height: var(--hr-pages-icon);
 	margin-inline: auto;
 }
 
+@media (max-width: 767px) {
+	.hr-section .hr-cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
 
 /* =========================================================
 DESTINATION AND COLLECTION GRIDS
+Photo 300px tall, serif title 30px under it, 40px between cards. In the home page's destinations
+carousel the titles are orange, with a short description and an outline button; a sliver of the
+next card shows at the right.
 ========================================================= */
+
+.hr-section .sl-esf-property-list__grid {
+	gap: var(--hr-pages-card-gap);
+}
+
+/* The Destinations and Collections pages leave more room between rows. */
+.hr-term-index .sl-esf-property-list__grid {
+	row-gap: var(--hr-pages-card-row-gap);
+}
+
+/* The photo fills the card's width, whatever its shape. */
+.hr-section .sl-esf-term-card__media {
+	width: 100%;
+}
+
+.hr-section .sl-esf-term-card__image {
+	width: 100%;
+	max-width: none;
+	height: var(--hr-pages-card-photo);
+}
+
+.hr-section .sl-esf-term-card__title {
+	margin: var(--hr-pages-card-title-gap) 0 0;
+	color: var(--color-primary);
+	font-family: var(--font-heading);
+	font-size: var(--hr-pages-card-title-size);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: normal;
+	text-align: center;
+}
+
+/* The link inside a title takes the title's weight. */
+.hr-section .sl-esf-term-card__title a {
+	font-weight: inherit;
+}
+
+.hr-section .sl-esf-term-card:has(.sl-esf-term-card__description) .sl-esf-term-card__title {
+	color: var(--color-accent);
+}
+
+.hr-section .sl-esf-term-card__description {
+	margin: var(--hr-pages-card-text-gap) 0 0;
+	text-align: center;
+}
+
+.hr-section .sl-esf-term-card__button {
+	align-self: center;
+	margin-top: var(--hr-pages-stack);
+	padding: var(--hr-pages-button-pad-y) var(--hr-pages-button-pad-x);
+	border: thin solid var(--color-primary);
+	color: var(--color-primary);
+	font-family: var(--font-body);
+	font-size: var(--hr-pages-button-size);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: var(--hr-pages-button-tracking);
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.hr-section .sl-esf-term-card__button:hover,
+.hr-section .sl-esf-term-card__button:focus-visible {
+	border-color: var(--color-accent);
+	background: var(--color-accent);
+	color: var(--color-on-accent);
+}
 
 /* Grids that show a picture and name only: no button under each card. */
 .hr-term-plain .sl-esf-term-card__button {
 	display: none;
 }
 
-/* Home page collections: three across, then two wider ones, all five shown. */
+/* A grid sits 20px under what comes before it. */
+.hr-section > .wp-block-group__inner-container > :is(.hr-term-plain, .hr-mosaic) {
+	margin-top: calc(var(--hr-pages-card-text-gap) - var(--hr-pages-stack));
+}
+
+/* Home page collections: the first five, three to a row, no Load More. */
 .hr-mosaic .sl-esf-term-grid__more {
 	display: none;
 }
 
-@media (min-width: 1025px) {
-	.hr-mosaic .sl-esf-property-list__grid {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-	}
-
-	.hr-mosaic .sl-esf-property-list__item {
-		grid-column: span 2;
-	}
-
-	.hr-mosaic .sl-esf-property-list__item:nth-child(4),
-	.hr-mosaic .sl-esf-property-list__item:nth-child(5) {
-		grid-column: span 3;
-	}
+/* Carousels: no arrows, as live. */
+.hr-section .sl-esf-term-grid--carousel .sl-esf-related-carousel__arrow {
+	display: none;
 }
 
-@media (min-width: 768px) and (max-width: 1024px) {
-	.hr-mosaic .sl-esf-property-list__item:nth-child(5) {
-		grid-column: span 2;
-	}
+/* The destinations carousel shows three cards and the edge of a fourth. */
+.hr-section:has(.sl-esf-term-grid--carousel) {
+	overflow-x: clip;
 }
 
+.hr-section .sl-esf-term-grid--carousel:has(.sl-esf-term-card__description) {
+	overflow: hidden;
+}
+
+.hr-section .sl-esf-term-grid--carousel:has(.sl-esf-term-card__description) .sl-esf-related-carousel {
+	width: calc(100% - var(--hr-pages-carousel-peek));
+	margin-left: var(--hr-pages-carousel-start);
+	overflow: visible;
+}
+
+.hr-section .sl-esf-term-grid--carousel:has(.sl-esf-term-card__description) .sl-esf-related-carousel__viewport {
+	overflow: visible;
+}
+
+@media (max-width: 767px) {
+	.hr-section .sl-esf-term-grid--carousel:has(.sl-esf-term-card__description) {
+		overflow: visible;
+	}
+}
 
 /* =========================================================
+=======
 SUREFORMS
 Taller fields, as live, on the forms inside an hr-form group (Contact Us, Sign up).
 The List With Us form is drawn by the plugin's form section, which styles its own fields.
@@ -922,101 +1284,4 @@ The List With Us form is drawn by the plugin's form section, which styles its ow
 .hr-form .srfm-form-container .ts-control,
 .hr-form .srfm-form-container .srfm-upload-block .srfm-block-wrap {
 	min-height: calc(var(--space-12) + var(--space-2));
-}
-
-
-/* =========================================================
-SEARCH FORM (home and advanced search)
-The plugin's search form, styled as live: square teal-bordered fields,
-uppercase labels inside the fields, teal search button.
-========================================================= */
-
-.sl-esf__basic,
-.sl-esf__field--submit {
-	gap: 0;
-}
-
-.sl-esf__label {
-	display: none;
-}
-
-.sl-esf__advanced {
-	margin: 0;
-}
-
-.sl-esf__advanced-title,
-.sl-esf__counter-label {
-	font-weight: 700;
-}
-
-.sl-esf__advanced-panel {
-	padding: 0 var(--space-6);
-}
-
-.sl-esf__advanced-section {
-	padding-block: var(--space-6);
-}
-
-.sl-esf__select,
-.sl-esf__advanced-toggle,
-.sl-esf__button {
-	min-height: calc(var(--space-12) + var(--space-2));
-	border-radius: var(--radius-button);
-	color: var(--color-primary);
-	font-family: var(--font-body);
-	font-size: var(--text-small);
-	font-weight: 700;
-	text-transform: uppercase;
-}
-
-.sl-esf__select,
-.sl-esf__advanced-toggle {
-	border: thin solid var(--color-primary);
-	background: var(--color-bg);
-}
-
-.sl-esf__basic .sl-esf__select {
-	border-width: thin 0 0 thin;
-}
-
-.sl-esf__button {
-	min-width: calc(var(--space-24) + var(--space-1));
-	border: thin solid var(--color-primary);
-	border-bottom-width: 0;
-	background: transparent;
-}
-
-.sl-esf__button:hover {
-	background: var(--color-primary);
-	color: var(--color-on-primary);
-}
-
-.sl-esf__field--submit .sl-esf__button:first-of-type {
-	background: var(--color-primary);
-	color: var(--color-on-primary);
-}
-
-.sl-esf__field--submit .sl-esf__button:nth-of-type(2) {
-	border-bottom-width: thin;
-}
-
-.sl-esf__section-title {
-	color: var(--color-accent-text);
-	font-size: var(--text-lead);
-}
-
-.sl-esf__unit {
-	background: transparent;
-	color: var(--color-primary);
-}
-
-.sl-esf__unit-head {
-	background: var(--color-accent-tint);
-}
-
-@media (max-width: 767px) {
-	.sl-esf__basic .sl-esf__field .sl-esf__select,
-	.sl-esf__basic .sl-esf__field .sl-esf__input {
-		border-right-width: thin;
-	}
 }
