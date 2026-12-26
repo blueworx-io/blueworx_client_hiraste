@@ -15,25 +15,25 @@ Undo for the whole job: restore this backup.
 
 Upload and replace with these two zips:
 
-- Plugin: blueworx-client-hiraste-0.20.1.zip (Plugins > Add New > Upload, replace current).
+- Plugin: blueworx-client-hiraste-0.20.3.zip (Plugins > Add New > Upload, replace current).
 - Theme: blueworx-labs-wordpress-theme-2.52.0.zip (Appearance > Themes > Add New > Upload, replace current). Install only; do not activate yet. 2.52.0 is the oldest theme version the site CSS works with.
 
 Also confirm SureForms Pro is active: the sign-up form needs its User Registration action.
 Visitors see: no change (the theme is not active yet).
-Check: Plugins shows Hirasté 0.20.1; Themes shows Enhance 2.52.0 installed.
+Check: Plugins shows Hirasté 0.20.3; Themes shows Enhance 2.52.0 installed.
 Undo: upload the previous plugin zip.
 
 ## 3. Design screen
 
 Set BlueWorx > Design as listed in design.md (Merriweather headings, Nunito Sans body and labels). The plugin (0.20.1 on) carries the three Hiraste fonts, so they appear in the list.
-If the Design screen only appears once the Enhance theme is active, do this step straight after step 9 instead.
+The Design screen only appears once the Enhance theme is active, so do this step straight after step 9. Also set the logo to media 4212 and the dark-background logo to 4214.
 Visitors see: no change.
 Check: the fonts list has Merriweather, Nunito Sans and Square Peg, and the reference page shows teal, orange, mint, near-black and cream with square corners.
 Undo: put back the previous values (note them before changing).
 
 ## 4. Sign-up form and page
 
-In SureForms, make the registration form listed at the top of signup.html. Note its ID.
+In SureForms, make the registration form listed at the top of signup.html. Note its ID. Add a Registration block first: the fields go inside it (it brings First Name, Last Name, Username, Email and Password). The Terms checkbox goes after it, because it cannot go inside. Then set the User Registration action: create a user, SureCart Customer role, sign them in, no email to them, and send them to the Dashboard page after.
 Then make a page "Sign up", slug sign-up, paste signup.html (leave out the top comment) in the code editor, replace form ID 0 with the new ID, and save as a draft. Do not publish while the ID is still 0.
 Visitors see: no change (form unused, page is a draft).
 Check: the form preview shows all six fields and the Terms link opens the terms page; the draft page shows the form in the editor.
@@ -59,7 +59,7 @@ Undo: the page's Revisions > restore the revision before yours.
 
 ## 7. Footer content
 
-Open Patterns > "Site footer" (the theme's footer). Copy its content to a text file, then replace it with footer.html (leave out the top comment) and save. If the pattern doesn't exist until the theme is active, do this straight after step 9.
+Open Patterns > "Site footer" (the theme's footer). Copy its content to a text file, then replace it with footer.html (leave out the top comment) and save. The pattern is only made once the theme is active, so do this straight after step 9.
 Visitors see: no change (UiCore draws the footer until step 9).
 Check: the pattern saves and shows four columns and the bottom line in the editor.
 Undo: paste back the copied content.
@@ -72,15 +72,17 @@ Check steps 2 to 7 are all done and note what is active now (theme and plugins),
 
 In this order, close together:
 
-1. Switch off Elementor, Elementor Pro and SureDash, and UiCore's plugin.
+1. Switch off Elementor, Elementor Pro and SureDash, UiCore's plugin, and BlueWorx Labs | WordPress Enhancements (the theme refuses to switch on while it is active).
 2. Activate the Enhance theme.
 3. Appearance > Customise > Additional CSS (this is the Enhance theme's own, empty box): paste all of site.css and publish. UiCore's CSS stays saved with UiCore.
 4. Publish the Sign up page (the new header's Register button points at it).
 5. Spectra Pro > Headers: make "Hirasté header (new)" the default, shown on the whole site, and take the default off 4623.
 
+Then do steps 3 and 7, and empty the host cache.
+
 Visitors see: the new site from here on.
 Check every rebuilt page against live screenshots on desktop and phone width: photo or orange title band, header see-through over photos and solid on scroll, sections, buttons, footer, the search form, a destination, a collection and a property page. Send a test enquiry on Contact Us and confirm it arrives. Make a test account on Sign up; it signs in and lands on /customer-dashboard/. Delete the test account afterwards.
-Undo: activate the UiCore theme again, switch Elementor, Elementor Pro, SureDash and UiCore's plugin back on, make 4623 the default header again. Every Elementor page shows its old layout again, because its Elementor layout was never touched.
+Undo: activate the UiCore theme again, switch Elementor, Elementor Pro, SureDash, UiCore's plugin and WordPress Enhancements back on, make 4623 the default header again. Every Elementor page shows its old layout again, because its Elementor layout was never touched.
 
 ## 10. Other pages
 
