@@ -4,7 +4,7 @@ Tags: elementor, search, property, filters
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.20.4
+Stable tag: 0.21.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,14 @@ Current enhancements include:
 3. Add the Search Form widget in Elementor.
 
 == Changelog ==
+
+= 0.21.0 =
+* Changed: The header, footer, search strip, headings and buttons look as they do on the live site.
+* Changed: The site pages match the live site's sizes and spacing.
+* Changed: Destination, collection and search pages, and their property cards, look like the live site.
+* Changed: The property page looks like the live one, on computers and phones.
+* Changed: The blog, its category pages and posts look like the live site (needs the matching theme release).
+* Changed: The customer dashboard uses the Hirasté look, and Favourites has a heart icon.
 
 = 0.20.4 =
 * Fixed: Amenity icons drawn as SVG files no longer show as broken pictures.
