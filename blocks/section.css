@@ -27,6 +27,11 @@ body:has(.hiraste-sr) {
 	line-height: 1.6;
 }
 
+/* No theme space under the last section: the page runs straight into the footer's line, as live. */
+body:has(.hiraste-sr) .blueworx-main {
+	padding-bottom: 0;
+}
+
 /* A theme's own gap between blocks (WordPress adds one above every block after the first) would push the sections apart;
    the spacing between sections is set here, so it is written over. */
 .hiraste-sr.hiraste-sr {

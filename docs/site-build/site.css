@@ -724,7 +724,7 @@ Sections hold their words in a 1280px column, 80px above and below, 30px between
 }
 
 /* The theme's space under the page content goes: the last section runs straight into the footer's line. */
-body:has(.hr-section) .blueworx-main {
+body:has(.hr-section, .hr-title-band) .blueworx-main {
 	padding-bottom: 0;
 }
 
@@ -977,8 +977,9 @@ hr.hr-connector.hr-over-photo,
 
 /* The shop list straight under the title band, 1260px wide as live. */
 .hr-title-band ~ .wp-block-surecart-product-list {
-	max-width: var(--hr-pages-legal-width);
-	margin-top: 0;
+	width: min(var(--hr-pages-legal-width), 100vw - 2 * var(--hr-pages-edge));
+	max-width: none;
+	margin: 0 calc(50% - min(var(--hr-pages-legal-width), 100vw - 2 * var(--hr-pages-edge)) / 2);
 }
 
 /* The photo header (the plugin's hero) on pages built from these sections: the same size as the title band,
