@@ -125,7 +125,8 @@ test.describe.serial('Unit details dialog', () => {
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).not.toHaveAttribute('open', '');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+    // The browser fires the dialog's close event a moment after it closes, and the page unlocks then.
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
     // A unit with no gallery, description or amenities shows none of those headings.
     await card(page, 'Udunit Second').click();
     await expect(dialog.locator('h2')).toHaveText('Udunit Second');
