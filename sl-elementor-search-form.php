@@ -99,6 +99,8 @@ final class SL_ESF_Plugin {
 		new SL_ESF_Analytics_Limit();
 		new SL_ESF_Performance();
 		new SL_ESF_Divider();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-dashboard.php';
+		new SL_ESF_Dashboard();
 		new SL_ESF_Content_Types();
 		new SL_ESF_Fields();
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-unit-link.php';
