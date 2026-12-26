@@ -1135,10 +1135,7 @@ final class SL_ESF_Property_Templates {
 			<div class="sl-esf-card__media">
 				<a class="sl-esf-card__media-link" href="<?php echo esc_url( $link ); ?>" tabindex="-1" aria-hidden="true">
 					<?php echo '' !== $image ? $image : '<span class="sl-esf-card__image sl-esf-card__image--empty"></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress builds and escapes the picture tag itself (with its srcset, which wp_kses_post would remove). ?>
-					</a>
-				<?php if ( '' !== $favourite ) : ?>
-					<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
-				<?php endif; ?>
+				</a>
 			</div>
 			<div class="sl-esf-card__body">
 				<h3 class="sl-esf-card__title"><a href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $title ); ?></a></h3>
@@ -1154,12 +1151,15 @@ final class SL_ESF_Property_Templates {
 				<?php if ( '' !== $map_link ) : ?>
 					<hr class="sl-esf-card__rule" />
 					<a class="sl-esf-card__map" href="<?php echo esc_url( $map_link ); ?>" target="_blank" rel="noopener">
-						<svg class="sl-esf-card__map-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+						<svg class="sl-esf-card__map-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="38" viewBox="0 0 32 38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M30 15.75C30 26.83 15.75 36.33 15.75 36.33S1.5 26.83 1.5 15.75a14.25 14.25 0 0 1 28.5 0Z"/><circle cx="15.75" cy="15.75" r="4.75"/></svg>
 						<span><?php esc_html_e( 'View on map', 'blueworx-hiraste-enhancements' ); ?></span>
 					</a>
 				<?php endif; ?>
 				<div class="sl-esf-card__actions">
 					<a class="sl-esf-card__view" href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'View property', 'blueworx-hiraste-enhancements' ); ?></a>
+					<?php if ( '' !== $favourite ) : ?>
+						<span class="sl-esf-card__favourite"><?php echo $favourite; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped while building. ?></span>
+					<?php endif; ?>
 				</div>
 			</div>
 		</article>

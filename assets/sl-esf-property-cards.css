@@ -1,22 +1,31 @@
 /*
- * The built-in property cards, results grid, page links and results page.
+ * The built-in property cards, results grid, page links and results page, drawn to match the live site.
  * Self-contained: nothing here needs Elementor or the Elementor results styles.
- * Colours and type follow the Hiraste design (see assets/sl-esf-theme-names.css).
+ * Colours and type follow the Hiraste design (see assets/sl-esf-theme-names.css); the theme's named colours are used
+ * where the page has them.
  */
 .sl-esf-results--built-in,
 .sl-esf-page {
-	--sl-card-text: #255a6b;
-	--sl-card-accent: #e49e48;
+	--sl-card-text: var(--color-primary, #255a6b);
+	--sl-card-accent: var(--color-accent, #e7a349);
 	/* The accent is too light for small text on white (2.3:1); this darker orange reads at 5.5:1. */
 	--sl-card-accent-text: #9a5a0b;
 	--sl-card-surface: #faecdc;
-	--sl-card-background: #f7f2ec;
+	--sl-card-background: var(--color-bg, #faf5eb);
+	--sl-card-light: #faf5eb;
+	--sl-card-pin: #305369;
 	--sl-card-radius: 8px;
-	--sl-card-font-heading: "Merriweather", Georgia, "Times New Roman", serif;
-	--sl-card-font-body: "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	--sl-card-font-heading: var(--font-heading, "Merriweather", Georgia, "Times New Roman", serif);
+	--sl-card-font-body: var(--font-body, "Nunito Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
 }
 
-/* The page runs edge to edge so the header picture can; the header text and the results sit in the 1440px content width. */
+/* The theme holds its main box to the page width with space round it; the listing page runs edge to edge, as live. */
+main:has(> .sl-esf-page) {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
 .sl-esf-page {
 	box-sizing: border-box;
 	width: 100%;
@@ -25,34 +34,29 @@
 	padding: 0;
 	color: var(--sl-card-text);
 	font-family: var(--sl-card-font-body);
+	font-size: 16px;
+	line-height: 1.5;
 }
 
+.sl-esf-page *,
+.sl-esf-page *::before,
+.sl-esf-page *::after { box-sizing: border-box; }
+
+/* The heading: a short photo band with the name centred over it (a 30% dark wash on the photo). */
 .sl-esf-page__header {
-	box-sizing: border-box;
-	margin-bottom: 40px;
-	padding: 48px max(24px, calc((100% - 1392px) / 2)) 0;
-	text-align: center;
-}
-
-.sl-esf-page__results {
-	box-sizing: border-box;
-	max-width: 1440px;
-	margin: 0 auto;
-	padding: 0 24px 80px;
-}
-
-/* With a picture: it fills the header behind the white heading, under a 30% black overlay. */
-.sl-esf-page__header--picture {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	min-height: 500px;
-	padding-top: 48px;
-	padding-bottom: 48px;
+	padding: 80px 10px 80px 12px;
+	text-align: center;
+}
+
+.sl-esf-page__header--picture {
+	min-height: 550px;
 	overflow: hidden;
-	color: #fff;
+	color: var(--sl-card-light);
 }
 
 .sl-esf-page__header--picture::before {
@@ -68,6 +72,7 @@
 	inset: 0;
 	z-index: 0;
 	width: 100%;
+	max-width: none;
 	height: 100%;
 	object-fit: cover;
 }
@@ -77,58 +82,90 @@
 	z-index: 2;
 }
 
-.sl-esf-page__header--picture .sl-esf-page__title {
-	color: #fff;
-}
-
-/* The count heading's colour is set by a variable, so it can be white over the picture. */
-.sl-esf-page__header--picture {
-	--sl-esf-count-color: #fff;
-}
-
-/* The header is a centred column: the search form still takes the full width, and keeps its own colours. */
-.sl-esf-page__header--picture > .sl-esf-page__search {
-	box-sizing: border-box;
-	width: 100%;
-	max-width: 100%;
-}
-
-.sl-esf-page__header--picture .sl-esf__label {
-	color: #fff;
-	opacity: 1;
-}
-
-.sl-esf-page__header--picture .sl-esf__input,
-.sl-esf-page__header--picture .sl-esf__select {
-	background: #fff;
-	color: var(--sl-card-text);
-}
-
-.sl-esf-page__header--picture .sl-esf__suggest {
-	background: #f7f2ec;
-	color: var(--sl-card-text);
-}
-
 .sl-esf-page__title {
+	width: 800px;
+	max-width: 100%;
 	margin: 0;
 	color: var(--sl-card-text);
 	font-family: var(--sl-card-font-heading);
-	font-size: clamp(32px, 4vw, 48px);
+	font-size: 62px;
 	font-weight: 400;
+	font-style: normal;
 	line-height: 1.2;
+	letter-spacing: normal;
+	text-transform: none;
 }
 
-.sl-esf-page__intro,
+.sl-esf-page__header--picture .sl-esf-page__title { color: var(--sl-card-light); }
+
+/* Search results: a slightly shorter band, the heading a little below the middle. */
+.sl-esf-page--search .sl-esf-page__header--picture {
+	min-height: 500px;
+	padding: 100px 0 0;
+}
+
+/* The orange line joining the sections (two of the plugin's lines, one under the other, below the photo). */
+.sl-esf-page__line {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+/* The words under the photo: the short description in bold, the longer one, then the count. */
+.sl-esf-page__intro {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+	padding: 80px 10px 80px 12px;
+	text-align: center;
+}
+
 .sl-esf-page__short,
-.sl-esf-page__secondary {
-	max-width: 760px;
-	margin: 16px auto 0;
-	font-size: 16px;
-	line-height: 1.6;
+.sl-esf-page__secondary,
+.sl-esf-page__description {
+	width: 700px;
+	max-width: 100%;
+	margin: 0;
+}
+
+.sl-esf-page__short { font-weight: 700; }
+
+.sl-esf-page__description > :last-child { margin-bottom: 0; }
+
+.sl-esf-page__count { max-width: 1280px; }
+
+/* The count: a large orange line and a bold line under it (sizes as live; the property count file has the rest). */
+.sl-esf-page .archive_count_text { margin: 0 0 16px; }
+
+/* Search results: the search form sits in a cream panel over the foot of the photo, the count under it. */
+.sl-esf-page--search .sl-esf-page__intro {
+	gap: 0;
+	padding-top: 0;
 }
 
 .sl-esf-page__search {
-	margin: 24px auto 0;
+	position: relative;
+	z-index: 3;
+	width: 1095px;
+	max-width: 100%;
+	margin-top: -95px;
+	padding: 20px;
+	background: var(--sl-card-light);
+	text-align: start;
+}
+
+.sl-esf-page--search .sl-esf-page__count { padding-top: 38px; }
+
+/* The cards sit on a light orange band. */
+.sl-esf-page__results {
+	padding: 80px 10px 80px 12px;
+	background: var(--sl-card-surface);
+}
+
+.sl-esf-page__results > .sl-esf-results {
+	max-width: 1280px;
+	margin: 0 auto;
 }
 
 .sl-esf-results--built-in * { box-sizing: border-box; }
@@ -158,11 +195,14 @@
 .sl-esf-results--built-in .sl-esf-results__item > .sl-esf-card { flex: 1 1 auto; }
 .sl-esf-results--built-in .sl-esf-results__item > .sl-esf-map { flex: 0 0 auto; }
 
+/* No results: a plain white box on the band, as live. */
 .sl-esf-results--built-in .sl-esf-results__notice {
+	margin: 0;
 	padding: 16px 18px;
 	border: 1px solid rgba(0, 0, 0, .12);
 	background: #fff;
 	font-size: 14px;
+	line-height: 1.5;
 }
 
 .sl-esf-results--built-in .sl-esf-results__pagination { margin-top: 40px; }
@@ -186,77 +226,105 @@
 	min-width: 38px;
 	min-height: 38px;
 	padding: 6px 12px;
-	border: 1px solid rgba(0, 0, 0, .16);
-	border-radius: var(--sl-card-radius);
-	background: #fff;
-	color: inherit;
+	border: 1px solid var(--sl-card-text);
+	background: transparent;
+	color: var(--sl-card-text);
+	font-size: 14px;
+	font-weight: 700;
 	text-decoration: none;
 }
 
 .sl-esf-results--built-in .sl-esf-results__pagination .page-numbers .current {
-	border-color: var(--sl-card-text);
-	background: var(--sl-card-text);
-	color: #fff;
+	border-color: var(--sl-card-accent);
+	background: var(--sl-card-accent);
 }
 
-/* A card: the photo on the left (about 45%), the details on the right; stacked below 1025px. */
+/* A card: the photo on the left half, the details on the right, left-aligned; stacked on a phone. */
 .sl-esf-card {
 	position: relative;
 	display: flex;
-	flex-direction: column;
-	overflow: hidden;
+	gap: 20px;
 	border: 1px solid var(--sl-card-text);
-	background: var(--sl-card-background);
+	border-radius: 1px;
+	background: transparent;
 	color: var(--sl-card-text);
 	font-family: var(--sl-card-font-body);
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+/* The theme holds an article's children to the reading width, centred; the card's two halves are not. */
+.sl-esf-card > * {
+	max-width: none;
+	margin: 0;
 }
 
 .sl-esf-card__media {
 	position: relative;
-	aspect-ratio: 4 / 3;
+	flex: 0 0 calc(50% - 10px);
+	min-height: 600px;
 	background: var(--sl-card-surface);
 }
 
-.sl-esf-card__media-link,
+.sl-esf-card__media-link {
+	position: absolute;
+	inset: 0;
+	display: block;
+}
+
 .sl-esf-card__image {
 	display: block;
 	width: 100%;
+	max-width: none;
 	height: 100%;
+	object-fit: cover;
 }
-
-.sl-esf-card__image { object-fit: cover; }
 
 .sl-esf-card__body {
 	display: flex;
-	flex: 1 1 auto;
+	flex: 1 1 0;
 	flex-direction: column;
-	align-items: center;
-	gap: 10px;
-	padding: 24px 20px;
-	text-align: center;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 20px;
+	min-width: 0;
+	padding: 20px 0;
+	text-align: start;
 }
 
 .sl-esf-card__title {
 	margin: 0;
-	font-family: var(--sl-card-font-heading);
-	font-size: 22px;
-	font-weight: 400;
-	line-height: 1.25;
+	color: var(--sl-card-accent);
+	font-family: var(--sl-card-font-body);
+	font-size: 25px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: normal;
+	text-transform: uppercase;
 }
 
-.sl-esf-card__title a { color: inherit; text-decoration: none; }
+.sl-esf-card__title a { color: inherit; font-weight: inherit; text-decoration: none; }
 .sl-esf-card__title a:hover,
 .sl-esf-card__title a:focus-visible { text-decoration: underline; }
 
 .sl-esf-card__price,
-.sl-esf-card__place { margin: 0; font-size: 16px; line-height: 1.4; }
+.sl-esf-card__place {
+	width: 600px;
+	max-width: 100%;
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.5;
+}
 
-.sl-esf-card__amenities { width: 100%; text-align: left; }
+/* The price and the place sit close together, as one block. */
+.sl-esf-card__price + .sl-esf-card__place { margin-top: -15px; }
+
+.sl-esf-card__amenities { width: 100%; text-align: start; }
 
 .sl-esf-card__amenities .sl-esf-amenities__list {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px 16px;
+	gap: 20px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -265,121 +333,219 @@
 .sl-esf-card__amenities .sl-esf-amenities__item {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	font-size: 14px;
-	line-height: 1.3;
+	gap: 10px;
+	min-height: 50px;
+	padding: 0 2.5%;
+	font-size: 16px;
+	line-height: 1.5;
+	text-transform: capitalize;
 }
+
+.sl-esf-card__amenities .sl-esf-amenities__name { flex: 1 1 auto; }
 
 .sl-esf-card__amenities .sl-esf-amenities__image {
 	flex: 0 0 auto;
-	width: 50px;
+	width: 41px;
 	height: 50px;
 	object-fit: contain;
 }
 
+/* A teal rule across 80% of the details. */
 .sl-esf-card__rule {
+	align-self: flex-start;
 	width: 80%;
 	height: 0;
-	margin: 6px 0;
+	margin: 0;
 	border: 0;
 	border-top: 2px solid var(--sl-card-text);
+	opacity: 1;
 }
 
+/* VIEW ON MAP: a teal pin, then the words underlined. */
 .sl-esf-card__map {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 20px;
+	padding-top: 10px;
 	color: var(--sl-card-text);
-	font-size: 14px;
-	font-weight: 700;
-	letter-spacing: 1.2px;
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: normal;
+	text-decoration: none;
 	text-transform: uppercase;
 }
 
-.sl-esf-card__map span { text-decoration: underline; text-underline-offset: 3px; }
+.sl-esf-card__map span { text-decoration: underline; }
 
-.sl-esf-card__map-icon { flex: 0 0 auto; }
+.sl-esf-card__map-icon {
+	flex: 0 0 auto;
+	width: 36px;
+	height: 36px;
+	margin-bottom: 7px;
+	color: var(--sl-card-pin);
+}
 
+.sl-esf-card__map:hover,
+.sl-esf-card__map:focus-visible { color: var(--sl-card-accent-text); }
+
+/* VIEW PROPERTY in an orange box, the heart beside it. */
 .sl-esf-card__actions {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
-	gap: 12px;
-	margin-top: auto;
-	padding-top: 8px;
+	gap: 20px;
 }
 
 .sl-esf-card__view {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 44px;
-	padding: 0 24px;
-	border: 1px solid var(--sl-card-text);
-	background: var(--sl-card-text);
-	color: #fff;
+	display: inline-block;
+	padding: 16px 32px;
+	border: 1px solid var(--sl-card-accent);
+	border-radius: 0;
+	background: var(--sl-card-accent);
+	color: var(--sl-card-text);
+	font-family: var(--sl-card-font-body);
 	font-size: 14px;
 	font-weight: 700;
-	letter-spacing: 1.2px;
+	line-height: 1;
+	letter-spacing: 0.05em;
+	text-align: center;
 	text-decoration: none;
 	text-transform: uppercase;
 }
 
 .sl-esf-card__view:hover,
 .sl-esf-card__view:focus-visible {
-	background: var(--sl-card-background);
-	color: var(--sl-card-text);
+	border-color: var(--sl-card-text);
+	background: var(--sl-card-text);
+	color: #fff;
 }
 
-.sl-esf-card__map:hover,
-.sl-esf-card__map:focus-visible { color: var(--sl-card-accent-text); }
-
-/* The heart is drawn once, inside the photo box. On phones it sits on the photo; wider, it sits at the end of the actions row. */
 .sl-esf-card__favourite {
-	position: absolute;
-	right: 20px;
-	bottom: 24px;
-	z-index: 2;
 	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }
 
-@media (min-width: 1025px) {
-	.sl-esf-card { flex-direction: row; }
+.sl-esf-card__favourite .sl-favourite-btn {
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+/* A tablet keeps the photo beside the details; the button and heart stack, as live. */
+@media (max-width: 1024px) {
+	.sl-esf-card__rule { width: 90%; }
+
+	.sl-esf-card__actions {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 10px;
+		align-self: stretch;
+		padding: 0 20px 20px 0;
+	}
+
+	.sl-esf-card__favourite { align-self: flex-start; }
+}
+
+@media (max-width: 1024px) {
+	.sl-esf-page--search .sl-esf-page__header--picture { padding-top: 50px; }
+	.sl-esf-page__short { padding-top: 30px; }
+}
+
+/* A phone: smaller type, the photo on top, everything centred, the heart in a cream circle on the photo. */
+@media (max-width: 767px) {
+	.sl-esf-page { font-size: 14px; }
+
+	.sl-esf-page__header--picture {
+		min-height: 320px;
+		padding: 30px 10px;
+	}
+
+	.sl-esf-page--search .sl-esf-page__header--picture {
+		min-height: 500px;
+		padding: 0;
+	}
+
+	.sl-esf-page__title { font-size: 42px; }
+
+	.sl-esf-page__intro { padding: 30px 19px; }
+
+	.sl-esf-page .archive_count_text { margin-bottom: 14px; }
+
+	.sl-esf-page--search .sl-esf-page__intro { padding-top: 0; }
+
+	.sl-esf-page__search { margin-top: -190px; }
+
+	.sl-esf-page--search .sl-esf-page__count { padding: 9px 0 50px; }
+
+	.sl-esf-page__results { padding: 30px 10px 70px; }
+
+	.sl-esf-card {
+		flex-direction: column;
+		gap: 0;
+		margin: 0 10px;
+	}
 
 	.sl-esf-card__media {
-		flex: 0 0 45%;
-		aspect-ratio: auto;
-		min-height: 260px;
+		flex: 0 0 auto;
+		min-height: 0;
 	}
 
-	.sl-esf-card__media-link {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		left: 0;
-		width: 45%;
+	.sl-esf-card__media-link { position: static; }
+
+	.sl-esf-card__image { height: auto; }
+
+	.sl-esf-card__image--empty { aspect-ratio: 3 / 2; }
+
+	.sl-esf-card__body {
+		align-items: center;
+		text-align: center;
 	}
-}
 
-/* From 768px the photo box is not the heart's containing block: the heart sits in the card's actions row. */
-@media (min-width: 768px) {
-	.sl-esf-card__media { position: static; }
-}
+	.sl-esf-card__title {
+		width: 100%;
+		padding: 0 16px;
+		font-family: var(--sl-card-font-heading);
+		font-size: 22px;
+		font-weight: 400;
+		line-height: 1.3;
+		text-transform: none;
+	}
 
-/* On a phone the photo box is the containing block and the heart sits on the photo, top right. */
-@media (max-width: 767px) {
+	.sl-esf-card__price,
+	.sl-esf-card__place { font-size: 14px; }
+
+	.sl-esf-card__amenities .sl-esf-amenities__item {
+		flex-direction: column;
+		justify-content: flex-start;
+		padding: 0 4px;
+		text-align: center;
+	}
+
+	.sl-esf-card__amenities .sl-esf-amenities__image { width: 50px; }
+
+	.sl-esf-card__rule { align-self: center; }
+
+	.sl-esf-card__map { font-size: 14px; }
+
+	.sl-esf-card__actions { padding: 0 20px; }
+
+	.sl-esf-card__view {
+		padding: 16px 30px;
+		font-size: 12px;
+	}
+
 	.sl-esf-card__favourite {
+		position: absolute;
 		top: 12px;
 		right: 12px;
-		bottom: auto;
 		z-index: 2;
-		align-items: center;
-		justify-content: center;
 		width: 44px;
 		height: 44px;
 		border-radius: 50%;
-		background: rgba(255, 255, 255, .9);
+		background: var(--sl-card-light);
 	}
 }
 
