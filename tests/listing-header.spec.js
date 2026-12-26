@@ -179,31 +179,44 @@ test.describe.serial('Listing page header picture', () => {
     await expect(header(page).locator('img')).toHaveCount(0);
   });
 
-  test('the count heading is white over the picture and keeps its colour without it', async ({ page }) => {
-    const colour = () => page.locator('.archive_count_h3').first().evaluate((el) => getComputedStyle(el).color);
-    await page.goto('/?destinations=lh-with&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
-    expect(await colour()).toBe('rgb(255, 255, 255)');
-    await page.goto('/?collections=lh-without&sl_esf_lh_on=1');
-    await expect(header(page)).not.toHaveClass(/sl-esf-page__header--picture/);
-    expect(await colour()).not.toBe('rgb(255, 255, 255)');
-  });
+  for (const size of [{ width: 1440, height: 900, band: 550, title: 62 }, { width: 390, height: 800, band: 320, title: 42 }]) {
+    test(`on a listing the picture holds only the name, and the words and count follow under it at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/?destinations=lh-with&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
+      const kids = await header(page).evaluate((el) => [...el.children].map((c) => c.tagName));
+      expect(kids).toEqual(['IMG', 'H1']);
+      const box = await header(page).boundingBox();
+      expect(Math.round(box.height)).toBe(size.band);
+      expect(await header(page).locator('h1').evaluate((el) => getComputedStyle(el).fontSize)).toBe(size.title + 'px');
+      // The count comes after the picture, in orange (it used to be white, over the picture).
+      const count = page.locator('.archive_count_h3').first();
+      expect((await count.boundingBox()).y).toBeGreaterThan(box.y + box.height);
+      expect(await count.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(231, 163, 73)');
+      // An orange line runs from the picture down to the words.
+      const line = await page.locator('.sl-esf-page__line--long').boundingBox();
+      expect(Math.abs(line.y - (box.y + box.height))).toBeLessThan(1);
+      expect(line.height).toBeGreaterThan(100);
+    });
+  }
 
   for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 800 }]) {
-    test(`the search form keeps its full width and own colours over the picture at ${size.width}px`, async ({ page }) => {
+    test(`the search form sits in a panel over the foot of the picture at ${size.width}px`, async ({ page }) => {
       await page.setViewportSize(size);
-      const url = '/?s=Lhvilla&post_type=property&sl_esf_lh_on=1';
-      const widths = async () => ({
-        form: (await page.locator('.sl-esf-page__search').boundingBox()).width,
-        header: (await header(page).boundingBox()).width,
-      });
-      await page.goto(url);
-      const plain = await widths();
-      await page.goto(url + '&sl_esf_lh_default=' + ids['lh-default-pic']);
+      await page.goto('/?s=Lhvilla&post_type=property&sl_esf_lh_on=1&sl_esf_lh_default=' + ids['lh-default-pic']);
       await expect(header(page)).toHaveClass(/sl-esf-page__header--picture/);
-      const withPicture = await widths();
-      // Same width as without the picture, less the picture header's own side padding.
-      expect(withPicture.form).toBeGreaterThanOrEqual(withPicture.header - 2 * 24 - 1);
-      expect(withPicture.form).toBeGreaterThanOrEqual(plain.form - 2 * 24 - 1);
+      await expect(header(page).locator('.sl-esf-page__search')).toHaveCount(0);
+      const pic = await header(page).boundingBox();
+      const panel = await page.locator('.sl-esf-page__search').boundingBox();
+      const client = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(panel.y).toBeLessThan(pic.y + pic.height);
+      expect(panel.y + panel.height).toBeGreaterThan(pic.y + pic.height);
+      expect(panel.x).toBeGreaterThanOrEqual(0);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(client + 0.5);
+      // The panel is in front of the picture, not behind it.
+      const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.sl-esf-page__search'), [panel.x + panel.width / 2, panel.y + 10]);
+      expect(hit).toBe(true);
+      // The count is under the panel.
+      expect((await page.locator('.archive_count_h3').first().boundingBox()).y).toBeGreaterThan(panel.y + panel.height);
       const field = page.locator('.sl-esf-page__search .sl-esf__input, .sl-esf-page__search .sl-esf__select').first();
       if (await field.count()) {
         expect(await field.evaluate((el) => getComputedStyle(el).color)).not.toBe('rgb(255, 255, 255)');

@@ -141,6 +141,156 @@
 }
 .sl-esf__check input{ margin: 0; }
 
+/* The search form as the live site draws it: small labels over rounded white boxes, an outlined SEARCH button, a grey
+   Clear button and a grey Advanced Search bar. The live site's theme supplied part of this look; it is written out here so
+   the form looks the same on any theme. */
+.sl-esf { line-height: 1.5; }
+
+/* The filter pills: plain words, the tick box as tall as the live one. */
+.sl-esf .sl-esf__check {
+	font-weight: 400;
+	line-height: 1.5;
+	text-transform: none;
+}
+
+.sl-esf .sl-esf__check input { height: 30px; }
+
+.sl-esf .sl-esf__label {
+	display: block;
+	margin: 0 0 6px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: normal;
+	text-transform: none;
+	opacity: .8;
+}
+
+.sl-esf .sl-esf__input,
+.sl-esf .sl-esf__select {
+	display: block;
+	min-height: 0;
+	height: auto;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid rgba(0, 0, 0, .15);
+	border-radius: 10px;
+	background-color: #fff;
+	box-shadow: none;
+	color: #000;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: normal;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+/* No drop-down arrow, as live. */
+.sl-esf select.sl-esf__select {
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.sl-esf input.sl-esf__select--text {
+	color: inherit;
+	line-height: 1.5;
+}
+
+.sl-esf .sl-esf__field--submit { gap: 10px; }
+
+.sl-esf .sl-esf__button {
+	min-width: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 11px 14px;
+	border: 0;
+	border-radius: 10px;
+	background: #f0f0f0;
+	box-shadow: none;
+	color: #000;
+	font-family: inherit;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.sl-esf .sl-esf__button[type="submit"] {
+	padding: 16px 32px;
+	border: 1px solid currentColor;
+	border-radius: 0;
+	background: transparent;
+	color: var(--color-primary, #255a6b);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+}
+
+.sl-esf .sl-esf__button[type="submit"]:hover,
+.sl-esf .sl-esf__button[type="submit"]:focus-visible {
+	border-color: var(--color-accent, #e7a349);
+	background: var(--color-accent, #e7a349);
+	color: #fff;
+}
+
+.sl-esf .sl-esf__advanced { margin: 10px 0 0; }
+
+.sl-esf .sl-esf__advanced-toggle {
+	min-height: 0;
+	margin: 0;
+	border-radius: 10px;
+	box-shadow: none;
+	color: #000;
+	font-family: inherit;
+	font-size: 16px;
+	font-weight: 400;
+	line-height: 1.15;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.sl-esf .sl-esf__advanced-title { font-weight: 600; }
+
+.sl-esf .sl-esf__section-title {
+	color: #1e2328;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.3;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.sl-esf .sl-esf__link {
+	min-height: 0;
+	border-radius: 0;
+	color: #000;
+	font-family: inherit;
+	font-weight: 400;
+	line-height: 1.15;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+/* A phone: the live site's smaller type. */
+@media (max-width: 767px) {
+	.sl-esf .sl-esf__button,
+	.sl-esf .sl-esf__advanced-toggle { font-size: 14px; }
+
+	.sl-esf .sl-esf__button[type="submit"] {
+		padding: 16px 30px;
+		font-size: 12px;
+	}
+}
+
 .sl-esf-results * { box-sizing: border-box; }
 
 .sl-esf-results__grid {

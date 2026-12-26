@@ -1,16 +1,25 @@
+/* The count over a results list: a large orange line and a bold line under it.
+   The live site's theme sizes it through its own settings; without them (the new site) the live values stand in. */
 .archive_count_wrap {
+	--sl-esf-count-size: 38px;
 	text-align: center;
 }
 
+@media (max-width: 767px) {
+	.archive_count_wrap { --sl-esf-count-size: 26px; }
+}
+
+/* !important: Elementor's heading colour rule would otherwise win on the live site. */
 .archive_count_h3 {
-	color: var(--sl-esf-count-color, var(--e-global-color-uicore_primary)) !important;
-	font-family: var(--uicore-typography--h3-f, "Inter");
-	font-weight: var(--uicore-typography--h3-w, "600");
-	line-height: var(--uicore-typography--h3-h, "1.2");
-	letter-spacing: var(--uicore-typography--h3-ls, "-0.027em");
-	text-transform: var(--uicore-typography--h3-t, "none");
-	font-style: var(--uicore-typography--h3-st, "normal");
-	font-size: var(--uicore-typography--h3-s, "10px");
+	color: var(--sl-esf-count-color, var(--e-global-color-uicore_primary, var(--color-accent, #e7a349))) !important;
+	font-family: var(--uicore-typography--h3-f, var(--font-heading, "Merriweather", serif));
+	font-weight: var(--uicore-typography--h3-w, 400);
+	line-height: var(--uicore-typography--h3-h, 1.3);
+	letter-spacing: var(--uicore-typography--h3-ls, normal);
+	text-transform: var(--uicore-typography--h3-t, none);
+	font-style: var(--uicore-typography--h3-st, normal);
+	font-size: var(--uicore-typography--h3-s, var(--sl-esf-count-size));
+	margin: 0;
 	top: 4px;
 	position: relative;
 }

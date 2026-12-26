@@ -257,6 +257,14 @@ add_action( 'init', function () {
 		} );
 	}
 
+	// Templeshire's own description is left out (its two fields stand in); Seaside, with no fields, shows its own.
+	foreach ( [ [ 'Templeshire', 'destinations', 'Templeshire term words' ], [ 'Seaside', 'collections', 'Seaside term words' ] ] as $row ) {
+		$term = get_term_by( 'name', $row[0], $row[1] );
+		if ( $term && $row[2] !== $term->description ) {
+			wp_update_term( $term->term_id, $row[1], [ 'description' => $row[2] ] );
+		}
+	}
+
 	if ( 'v3' === get_option( 'sl_esf_tpl_set_up_done' ) ) {
 		return;
 	}
@@ -409,7 +417,8 @@ test.describe.serial('Built-in property templates', () => {
   test('search results show built-in cards, 12 to a page, and page 2 carries on from page 1', async ({ request }) => {
     const first = await cards(request, '/?s=Villa&post_type=property&shuffle=77');
     expect(first.body).toContain('sl-esf-built-in-page');
-    expect(first.body).toMatch(/<h1 class="sl-esf-page__title">Properties for “Villa”<\/h1>/);
+    // As live: every search is headed "Search Results"; the words searched for are in the Where box.
+    expect(first.body).toMatch(/<h1 class="sl-esf-page__title">Search Results<\/h1>/);
     expect(first.names).toHaveLength(12);
     expect(first.body).not.toMatch(/elementor/i);
     expect(first.headers['cache-control'] || '').not.toContain('no-store');
@@ -541,6 +550,23 @@ test.describe.serial('Built-in property templates', () => {
     expect(count).toBeGreaterThan(second);
     expect(page.body.indexOf('sl-esf-page__results')).toBeGreaterThan(count);
     expect(page.body).toMatch(/<h3 class="archive_count_h3">6 Positively perfect places curated by us<\/h3>/);
+    // The words sit under the picture, not over it, with two orange lines from the picture down to them and one more
+    // down to the cards.
+    const headerEnd = page.body.indexOf('</header>', page.body.indexOf('sl-esf-page__title'));
+    expect(first).toBeGreaterThan(headerEnd);
+    const between = page.body.slice(headerEnd, first);
+    expect(between).toContain('sl-esf-page__line');
+    expect((between.match(/class="sl-esf-divider"/g) || []).length).toBe(2);
+    const after = page.body.slice(count, page.body.indexOf('sl-esf-page__results'));
+    expect((after.match(/class="sl-esf-divider"/g) || []).length).toBe(1);
+    // With its two description fields filled in, the term's own description is not shown as well.
+    expect(page.body).not.toContain('Templeshire term words');
+  });
+
+  test('a category with no description fields shows its own description instead', async ({ request }) => {
+    const page = await cards(request, '/collections/seaside/?shuffle=5');
+    expect(page.body).toMatch(/<div class="sl-esf-page__description">\s*<p>Seaside term words<\/p>/);
+    expect(page.body.indexOf('Seaside term words')).toBeLessThan(page.body.indexOf('archive_count_wrap'));
   });
 
   test('a category with no descriptions shows no empty paragraphs', async ({ request }) => {
