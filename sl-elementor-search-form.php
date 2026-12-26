@@ -117,6 +117,8 @@ final class SL_ESF_Plugin {
 		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-term-user-fields.php';
 		new SL_ESF_Editors();
 		new SL_ESF_Term_User_Fields();
+		require_once SL_ESF_PLUGIN_DIR . 'includes/class-sl-esf-blog.php';
+		new SL_ESF_Blog();
 
 		// The search form's script and style are registered here as well as on Elementor's hook, so the block works without Elementor.
 		add_action( 'init', [ $this, 'register_assets' ] );
