@@ -10,7 +10,18 @@ const MU_DIR = process.env.WP_MU_PLUGINS_DIR || path.join(__dirname, '..', '.wp-
 const MU_FILE = path.join(MU_DIR, 'sl-esf-test-old-addresses-set-up.php');
 
 const SET_UP = `<?php
+// A stand-in for the theme's dashboard link maker, only when the theme is not on the test site.
+if ( isset( $_GET['sl_esf_oa_stub'] ) && false === strpos( (string) get_option( 'stylesheet' ), 'blueworx' ) && ! function_exists( 'blueworx_store_view_url' ) ) {
+	function blueworx_store_view_url( $key, $base = '' ) {
+		return ( '' === $base ? '?' : $base . ( false !== strpos( $base, '?' ) ? '&' : '?' ) ) . 'view=' . rawurlencode( $key );
+	}
+}
 add_action( 'init', function () {
+	if ( isset( $_GET['sl_esf_oa_dash'] ) ) {
+		$id = wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Dashboard', 'post_name' => 'sl-esf-oa-dashboard', 'meta_input' => [ '_sl_esf_oa_fixture' => '1' ] ] );
+		update_option( 'surecart_dashboard_page_id', $id );
+		wp_send_json( [ 'link' => get_permalink( $id ) ] );
+	}
 	if ( isset( $_GET['sl_esf_oa_cleanup'] ) ) {
 		foreach ( get_posts( [ 'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1, 'meta_key' => '_sl_esf_oa_fixture', 'meta_value' => '1' ] ) as $old ) {
 			wp_delete_post( $old->ID, true );
@@ -61,6 +72,15 @@ test.describe.serial('Old portal addresses', () => {
     const out = await ask(request, 'portal/favourites');
     if (out.store) expect(out.target).toContain('favourites');
     else expect(out.target).toBe('');
+  });
+
+  test('favourites is a full address on the dashboard page, never a bare query that loops', async ({ request }) => {
+    const ask2 = async () => (await request.get('/?sl_esf_oa_stub=1&sl_esf_oa_target=portal%2Ffavourites')).json();
+    expect((await ask2()).target, 'no dashboard page yet').toBe('');
+    const { link } = await (await request.get('/?sl_esf_oa_dash=1')).json();
+    const out = await ask2();
+    expect(out.target.startsWith(link), out.target).toBe(true);
+    expect(out.target).toContain('view=favourites');
   });
 
   test('other addresses are left alone', async ({ request }) => {

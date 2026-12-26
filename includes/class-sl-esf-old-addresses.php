@@ -44,11 +44,27 @@ final class SL_ESF_Old_Addresses {
 			case 'portal':
 				return wp_login_url();
 			case 'portal/favourites':
-				return function_exists( 'blueworx_store_view_url' ) ? (string) blueworx_store_view_url( 'favourites' ) : '';
+				return self::favourites_url();
 			case 'portal-register':
 				return wp_registration_url();
 		}
 		return '';
+	}
+
+	/**
+	 * The dashboard's Favourites tab, as a full address, or '' when there is no dashboard page.
+	 * Never a bare "?view=favourites": that would send the visitor back to /portal/favourites/ for ever.
+	 */
+	private static function favourites_url(): string {
+		if ( ! function_exists( 'blueworx_store_view_url' ) ) {
+			return '';
+		}
+		$page_id = (int) get_option( 'surecart_dashboard_page_id' );
+		$base    = $page_id > 0 && 'publish' === get_post_status( $page_id ) ? get_permalink( $page_id ) : '';
+		if ( ! is_string( $base ) || '' === $base ) {
+			return '';
+		}
+		return (string) blueworx_store_view_url( 'favourites', $base );
 	}
 
 	/**
